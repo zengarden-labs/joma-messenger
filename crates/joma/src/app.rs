@@ -766,6 +766,8 @@ pub struct Joma {
     pub viewer: Option<std::path::PathBuf>,
     /// The message whose actions show (reply, react, edit, delete).
     pub msg_actions: Option<String>,
+    /// Folder notices opened to list their files (message ids).
+    pub notices_open: std::collections::HashSet<String>,
     /// The message the next one answers, or the one being edited.
     pub replying: Option<String>,
     pub editing: Option<String>,
@@ -1144,6 +1146,7 @@ impl Joma {
             play_after: None,
             viewer: None,
             msg_actions: None,
+            notices_open: Default::default(),
             replying: None,
             editing: None,
             update: None,
@@ -1464,6 +1467,30 @@ impl Joma {
                 }
                 out.push(format!("received: {}", download_dir().display()));
                 Reply::Text { text: out.join("\n") }
+            }
+            "put" => {
+                let conv = match self.target(arg) {
+                    Ok(c) => c,
+                    Err(e) => return e,
+                };
+                let mut args = path.unwrap_or_default().split('\u{1f}');
+                let dest = args.next().unwrap_or_default();
+                let files: Vec<std::path::PathBuf> = args.map(std::path::PathBuf::from).collect();
+                let mut parts = std::path::Path::new(dest).components().map(|c| c.as_os_str().to_string_lossy().into_owned());
+                let top = parts.next().unwrap_or_default();
+                let sub: std::path::PathBuf = parts.collect();
+                let Some(id) = self.sync.store.folders_of(&conv).find(|s| s.label == top).map(|s| s.id.clone()) else {
+                    return Reply::Error { message: format!("no folder {top} in that conversation (joma files folder)") };
+                };
+                let keep = self.conv_files.replace(ConvFiles { at: ConvAt::Folder(id.clone(), sub), ..ConvFiles::new(&conv, false) });
+                let r = self.conv_folder_add(&id, &files);
+                self.conv_files = keep;
+                self.conv_files_read();
+                cx.notify();
+                match r {
+                    Ok(t) => Reply::Text { text: t },
+                    Err(message) => Reply::Error { message },
+                }
             }
             "folder" => {
                 let conv = match self.target(arg) {
@@ -2093,7 +2120,7 @@ impl Joma {
         }
         let dir = self.conv_files_dir().ok_or("no folder")?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let mut n = 0;
+        let mut added = Vec::new();
         for p in paths {
             let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
             let to = crate::shares::free_name(&dir, &name);
@@ -2102,9 +2129,49 @@ impl Joma {
             } else {
                 std::fs::copy(p, &to).map_err(|e| format!("{}: {e}", p.display()))?;
             }
-            n += 1;
+            added.push(to);
         }
-        Ok(format!("{n} added to {}", s.label))
+        let conv = s.conv.clone().unwrap_or_default();
+        self.folder_notice(&conv, &added, false);
+        Ok(format!("{} added to {}", added.len(), s.label))
+    }
+
+    /// Tell the conversation what was added to its folders (user, 2026-12-01, files view
+    /// Q5): one message, `📁 added …`, that Joma shows as a coloured line.
+    fn folder_notice(&mut self, conv: &str, added: &[std::path::PathBuf], folder: bool) {
+        let root = crate::shares::conv_root(&self.conv_title(conv));
+        let rel: Vec<String> = added.iter().map(|p| p.strip_prefix(&root).unwrap_or(p).to_string_lossy().into_owned()).collect();
+        let text = match rel.as_slice() {
+            [] => return,
+            [one] if folder => format!("{}folder {one}", crate::model::NOTICE),
+            [one] => format!("{}{one}", crate::model::NOTICE),
+            many => {
+                let dir = std::path::Path::new(&many[0]).parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+                format!("{}{} files to {dir}\n{}", crate::model::NOTICE, many.len(), many.join("\n"))
+            }
+        };
+        if let Err(e) = joma_jami::send_message(&self.model.account, conv, &text, "") {
+            tracing::warn!(error = %e, "the folder notice was not sent");
+        }
+    }
+
+    /// A notice's path clicked: the conversation's files at that folder, the file chosen.
+    pub fn open_notice_path(&mut self, conv: &str, rel: &str, cx: &mut Context<Self>) {
+        let mut parts = std::path::Path::new(rel).components().map(|c| c.as_os_str().to_string_lossy().into_owned());
+        let Some(top) = parts.next() else { return };
+        let rest: std::path::PathBuf = parts.collect();
+        let Some(s) = self.sync.store.folders_of(conv).find(|s| s.label == top || std::path::Path::new(&s.path).file_name().is_some_and(|n| n.to_string_lossy() == top)).cloned() else {
+            return self.show_flash(format!("{top} is not on this device (join it in the conversation's files)"), cx);
+        };
+        let full = std::path::Path::new(&s.path).join(&rest);
+        let (sub, pick) = if full.is_dir() { (rest.clone(), None) } else { (rest.parent().map(|p| p.to_path_buf()).unwrap_or_default(), Some(full.to_string_lossy().into_owned())) };
+        self.select(conv.to_owned(), cx);
+        self.conv_files = Some(ConvFiles::new(conv, false));
+        self.conv_files_go(ConvAt::Folder(s.id.clone(), sub), cx);
+        if let Some(c) = self.conv_files.as_mut() {
+            c.picked = pick;
+        }
+        cx.notify()
     }
 
     /// "new folder": ask its name (and, next to Chat, who edits it).
@@ -2135,6 +2202,7 @@ impl Joma {
                 let dir = self.conv_files_dir().ok_or("no folder")?;
                 let p = crate::shares::free_name(&dir, &name);
                 std::fs::create_dir_all(&p).map_err(|e| e.to_string())?;
+                self.folder_notice(&c.conv, &[p.clone()], true);
                 Ok(format!("{} made in {}", p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()))
             }
             ConvAt::Chat => Err("folders inside Chat come later (their order is shared with the members)".into()),
@@ -2164,6 +2232,7 @@ impl Joma {
                     .sync
                     .create_share(&acc, &me, &my_name, Some(id), &name, &path, Some(c.conv.clone()), crate::shares::members_for(mode, &peers), Some(mode.to_owned()))
                     .map_err(|e| format!("{e:#}"))?;
+                self.folder_notice(&c.conv, &[path], true);
                 Ok(format!("{} shared with the conversation · {}", s.label, crate::shares::mode_name(mode)))
             }
         }

@@ -112,6 +112,9 @@ const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); -
                                  add a folder next to a conversation's Chat, shared with
                                  its members: only you edit it (owner, the default) or
                                  everyone does
+       joma files put <to> <folder[/sub]> <file…>
+                                 add files or folders to a folder of the conversation (one
+                                 you edit); the chat says so, in one line
        joma files add <to> <file>
                                  put a file in your synced folder of a conversation,
                                  without a message (needs sync on)
@@ -325,6 +328,17 @@ fn cli(args: &[String]) -> Option<i32> {
                     path: Some(format!("{}:{}", rest.get(3).map_or("owner", String::as_str), rest[2])),
                     json,
                 },
+                Some("put") if rest.len() >= 4 => Request::Files {
+                    what: "put".into(),
+                    arg: Some(rest[1].clone()),
+                    path: Some(
+                        std::iter::once(rest[2].clone())
+                            .chain(rest[3..].iter().map(|f| std::fs::canonicalize(f).map_or_else(|_| f.clone(), |c| c.to_string_lossy().into_owned())))
+                            .collect::<Vec<_>>()
+                            .join("\u{1f}"),
+                    ),
+                    json,
+                },
                 Some("open") if rest.len() == 2 => Request::Files {
                     what: "open".into(),
                     arg: Some(std::fs::canonicalize(&rest[1]).map_or_else(|_| rest[1].clone(), |c| c.to_string_lossy().into_owned())),
@@ -332,7 +346,7 @@ fn cli(args: &[String]) -> Option<i32> {
                     json,
                 },
                 _ => {
-                    eprintln!("joma files [--json] | ls <folder> [path] [--json] | show <folder> | open <file> | chat <to> [kind] [--json] | add <to> <file> | folder <to> <name> [owner|everyone]");
+                    eprintln!("joma files [--json] | ls <folder> [path] [--json] | show <folder> | open <file> | chat <to> [kind] [--json] | add <to> <file> | folder <to> <name> [owner|everyone] | put <to> <folder[/sub]> <file…>");
                     return Some(2);
                 }
             }

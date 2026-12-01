@@ -175,8 +175,13 @@ link here. Needs `syncthing` installed.
   join by themselves. Inside a folder, **new folder** makes a sub-folder (if you edit it).
   **open in file browser** opens where you are in the system's file manager. Files
   dropped at the top or on Chat are sent in the chat; dropped on a folder you edit, they
-  are copied into it. The folder again, or **messages**, goes back. `joma files chat <to>
-  [kind] [--json]`, `joma files folder <to> <name> [owner|everyone]`, `joma files add <to>
+  are copied into it. What Joma adds to a folder (a new folder, dropped files) is told in
+  the chat as one coloured line, “Mara added folder Trip plans”, “Mara added Trip
+  plans/plan.pdf”, or “added 3 files to Trip plans ▸”, which a click opens into the list;
+  a click on a file opens the folder with it chosen. It is a text message starting with
+  📁, so the Jami app shows it as text. The folder again, or **messages**, goes back. `joma files chat <to>
+  [kind] [--json]`, `joma files folder <to> <name> [owner|everyone]`, `joma files put <to>
+  <folder[/sub]> <file…>`, `joma files add <to>
   <file>`, `joma ui chat-files`.
 - **The folder view** shows the members (who reads, who writes), each device that syncs
   it with the path to it (relayed in yellow: slow for large files), your devices with a
@@ -497,6 +502,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev9 (2026-12-01): the chat tells what was added to the conversation's folders: a
+  coloured line per folder made or files dropped (several files: one line that opens into
+  the list); a click opens the folder at the file. `joma files put`.
 - 0.5.4.dev8 (2026-12-01): the logo as drawn: white shapes on transparent, centred (an
   empty column each side), the dot in the status colour in the tray (lavender in the
   app icon); the icons, the tray and the Android drawables.

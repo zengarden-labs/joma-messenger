@@ -506,6 +506,55 @@ impl Joma {
             let repeat = bubbled && last_author == m.author;
             // A system line breaks a run, so the next bubble names its author again.
             last_author = if bubbled { m.author.clone() } else { String::new() };
+            // A file or folder added to the conversation's folders: a coloured line; with
+            // several files, a click lists them.
+            if m.kind == MsgKind::Notice {
+                let paths = crate::model::notice_paths(&m.text);
+                let head = m.text.lines().next().unwrap_or("").trim_start_matches("📁").trim().to_owned();
+                let many = m.text.lines().count() > 1;
+                let open = self.notices_open.contains(&m.id);
+                let (id, conv_id, first) = (m.id.clone(), conv.id.clone(), paths.first().cloned().unwrap_or_default());
+                let mut block = div().flex().flex_col().items_center().py(px(3.)).child(
+                    div()
+                        .id(SharedString::from(format!("notice-{}", m.id)))
+                        .flex()
+                        .items_center()
+                        .gap(px(5.))
+                        .text_size(px(t.size - 2.))
+                        .text_color(t.accent)
+                        .cursor_pointer()
+                        .hover(|d| d.text_color(t.bright))
+                        .child(G_FOLDER)
+                        .child(format!("{who} {head}{} · {hm}", if many { if open { " ▾" } else { " ▸" } } else { "" }))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if many {
+                                if !this.notices_open.remove(&id) {
+                                    this.notices_open.insert(id.clone());
+                                }
+                                cx.notify();
+                            } else {
+                                this.open_notice_path(&conv_id, &first, cx);
+                            }
+                        })),
+                );
+                if many && open {
+                    for (i, p) in paths.into_iter().enumerate() {
+                        let (c2, p2) = (conv.id.clone(), p.clone());
+                        block = block.child(
+                            div()
+                                .id(SharedString::from(format!("notice-{}-{i}", m.id)))
+                                .text_size(px(t.size - 2.5))
+                                .text_color(t.muted)
+                                .cursor_pointer()
+                                .hover(|d| d.text_color(t.accent))
+                                .child(p)
+                                .on_click(cx.listener(move |this, _, _, cx| this.open_notice_path(&c2, &p2, cx))),
+                        );
+                    }
+                }
+                list = list.child(block);
+                continue;
+            }
             if !bubbled {
                 list = list.child(div().flex().justify_center().py(px(3.)).text_size(px(t.size - 2.)).text_color(t.muted).child(format!("{who} · {} · {hm}", m.text)));
                 continue;

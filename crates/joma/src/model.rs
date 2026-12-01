@@ -46,6 +46,25 @@ pub enum MsgKind {
     Text,
     /// A call, a member joining, a file: shown as a quiet line.
     Event,
+    /// A file or folder added to a folder shared with the conversation (a text message
+    /// starting with [`NOTICE`], so the Jami app shows it as text): a coloured line.
+    Notice,
+}
+
+/// How a notice about a conversation's folders starts: `📁 added folder Trip plans`,
+/// `📁 added Trip plans/plan.pdf`, or `📁 added 3 files to Trip plans` and one path per line.
+pub const NOTICE: &str = "📁 added ";
+
+/// A notice's paths (relative to the conversation's folder): the one in its first line,
+/// or the lines under it.
+pub fn notice_paths(text: &str) -> Vec<String> {
+    let mut lines = text.lines();
+    let first = lines.next().unwrap_or("").strip_prefix(NOTICE).unwrap_or("");
+    let rest: Vec<String> = lines.map(|l| l.trim().to_owned()).filter(|l| !l.is_empty()).collect();
+    if !rest.is_empty() {
+        return rest;
+    }
+    vec![first.strip_prefix("folder ").unwrap_or(first).to_owned()]
 }
 
 impl Msg {
@@ -65,7 +84,8 @@ impl Msg {
                 if m.body.get("react-to").is_some_and(|r| !r.is_empty()) {
                     return None;
                 }
-                (text.to_owned(), MsgKind::Text)
+                let kind = if text.starts_with(NOTICE) { MsgKind::Notice } else { MsgKind::Text };
+                (text.to_owned(), kind)
             }
             "application/call-history+json" => {
                 let secs = m.body.get("duration").and_then(|d| d.parse::<u64>().ok()).map(|ms| ms / 1000);
@@ -639,6 +659,18 @@ impl Call {
             hello_sent: false,
             sinks: Vec::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod notice_tests {
+    use super::*;
+
+    #[test]
+    fn notice_paths_read_back() {
+        assert_eq!(notice_paths("📁 added folder Trip plans"), vec!["Trip plans"]);
+        assert_eq!(notice_paths("📁 added Trip plans/plan.pdf"), vec!["Trip plans/plan.pdf"]);
+        assert_eq!(notice_paths("📁 added 2 files to Trip\nTrip/a.pdf\nTrip/b.pdf"), vec!["Trip/a.pdf", "Trip/b.pdf"]);
     }
 }
 
