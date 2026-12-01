@@ -78,6 +78,8 @@ pub struct Composer {
     bare: bool,
     /// A password: shown as stars, never copied, never kept as a draft.
     masked: bool,
+    /// The left button is down in the text: moving extends the selection.
+    dragging: bool,
 }
 impl EventEmitter<Submit> for Composer {}
 impl EventEmitter<Edited> for Composer {}
@@ -105,6 +107,7 @@ impl Composer {
             allow_empty: false,
             bare: false,
             masked: false,
+            dragging: false,
         }
     }
     pub fn set_bare(&mut self, bare: bool) {
@@ -199,7 +202,22 @@ impl Composer {
         let ctrl = k.modifiers.control || k.modifiers.platform;
         if ctrl {
             match k.key.as_str() {
-                "a" => self.selected = 0..self.text.len(),
+                "a" => {
+                    self.selected = 0..self.text.len();
+                    self.reversed = false;
+                }
+                "left" | "right" if !self.masked => {
+                    let at = if self.reversed { self.selected.start } else { self.selected.end };
+                    let to = if k.key == "left" { word_start(&self.text, at) } else { word_end(&self.text, at) };
+                    self.select_to(to, k.modifiers.shift);
+                }
+                "backspace" | "delete" => {
+                    if self.selected.is_empty() {
+                        let at = self.selected.start;
+                        self.selected = if k.key == "backspace" { word_start(&self.text, at)..at } else { at..word_end(&self.text, at) };
+                    }
+                    self.replace(None, "", false, cx);
+                }
                 "c" | "x" if self.masked => {}
                 "c" | "x" => {
                     cx.write_to_clipboard(ClipboardItem::new_string(self.text[self.selected.clone()].into()));
@@ -255,9 +273,7 @@ impl Composer {
                             })
                             .unwrap_or(at),
                     };
-                    let anchor = if self.reversed { self.selected.end } else { self.selected.start };
-                    self.selected = if k.modifiers.shift { anchor.min(to)..anchor.max(to) } else { to..to };
-                    self.reversed = k.modifiers.shift && to < anchor;
+                    self.select_to(to, k.modifiers.shift);
                 }
                 _ => return, // Text comes through the platform input handler, including IME.
             }
@@ -266,6 +282,70 @@ impl Composer {
         cx.notify();
     }
 }
+impl Composer {
+    /// Move the caret to `to`; `extend` keeps the other end where it is (a selection).
+    fn select_to(&mut self, to: usize, extend: bool) {
+        let anchor = if self.reversed { self.selected.end } else { self.selected.start };
+        self.selected = if extend { anchor.min(to)..anchor.max(to) } else { to..to };
+        self.reversed = extend && to < anchor;
+    }
+
+    fn index_at(&self, p: Point<Pixels>) -> Option<usize> {
+        Some(self.layout.as_ref()?.index_for_position(p).unwrap_or_else(|i| i).min(self.text.len()))
+    }
+}
+
+fn is_word(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+/// The start of the word before `at` (spaces skipped first), as Ctrl+Left goes.
+fn word_start(s: &str, at: usize) -> usize {
+    let mut i = at;
+    while i > 0 && !s[..i].chars().next_back().is_some_and(is_word) {
+        i = prev(s, i);
+    }
+    while i > 0 && s[..i].chars().next_back().is_some_and(is_word) {
+        i = prev(s, i);
+    }
+    i
+}
+
+/// The end of the word after `at`, as Ctrl+Right goes.
+fn word_end(s: &str, at: usize) -> usize {
+    let mut i = at;
+    while i < s.len() && !s[i..].chars().next().is_some_and(is_word) {
+        i = next(s, i);
+    }
+    while i < s.len() && s[i..].chars().next().is_some_and(is_word) {
+        i = next(s, i);
+    }
+    i
+}
+
+/// The word (or the run of spaces or signs) round `at`, for a double click.
+fn word_round(s: &str, at: usize) -> Range<usize> {
+    let kind = |c: char| if is_word(c) { 0 } else if c.is_whitespace() { 1 } else { 2 };
+    let Some(here) = s[at..].chars().next().or_else(|| s[..at].chars().next_back()) else { return at..at };
+    let k = kind(here);
+    let mut a = at;
+    while a > 0 && s[..a].chars().next_back().is_some_and(|c| kind(c) == k) {
+        a = prev(s, a);
+    }
+    let mut b = at;
+    while b < s.len() && s[b..].chars().next().is_some_and(|c| kind(c) == k) {
+        b = next(s, b);
+    }
+    a..b
+}
+
+/// The line round `at`, for a triple click.
+fn line_round(s: &str, at: usize) -> Range<usize> {
+    let a = s[..at].rfind('\n').map_or(0, |i| i + 1);
+    let b = s[at..].find('\n').map_or(s.len(), |i| at + i);
+    a..b
+}
+
 fn prev(s: &str, at: usize) -> usize {
     s[..at].char_indices().next_back().map_or(0, |(i, _)| i)
 }
@@ -411,16 +491,38 @@ impl Render for Composer {
                         MouseButton::Left,
                         cx.listener(|this, ev: &gpui::MouseDownEvent, window, cx| {
                             window.focus(&this.focus);
-                            if let Some(layout) = &this.layout {
-                                let at =
-                                    layout.index_for_position(ev.position).unwrap_or_else(|i| i).min(this.text.len());
-                                this.selected = at..at;
-                                this.reversed = false;
+                            if let Some(at) = this.index_at(ev.position) {
+                                // One click: the caret (Shift: the selection to here); two:
+                                // the word; three: the line. A drag selects.
+                                match ev.click_count {
+                                    2 if !this.masked => {
+                                        this.selected = word_round(&this.text, at);
+                                        this.reversed = false;
+                                    }
+                                    n if n >= 3 => {
+                                        this.selected = line_round(&this.text, at);
+                                        this.reversed = false;
+                                    }
+                                    _ => this.select_to(at, ev.modifiers.shift),
+                                }
+                                this.dragging = ev.click_count == 1;
                             }
                             cx.stop_propagation();
                             cx.notify();
                         }),
                     )
+                    .on_mouse_move(cx.listener(|this, ev: &gpui::MouseMoveEvent, _, cx| {
+                        if !this.dragging || ev.pressed_button != Some(MouseButton::Left) {
+                            this.dragging = false;
+                            return;
+                        }
+                        if let Some(at) = this.index_at(ev.position) {
+                            this.select_to(at, true);
+                            cx.notify();
+                        }
+                    }))
+                    .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.dragging = false))
+                    .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.dragging = false))
                     .on_key_down(cx.listener(Self::key))
                     .child(text)
                     .child(input),
@@ -443,7 +545,27 @@ mod tests {
 
 #[cfg(test)]
 mod paste_tests {
-    use super::{file_uris, percent_decode};
+    use super::*;
+
+    #[test]
+    fn words_and_lines() {
+        let s = "ciao, come stai?\nbene";
+        assert_eq!(word_start(s, 10), 6);
+        assert_eq!(word_end(s, 4), 10);
+        assert_eq!(&s[word_round(s, 7)], "come");
+        assert_eq!(&s[line_round(s, 18)], "bene");
+        assert_eq!(&s[line_round(s, 3)], "ciao, come stai?");
+        let mut c = (0..0, false);
+        // Extending to the left of the anchor reverses the selection.
+        let sel = |c: &mut (Range<usize>, bool), to: usize| {
+            let anchor = if c.1 { c.0.end } else { c.0.start };
+            c.0 = anchor.min(to)..anchor.max(to);
+            c.1 = to < anchor;
+        };
+        c.0 = 5..5;
+        sel(&mut c, 2);
+        assert_eq!((c.0.clone(), c.1), (2..5, true));
+    }
 
     #[test]
     fn copied_files_are_recognised() {

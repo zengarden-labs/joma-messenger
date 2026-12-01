@@ -497,6 +497,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev7 (2026-12-01): selecting text in the message box (and every input): drag with
+  the mouse, Shift+click, double click for a word, triple click for a line, Ctrl+Shift+←/→
+  by words; Ctrl+←/→ moves and Ctrl+Backspace/Delete deletes a word.
 - 0.5.4.dev6 (2026-12-01): the new logo (drawn in Joma's Draw, `assets/joma-logo-v3.png`):
   the app icon, the launcher, the tray and the Android drawables.
 - 0.5.4.dev5 (2026-12-01): a conversation's files, one view from the chat and in the files
