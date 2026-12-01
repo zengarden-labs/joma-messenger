@@ -149,9 +149,10 @@ impl Tray {
 }
 
 /// The logo (as scripts/icon.py): a white 10-cell square with rounded corners, cut by
-/// the dark spiral (transparent), the dot inside in the status colour, a cell of margin.
-const N: f32 = 12.;
-const PAD: f32 = 1.;
+/// the dark spiral (transparent), the dot inside in the status colour, half a cell of
+/// margin (a tenth bigger than the app icon: user, 2026-12-01).
+const N: f32 = 11.;
+const PAD: f32 = 0.5;
 const R: f32 = 1.5;
 const CUT: [[f32; 4]; 5] = [[7., 0., 8., 2.], [2., 2., 8., 3.], [2., 3., 3., 7.], [7., 3., 8., 7.], [0., 7., 8., 8.]];
 const DOT: [f32; 4] = [3., 3., 7., 7.];

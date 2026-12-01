@@ -170,7 +170,8 @@ link here. Needs `syncthing` installed.
   the download icon and downloads with a click. A click selects (open, show in folder,
   copy path), a double click opens. **new folder** next to Chat makes a folder shared with
   the members (sync on) and asks who edits it: **Only I edit** (the default: the others
-  read), **Everyone edits** (each edits their own is not built yet); the members see it
+  read), **Everyone edits** (each edits their own is not built yet), then **create** (or
+  Enter; **cancel** or Esc); the members see it
   with **join** / **not now**, and once they joined a conversation's files, new folders
   join by themselves. Inside a folder, **new folder** makes a sub-folder (if you edit it).
   **open in file browser** opens where you are in the system's file manager. Files
@@ -502,6 +503,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev11 (2026-12-01): new folder: **create** and **cancel** buttons, and Enter works
+  after choosing who edits (the click took the keys from the name); the logo a tenth bigger
+  in the tray.
 - 0.5.4.dev10 (2026-12-01): the logo, redrawn: a white square with rounded corners cut by
   the spiral, a bigger dot (4×4 cells) in the status colour, a cell of margin round it;
   the icons, the tray and the Android drawables.

@@ -2181,11 +2181,43 @@ impl Joma {
         self.set_mode(Mode::NewFolder, window, cx);
     }
 
-    pub fn conv_folder_mode(&mut self, mode: &'static str, cx: &mut Context<Self>) {
+    /// Who edits the new folder; the name field keeps the keys (a click took them).
+    pub fn conv_folder_mode(&mut self, mode: &'static str, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(c) = self.conv_files.as_mut().filter(|c| c.new_folder.is_some()) {
             c.new_folder = Some(mode);
         }
+        window.focus(&self.input.focus_handle(cx));
         cx.notify();
+    }
+
+    /// "create" (or Enter in the name): make the folder.
+    pub fn conv_folder_submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = self.input.read(cx).text().trim().to_owned();
+        if text.is_empty() {
+            window.focus(&self.input.focus_handle(cx));
+            return self.show_flash("type the folder's name first", cx);
+        }
+        let mode = self.conv_files.as_ref().and_then(|c| c.new_folder).unwrap_or(crate::shares::MODES[0].0);
+        match self.conv_folder_create(&text, mode) {
+            Ok(t) => {
+                if let Some(c) = self.conv_files.as_mut() {
+                    c.new_folder = None;
+                }
+                self.show_flash(t, cx);
+                self.set_mode(Mode::Chat, window, cx);
+                self.conv_files_read();
+                self.refresh_sync_view();
+            }
+            Err(e) => self.show_flash(e, cx),
+        }
+    }
+
+    /// "cancel" (or Esc): no new folder.
+    pub fn conv_folder_cancel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(c) = self.conv_files.as_mut() {
+            c.new_folder = None;
+        }
+        self.set_mode(Mode::Chat, window, cx);
     }
 
     /// Make the folder: next to Chat, a folder shared with the members (they join it by
@@ -6751,24 +6783,7 @@ impl Joma {
                 None => self.show_flash(format!("a username has {USERNAME_RULE}"), cx),
             },
             Mode::LinkDevice => self.link_device(&text, window, cx),
-            Mode::NewFolder => {
-                if text.is_empty() {
-                    return;
-                }
-                let mode = self.conv_files.as_ref().and_then(|c| c.new_folder).unwrap_or(crate::shares::MODES[0].0);
-                match self.conv_folder_create(&text, mode) {
-                    Ok(t) => {
-                        if let Some(c) = self.conv_files.as_mut() {
-                            c.new_folder = None;
-                        }
-                        self.show_flash(t, cx);
-                        self.set_mode(Mode::Chat, window, cx);
-                        self.conv_files_read();
-                        self.refresh_sync_view();
-                    }
-                    Err(e) => self.show_flash(e, cx),
-                }
-            }
+            Mode::NewFolder => self.conv_folder_submit(window, cx),
             Mode::ShareWith => {
                 let Some(folder) = self.files.share_for.clone() else { return self.set_mode(Mode::Chat, window, cx) };
                 if text.is_empty() {

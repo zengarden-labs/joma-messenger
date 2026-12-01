@@ -543,7 +543,7 @@ impl Joma {
                             .border_color(if on { t.accent } else { t.hair })
                             .when(on, |d| d.bg(t.accent.opacity(0.15)))
                             .when(soon, |d| d.opacity(0.5))
-                            .when(!soon, |d| d.cursor_pointer().hover(|d| d.border_color(t.bright)).on_click(cx.listener(move |this, _, _, cx| this.conv_folder_mode(m, cx))))
+                            .when(!soon, |d| d.cursor_pointer().hover(|d| d.border_color(t.bright)).on_click(cx.listener(move |this, _, window, cx| this.conv_folder_mode(m, window, cx))))
                             .child(div().flex_none().text_color(if on { t.accent } else { t.muted }).child(if on { G_CHECK } else { G_CIRCLE }))
                             .child(div().flex_none().text_color(t.bright).child(name))
                             .child(small(t, if soon { format!("{what} (not built yet)") } else { what.to_owned() }, t.muted).truncate()),
@@ -551,7 +551,18 @@ impl Joma {
                 }
                 dialog = dialog.child(modes);
             }
-            body = body.child(dialog.child(small(t, "enter: make it · esc: cancel", t.muted)));
+            body = body.child(
+                dialog.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(button("cf-create", G_CHECK, "create", t, true).on_click(cx.listener(|this, _, window, cx| this.conv_folder_submit(window, cx))))
+                        .child(button("cf-cancel", G_TIMES, "cancel", t, false).on_click(cx.listener(|this, _, window, cx| this.conv_folder_cancel(window, cx))))
+                        .child(div().flex_1())
+                        .child(small(t, "enter: create · esc: cancel", t.muted)),
+                ),
+            );
         }
         match &cf.at {
             ConvAt::Top => {
