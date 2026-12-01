@@ -110,7 +110,32 @@ impl Joma {
         let tools = div().flex().flex_none().items_center().gap(px(2.)).h(px(t.size * 1.6 + 14.));
         if let Some(r) = &self.recording {
             let secs = r.started.elapsed().as_secs();
-            return field
+            let status = if r.running() {
+                format!("recording a {} message · {}:{:02}", if r.video { "video" } else { "voice" }, secs / 60, secs % 60)
+            } else {
+                "starting the camera…".to_owned()
+            };
+            // The camera, square and centred as the message will show, above the bar.
+            let preview = r.camera.as_ref().map(|id| {
+                let side = (self.bubble_max - 22.).min(240.);
+                let frame = self.frames.get(id).map(|f| f.image.clone());
+                div()
+                    .flex()
+                    .justify_center()
+                    .pt(px(S2))
+                    .child(
+                        div()
+                            .relative()
+                            .size(px(side))
+                            .overflow_hidden()
+                            .bg(gpui::black())
+                            .border_2()
+                            .border_color(if r.running() { t.red } else { t.hair })
+                            .when_some(frame, |d, image| d.child(super::media::cover_canvas(image)))
+                            .when(!r.running(), |d| d.child(div().absolute().inset_0().flex().items_center().justify_center().text_color(gpui::white()).child("starting the camera…"))),
+                    )
+            });
+            let bar = field
                 .border_color(t.red)
                 .bg(t.red.opacity(0.08))
                 .child(
@@ -120,15 +145,15 @@ impl Joma {
                         .items_center()
                         .gap(px(S2))
                         .h(px(t.size * 1.6 + 14.))
-                        .child(div().size(px(9.)).rounded_full().bg(t.red))
-                        .child(div().text_color(t.bright).child(format!("recording a {} message · {}:{:02}", if r.video { "video" } else { "voice" }, secs / 60, secs % 60))),
+                        .child(div().size(px(9.)).rounded_full().bg(if r.running() { t.red } else { t.muted }))
+                        .child(div().text_color(t.bright).child(status)),
                 )
                 .child(
                     tools
-                        .child(button("rec-send", G_CHECK, "send", t, true).on_click(cx.listener(|this, _, _, cx| this.stop_recording(true, cx))))
+                        .child(button("rec-send", G_CHECK, "send", t, r.running()).when(!r.running(), |d| d.opacity(0.4)).on_click(cx.listener(|this, _, _, cx| this.stop_recording(true, cx))))
                         .child(button("rec-cancel", G_TIMES, "", t, false).on_click(cx.listener(|this, _, _, cx| this.stop_recording(false, cx)))),
-                )
-                .into_any_element();
+                );
+            return div().flex().flex_col().children(preview).child(bar).into_any_element();
         }
         let conv = self.selected.clone().unwrap_or_default();
         let empty = self.composer.read(cx).text().trim().is_empty() && !self.attachments_pending();

@@ -87,6 +87,8 @@ pub enum AppMsg {
     Thumb(u64, String, Picture),
     /// A recording was stopped (its file closed): send it, or throw it away.
     Recorded { conv: String, path: String, send: bool },
+    /// The camera of a video message had a while to send its first picture.
+    CameraTimeout,
     /// A screenshot of a share was saved (or not): send it to the conversation.
     Shot { conv: Option<String>, result: Result<String, String> },
     /// The release tags GitHub lists (or why not).
@@ -182,12 +184,25 @@ pub fn quality_bitrate(q: &str) -> Option<u32> {
 /// A voice or video message being recorded.
 pub struct Recording {
     pub conv: String,
-    /// The file the daemon writes (with its extension).
+    /// The file the daemon writes (with its extension); empty while a video message
+    /// waits for the camera's first pictures.
     pub path: String,
     pub started: Instant,
     pub video: bool,
-    /// The camera opened for a video message (closed when it stops).
+    /// The camera opened for a video message (its preview; closed when it stops).
     pub camera: Option<String>,
+    /// Where the file goes (without its extension), for a video started on the camera's
+    /// first pictures.
+    pub base: String,
+    /// The camera source given to the recorder.
+    pub input: String,
+}
+
+impl Recording {
+    /// Recording (not waiting for the camera).
+    pub fn running(&self) -> bool {
+        !self.path.is_empty()
+    }
 }
 
 
@@ -1066,7 +1081,8 @@ impl Joma {
                 cx.background_executor().timer(Duration::from_millis(33)).await;
                 n += 1;
                 let alive = this.update(cx, |j, cx| {
-                    if j.model.calls.values().any(|c| !c.sinks.is_empty()) || j.player.as_ref().is_some_and(|p| p.playing()) {
+                    // Video calls, a playing message, a recording's timer and camera.
+                    if j.model.calls.values().any(|c| !c.sinks.is_empty()) || j.player.as_ref().is_some_and(|p| p.playing()) || j.recording.is_some() {
                         cx.notify();
                     }
                     if n % 15 == 0 {
@@ -3423,6 +3439,12 @@ impl Joma {
                 self.on_player(&conv, ev, cx);
                 cx.notify();
             }
+            AppMsg::CameraTimeout => {
+                if self.recording.as_ref().is_some_and(|r| r.video && !r.running()) {
+                    self.stop_recording(false, cx);
+                    self.show_flash("the camera sent no picture: is another app using it?", cx);
+                }
+            }
             AppMsg::Recorded { conv, path, send } => {
                 if send && !std::path::Path::new(&path).is_file() {
                     self.show_flash("the recording was not written: is the camera (or the microphone) busy in another app?", cx);
@@ -3797,6 +3819,27 @@ impl Joma {
         if let Event::DecodingStarted { id, width, height, .. } = &ev {
             if self.model.calls.values().any(|c| c.sinks.contains(id)) {
                 let _ = joma_jami::attach_sink(id, *width, *height);
+            }
+            // The camera of a video message runs: show it, and start recording now.
+            if self.recording.as_ref().is_some_and(|r| r.camera.as_deref() == Some(id.as_str())) {
+                let _ = joma_jami::attach_sink(id, *width, *height);
+                if let Some(r) = self.recording.as_mut().filter(|r| !r.running()) {
+                    match joma_jami::start_recorder(&r.input, &r.base) {
+                        Ok(path) if !path.is_empty() => {
+                            r.path = path;
+                            r.started = Instant::now();
+                        }
+                        other => {
+                            let why = match other {
+                                Err(e) => format!("could not record: {e}"),
+                                _ => "could not start recording".to_owned(),
+                            };
+                            self.stop_recording(false, cx);
+                            self.show_flash(why, cx);
+                        }
+                    }
+                }
+                cx.notify();
             }
         }
         if let Event::DecodingStopped { id } = &ev {
@@ -4777,22 +4820,32 @@ impl Joma {
         let _ = std::fs::create_dir_all(&dir);
         let stamp = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let base = dir.join(format!("{}-{stamp}", if video { "video" } else { "voice" }));
-        // The camera must be running for the recorder to get pictures (the Jami app starts
-        // its preview first): without it no file is ever written.
-        let camera = if video { joma_jami::open_video_input(&input).ok().filter(|id| !id.is_empty()) } else { None };
-        match joma_jami::start_recorder(&input, &base.to_string_lossy()) {
+        let base = base.to_string_lossy().into_owned();
+        if video {
+            // The recorder takes the camera's size and format when it starts, so the camera
+            // runs first (its preview, as the Jami app does) and the recording starts on
+            // its first pictures (DecodingStarted): started cold, no file was ever written.
+            match joma_jami::open_video_input(&input) {
+                Ok(id) if !id.is_empty() => {
+                    self.recording = Some(Recording { conv, path: String::new(), started: Instant::now(), video, camera: Some(id), base, input });
+                    // A camera that never sends a picture: give up after a while.
+                    let tx = self.tx.clone();
+                    std::thread::spawn(move || {
+                        std::thread::sleep(Duration::from_secs(8));
+                        let _ = tx.unbounded_send(AppMsg::CameraTimeout);
+                    });
+                }
+                Ok(_) => self.show_flash("could not open the camera", cx),
+                Err(e) => self.show_flash(format!("could not open the camera: {e}"), cx),
+            }
+            return cx.notify();
+        }
+        match joma_jami::start_recorder(&input, &base) {
             Ok(path) if !path.is_empty() => {
-                self.recording = Some(Recording { conv, path, started: Instant::now(), video, camera });
+                self.recording = Some(Recording { conv, path, started: Instant::now(), video, camera: None, base, input });
             }
-            r => {
-                if let Some(id) = &camera {
-                    let _ = joma_jami::close_video_input(id);
-                }
-                match r {
-                    Err(e) => self.show_flash(format!("could not record: {e}"), cx),
-                    _ => self.show_flash("could not start recording", cx),
-                }
-            }
+            Ok(_) => self.show_flash("could not start recording", cx),
+            Err(e) => self.show_flash(format!("could not record: {e}"), cx),
         }
         cx.notify();
     }
@@ -4801,6 +4854,20 @@ impl Joma {
     /// recorder's threads, so it runs off the UI thread.
     pub fn stop_recording(&mut self, send: bool, cx: &mut Context<Self>) {
         let Some(r) = self.recording.take() else { return };
+        if let Some(id) = &r.camera {
+            let _ = joma_jami::detach_sink(id);
+            self.frames.remove(id);
+        }
+        if !r.running() {
+            // Still waiting for the camera: nothing was recorded.
+            if let Some(id) = &r.camera {
+                let _ = joma_jami::close_video_input(id);
+            }
+            if send {
+                self.show_flash("nothing recorded yet: the camera had not started", cx);
+            }
+            return cx.notify();
+        }
         let tx = self.tx.clone();
         std::thread::spawn(move || {
             let _ = joma_jami::stop_recorder(&r.path);

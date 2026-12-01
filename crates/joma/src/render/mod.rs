@@ -173,7 +173,9 @@ pub(super) const CLOSE_W: f32 = 40.;
 impl Joma {
     /// Copy new pictures (remote video, the desktop share) into images to paint.
     pub(super) fn refresh_frames(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let sinks: Vec<String> = self.model.calls.values().flat_map(|c| c.sinks.clone()).collect();
+        let mut sinks: Vec<String> = self.model.calls.values().flat_map(|c| c.sinks.clone()).collect();
+        // The camera's preview while recording a video message.
+        sinks.extend(self.recording.as_ref().and_then(|r| r.camera.clone()));
         for id in sinks {
             let entry = self.frames.entry(id.clone());
             let frame = match entry {

@@ -46,7 +46,7 @@ fn frame_canvas(image: Arc<RenderImage>) -> impl IntoElement {
 }
 
 /// The current picture filling its box, centred (cut equally where it overflows).
-fn cover_canvas(image: Arc<RenderImage>) -> impl IntoElement {
+pub(super) fn cover_canvas(image: Arc<RenderImage>) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, _, window, _| {

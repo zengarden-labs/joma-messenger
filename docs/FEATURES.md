@@ -503,6 +503,10 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4 (2026-12-02): video messages record: the camera starts first with a square preview
+  above the message box ("starting the camera…"), the recording begins on its first
+  pictures (started cold, the recorder never wrote a file), send and cancel; a camera that
+  sends nothing says so. The release of 0.5.4.dev1 to dev14 below.
 - 0.5.4.dev14 (2026-12-01): video messages square, the picture filling it and centred (a
   phone's tall video cut equally above and below, a wide one at the sides), the still and
   the playing video alike; videos sent as files stay as they are.
