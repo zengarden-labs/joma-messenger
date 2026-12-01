@@ -191,56 +191,7 @@ impl Joma {
                     "removed contacts: restore, or delete for good"
                 }))
             })
-            .when(self.mode != Mode::Chat && self.mode != Mode::Removed, |d| {
-                d.child(
-                    div()
-                        .px(px(8.))
-                        .pb(px(6.))
-                        .child(div().text_color(t.muted).text_size(px(t.size - 2.)).pb(px(3.)).child(match self.mode {
-                            Mode::Add => "add a contact",
-                            Mode::Username => "choose your username (contacts find you by it)",
-                            Mode::LinkDevice => "link a device: on the new one choose \"link to an account\"",
-                            Mode::DeviceName => "rename this device",
-                            Mode::ShareWith => "share the folder with a contact or a conversation's members (they read it; you choose who writes)",
-                            Mode::RemoveAccount => "remove this account: only this device has it, so it is lost for good",
-                            Mode::Password if self.password_ask.as_ref().is_some_and(|a| a.restore) => "restore: the backup's password",
-                            Mode::Password if self.password_ask.as_ref().is_some_and(|a| a.first.is_some()) => "backup: type the same password again",
-                            Mode::Password => "backup: one password for all your accounts (a forgotten one makes the backup useless)",
-                            _ => "filter",
-                        }))
-                        .child(self.input.clone())
-                        .child(div().text_color(t.muted).text_size(px(t.size - 2.5)).pt(px(3.)).child(match self.mode {
-                            Mode::Add => "enter: add · esc: cancel",
-                            Mode::Search => "enter: open first · esc: cancel",
-                            Mode::Username => "enter: register · esc: cancel",
-                            Mode::LinkDevice => "enter: link · esc: cancel",
-                            Mode::DeviceName => "enter: rename · esc: cancel",
-                            Mode::ShareWith => "enter: offer it · esc: cancel",
-                            Mode::RemoveAccount => "type delete, then enter · esc: keep it",
-                            Mode::Password => "enter: continue · esc: cancel",
-                            _ => "",
-                        }))
-                        .when_some(self.gh_found.clone().filter(|_| self.mode == Mode::Add), |d, (login, id, listed)| {
-                            // What github.com/<login> lists: nothing is sent until one is chosen.
-                            let mut card = div().flex().flex_col().gap(px(4.)).mt(px(6.)).p(px(8.)).bg(t.raised).child(
-                                div().text_color(t.bright).child(format!("✓ github.com/{login}")),
-                            );
-                            for a in listed {
-                                let (l, j) = (login.clone(), a.jami.clone());
-                                let label = if a.label.is_empty() { "account".to_owned() } else { a.label.clone() };
-                                card = card.child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(6.))
-                                        .child(div().flex_1().min_w(px(0.)).truncate().child(format!("{label} · {}…", &a.jami[..a.jami.len().min(8)])))
-                                        .child(button(SharedString::from(format!("gh-add-{}", a.jami)), G_USER_PLUS, "add", t, true).on_click(cx.listener(move |this, _, window, cx| this.add_github(&l, id, &j, window, cx)))),
-                                );
-                            }
-                            d.child(card)
-                        }),
-                )
-            })
+            .when(self.mode != Mode::Chat && self.mode != Mode::Removed, |d| d.child(self.mode_box(t, cx)))
             .child(match self.tab {
                 Tab::Chats => list.into_any_element(),
                 Tab::Calls => self.calls_list(t, false, cx),
@@ -251,5 +202,57 @@ impl Joma {
                 Tab::Agents => self.agents_list(t, cx),
             })
             .into_any_element()
+    }
+
+    /// What the mode asks for (add a contact, a username, a password…): a line saying
+    /// what, the input, its keys. In the list, and in settings for the account and
+    /// device sections.
+    pub(super) fn mode_box(&self, t: &Theme, cx: &mut Context<Self>) -> gpui::Div {
+        div()
+            .px(px(8.))
+            .pb(px(6.))
+            .child(div().text_color(t.muted).text_size(px(t.size - 2.)).pb(px(3.)).child(match self.mode {
+                Mode::Add => "add a contact",
+                Mode::Username => "choose your username (contacts find you by it)",
+                Mode::LinkDevice => "link a device: on the new one choose \"link to an account\"",
+                Mode::DeviceName => "rename this device",
+                Mode::ShareWith => "share the folder with a contact or a conversation's members (they read it; you choose who writes)",
+                Mode::RemoveAccount => "remove this account: only this device has it, so it is lost for good",
+                Mode::Password if self.password_ask.as_ref().is_some_and(|a| a.restore) => "restore: the backup's password",
+                Mode::Password if self.password_ask.as_ref().is_some_and(|a| a.first.is_some()) => "backup: type the same password again",
+                Mode::Password => "backup: one password for all your accounts (a forgotten one makes the backup useless)",
+                _ => "filter",
+            }))
+            .child(self.input.clone())
+            .child(div().text_color(t.muted).text_size(px(t.size - 2.5)).pt(px(3.)).child(match self.mode {
+                Mode::Add => "enter: add · esc: cancel",
+                Mode::Search => "enter: open first · esc: cancel",
+                Mode::Username => "enter: register · esc: cancel",
+                Mode::LinkDevice => "enter: link · esc: cancel",
+                Mode::DeviceName => "enter: rename · esc: cancel",
+                Mode::ShareWith => "enter: offer it · esc: cancel",
+                Mode::RemoveAccount => "type delete, then enter · esc: keep it",
+                Mode::Password => "enter: continue · esc: cancel",
+                _ => "",
+            }))
+            .when_some(self.gh_found.clone().filter(|_| self.mode == Mode::Add), |d, (login, id, listed)| {
+                // What github.com/<login> lists: nothing is sent until one is chosen.
+                let mut card = div().flex().flex_col().gap(px(4.)).mt(px(6.)).p(px(8.)).bg(t.raised).child(
+                    div().text_color(t.bright).child(format!("✓ github.com/{login}")),
+                );
+                for a in listed {
+                    let (l, j) = (login.clone(), a.jami.clone());
+                    let label = if a.label.is_empty() { "account".to_owned() } else { a.label.clone() };
+                    card = card.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .child(div().flex_1().min_w(px(0.)).truncate().child(format!("{label} · {}…", &a.jami[..a.jami.len().min(8)])))
+                            .child(button(SharedString::from(format!("gh-add-{}", a.jami)), G_USER_PLUS, "add", t, true).on_click(cx.listener(move |this, _, window, cx| this.add_github(&l, id, &j, window, cx)))),
+                    );
+                }
+                d.child(card)
+            })
     }
 }

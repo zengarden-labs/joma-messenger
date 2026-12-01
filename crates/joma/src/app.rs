@@ -161,9 +161,12 @@ pub struct SettingsView {
     /// The default camera's sizes (largest first) and, per size, its rates.
     pub sizes: Vec<(String, Vec<String>)>,
     pub camera_settings: joma_jami::Details,
-    /// The section shown: 1 audio, 2 video, 3 desktop share, 4 about (colours, font and
-    /// corners come from Omarchy, so there is no interface section).
+    /// The section shown: 1 audio, 2 video, 3 desktop share, 4 about, 5 accounts,
+    /// 6 devices, 7 agents (colours, font and corners come from Omarchy, so there is no
+    /// interface section).
     pub section: usize,
+    /// The account, device or agent chosen in sections 5-7 (none: the open one).
+    pub pick: Option<String>,
 }
 
 /// Video bitrates for the quality presets, in kbit/s.
@@ -5256,7 +5259,26 @@ impl Joma {
         }
     }
 
+    /// Settings at one section (opened if closed).
+    pub fn open_settings_at(&mut self, section: usize, cx: &mut Context<Self>) {
+        if self.settings.is_none() {
+            self.open_settings(cx);
+        }
+        if let Some(s) = self.settings.as_mut() {
+            s.section = section;
+            s.pick = None;
+        }
+        cx.notify();
+    }
+
     pub fn set_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
+        // Accounts, devices and agents are sections of settings.
+        match tab {
+            Tab::Accounts => return self.open_settings_at(5, cx),
+            Tab::Devices => return self.open_settings_at(6, cx),
+            Tab::Agents => return self.open_settings_at(7, cx),
+            _ => {}
+        }
         self.tab = tab;
         self.settings = None;
         if tab == Tab::Files {

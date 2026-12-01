@@ -5,7 +5,7 @@ use super::*;
 impl Joma {
     /// Onboarding by joining an account from another device: the code, as text and QR.
     /// The connection info under a contact or a device, when it is the open one.
-    fn conn_panel(&self, key: &str, matches: impl Fn(&crate::conninfo::Row) -> bool, t: &Theme) -> Option<gpui::Div> {
+    pub(super) fn conn_panel(&self, key: &str, matches: impl Fn(&crate::conninfo::Row) -> bool, t: &Theme) -> Option<gpui::Div> {
         let (open, rows) = self.conn_info.as_ref()?;
         if open != key {
             return None;

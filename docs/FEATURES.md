@@ -2,10 +2,14 @@
 
 ## Layout
 A rail of four icons (on the left, or along the bottom in the compact panel): **chats**
-(Ctrl+1), **files** (Ctrl+2), **contacts** (Ctrl+3: the people you were last in touch
-with, and the calls and shares running now) and **settings** (Ctrl+4: accounts, devices
-and agents, then audio, video, desktop share, about). The open one is in the accent.
-At its end: an update when there is one, the panel/window switch, and your picture with
+(Ctrl+1), **contacts** (Ctrl+2: the people you were last in touch with, and the calls
+and shares running now), **files** (Ctrl+3) and **settings** (Ctrl+4). Settings lists
+accounts (Ctrl+5), devices (Ctrl+6) and agents (Ctrl+7), then audio, video, desktop
+share and about; accounts, devices and agents have two columns: the list with adding and
+removing, and the chosen one's details and actions (backup, GitHub, username; a device's
+name, connection, revoke, sync; adding a device step by step). The open one is in the
+accent. At its end: an update when there is one, the panel/window switch (back to the
+panel: an arrow toward the corner), and your picture with
 a dot for your state (green online, grey invisible, yellow connecting, red offline); it
 opens a menu: your picture, become invisible / visible, choose a username, settings,
 keys, to the tray.
@@ -447,6 +451,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.3.dev16 (2026-12-01): contacts before files in the rail (Ctrl+2 contacts, Ctrl+3
+  files); a dock icon for "back to the panel"; accounts, devices and agents are settings
+  sections in two columns; keys work again after opening files or settings.
 - Android 0.1.0.dev5 (2026-12-01): the bar with files and your picture, contacts with
   quick chat and call, the files screen, Account and Devices in settings, square
   avatars, transcripts under voice messages, 24-hour times, presence in the header.

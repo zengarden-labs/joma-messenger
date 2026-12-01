@@ -77,8 +77,8 @@ impl Joma {
                     .items_center()
                     .gap(px(2.))
                     .child(item(1, Tab::Chats, G_COMMENT, "chats", (unread > 0).then(|| unread.min(99).to_string()), false))
-                    .child(item(2, Tab::Files, G_FOLDER, "files", (!self.sync.store.offers.is_empty()).then(|| self.sync.store.offers.len().to_string()), false))
-                    .child(item(3, Tab::Contacts, G_USERS, "contacts", None, live))
+                    .child(item(2, Tab::Contacts, G_USERS, "contacts", None, live))
+                    .child(item(3, Tab::Files, G_FOLDER, "files", (!self.sync.store.offers.is_empty()).then(|| self.sync.store.offers.len().to_string()), false))
                     .child(
                         small("strip-settings", G_COG, self.settings.is_some() || self.tab.in_settings(), "settings · Ctrl+4".into())
                             .when(self.device_op.is_some(), |d| d.relative().child(div().absolute().top(px(6.)).right(px(6.)).size(px(6.)).rounded_full().bg(t.green)))
@@ -99,7 +99,7 @@ impl Joma {
                             }
                         })))
                     })
-                    .child(small("strip-pop", if full { G_TRAY } else { G_EXPAND }, false, if full { "back to the panel".into() } else { "open as a window".into() }).on_click(cx.listener(move |this, _, window, cx| {
+                    .child(small("strip-pop", if full { G_DOCK } else { G_EXPAND }, false, if full { "back to the panel".into() } else { "open as a window".into() }).on_click(cx.listener(move |this, _, window, cx| {
                         if full {
                             this.pop_in(cx)
                         } else {
@@ -180,7 +180,7 @@ impl Joma {
                         close(this, cx);
                         this.keys_open = true;
                     })))
-                    .child(menu_item("me-pop", if full { G_TRAY } else { G_EXPAND }, if full { "to the tray" } else { "full window" }, t).on_click(cx.listener(
+                    .child(menu_item("me-pop", if full { G_DOCK } else { G_EXPAND }, if full { "back to the panel" } else { "full window" }, t).on_click(cx.listener(
                         move |this, _, window, cx| {
                             close(this, cx);
                             if full {

@@ -156,6 +156,7 @@ fn draggable(row: gpui::Stateful<gpui::Div>, dragged: Dragged, t: &Theme, cx: &m
         .on_drop(cx.listener(move |this, d: &Dragged, _, cx| this.drop_row(d, &target, cx)))
 }
 
+mod setup;
 mod shell;
 mod sidebar;
 mod people;
@@ -305,7 +306,14 @@ impl Render for Joma {
             }
         }
         self.fullscreen_seen |= self.fullscreen && window.is_fullscreen();
-        let composer_shown = self.gate == Gate::Ready && conv.is_some_and(|c| !c.request) && !self.stage && !self.fullscreen && self.picker.is_none();
+        // A username, device name or link code is asked for in settings: closing settings
+        // drops the question.
+        if self.gate == Gate::Ready && self.settings.is_none() && matches!(self.mode, Mode::Username | Mode::DeviceName | Mode::LinkDevice | Mode::RemoveAccount) {
+            self.mode = Mode::Chat;
+        }
+        // Settings and the files view take the conversation's place: the composer is not
+        // there, and keys (Ctrl+1…7) must reach the window again.
+        let composer_shown = self.gate == Gate::Ready && conv.is_some_and(|c| !c.request) && !self.stage && !self.fullscreen && self.picker.is_none() && self.settings.is_none() && self.tab != Tab::Files;
         let input_shown = self.gate == Gate::Onboarding || (self.gate == Gate::Ready && !matches!(self.mode, Mode::Chat | Mode::Removed));
         let lost = (!composer_shown && self.composer.focus_handle(cx).is_focused(window))
             || (!input_shown && self.input.focus_handle(cx).is_focused(window))
