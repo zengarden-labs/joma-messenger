@@ -87,5 +87,8 @@
   move:x,y down up right sleep:ms` (a virtual pointer over the whole layout; `wtype`
   only types). `joma ui <part>` opens overlays; `scripts/shots.sh` screenshots every tab.
 - Commit after every change once tests pass (`cargo test --workspace`).
+- **After every new version** (user, 2026-12-01): install it (`scripts/install.sh`), quit
+  the user's Joma (`~/.local/bin/joma quit`, never by killing it by path or name), start it
+  again (`setsid uwsm-app -- ~/.local/bin/joma`), and push (`git push origin main`).
 - Docs and code in English.
 - **TODO.md** (local hotfix list, not committed): before starting any task, check it for unticked `- [ ]` items and ask the user whether to fix those first (if the user asked for the TODOs, start there directly). Only checkbox items are tasks; other lines are the user's notes, leave them alone. When an item is fixed and committed, tick it (`- [x]`) and append the commit hash. The user removes an item once verified.
