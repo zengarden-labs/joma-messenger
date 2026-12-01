@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 """Make Joma's icons from the v3 logo (drawn in Joma's Draw, user 2026-12-01).
 
-The drawing is 10 by 10 cells: white shapes on a dark ground, the dot inside. Cropped
-(the top row and the right column off) to 9 by 9, then on a grid twice as fine and
-shifted half a cell right, so an empty column stays on each side: an 18-unit square.
-The white stays white, the rest is transparent, and the dot takes the status colour
-(the icons here: lavender, online; the tray changes it).
+The drawing is 10 by 10 cells: a white square cut by a dark spiral, with a 4 by 4 dot in
+it. The white stays white, the dark goes (transparent), the dot takes the status colour
+(the icons here: lavender, online; the tray changes it). The square's four outer corners
+are rounded, and the canvas is a cell wider on each side: 12 by 12.
 
 Writes assets/joma-logo-v3.png, assets/icon/joma.svg and joma-<size>.png, and the
 Android drawables that show the logo (android/overlay/joma/res/drawable*/). The tray draws
-the same rectangles (tray.rs: MARK, DOT).
+the same shapes (tray.rs).
 
 Needs `rsvg-convert`. Run: python3 -I scripts/icon.py
 """
@@ -23,30 +22,44 @@ DRAWABLE = REPO / "android" / "overlay" / "joma" / "res"
 MARK = "#ffffff"
 DOT = "#b193f7"
 SIZES = [32, 48, 64, 128, 256, 512]
-N = 18  # units across
+N = 12  # cells across the canvas
+PAD = 1  # empty cells round the square
+R = 1.5  # the square's corner radius, in cells
 
-# The white shapes, outlines in units (x right, y down): the top-left hook and the
-# right-hand corner. A drawing cell (c, r) of the 9 by 9 crop is x 2c+1..2c+3, y 2r..2r+2.
-SHAPES = [
-    [(1, 0), (11, 0), (11, 4), (5, 4), (5, 12), (1, 12)],
-    [(13, 0), (17, 0), (17, 18), (1, 18), (1, 14), (13, 14)],
+# The two white pieces in cells of the 10 by 10 drawing: (x, y) points, or ("arc", x, y)
+# for a quarter circle of radius R ending at (x, y).
+PIECES = [
+    # Top left: the top band and the left arm, down to the spiral's base.
+    [(R, 0), (7, 0), (7, 2), (2, 2), (2, 7), (0, 7), (0, R), ("arc", R, 0)],
+    # The rest: the right column and the bottom band, round three corners.
+    [(8, 0), (10 - R, 0), ("arc", 10, R), (10, 10 - R), ("arc", 10 - R, 10), (R, 10), ("arc", 0, 10 - R), (0, 8), (8, 8)],
 ]
-DOT_RECT = (7, 6, 11, 12)  # x0, y0, x1, y1
+DOT_RECT = (3, 3, 7, 7)  # x0, y0, x1, y1
 
 
-def scaled(size):
-    u = size / N
-    shapes = [[(x * u, y * u) for x, y in sh] for sh in SHAPES]
+def outline_d(piece, u):
+    """An SVG/Android path for a piece, `u` pixels a cell."""
+    out = []
+    for i, p in enumerate(piece):
+        if p[0] == "arc":
+            out.append(f"A{R * u:.2f},{R * u:.2f} 0 0 1 {(p[1] + PAD) * u:.2f},{(p[2] + PAD) * u:.2f}")
+        else:
+            out.append(f"{'M' if i == 0 else 'L'}{(p[0] + PAD) * u:.2f},{(p[1] + PAD) * u:.2f}")
+    return "".join(out) + "Z"
+
+
+def dot_rect(u):
     x0, y0, x1, y1 = DOT_RECT
-    return shapes, (x0 * u, y0 * u, (x1 - x0) * u, (y1 - y0) * u)
+    return ((x0 + PAD) * u, (y0 + PAD) * u, (x1 - x0) * u, (y1 - y0) * u)
 
 
 def svg(size):
-    shapes, d = scaled(size)
-    polys = "\n  ".join(f'<polygon points="{" ".join(f"{x:.2f},{y:.2f}" for x, y in sh)}" fill="{MARK}"/>' for sh in shapes)
+    u = size / N
+    d = dot_rect(u)
+    pieces = "\n  ".join(f'<path d="{outline_d(p, u)}" fill="{MARK}"/>' for p in PIECES)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">
-  <!-- Joma: the logo drawn in Joma (white shapes, the dot in the status colour), on transparent. Made by scripts/icon.py. -->
-  {polys}
+  <!-- Joma: the logo drawn in Joma (white, the dot in the status colour), on transparent. Made by scripts/icon.py. -->
+  {pieces}
   <rect x="{d[0]:.2f}" y="{d[1]:.2f}" width="{d[2]:.2f}" height="{d[3]:.2f}" fill="{DOT}"/>
 </svg>
 """
@@ -56,16 +69,12 @@ def path(rects):
     return "".join(f"M{x:.2f},{y:.2f}h{w:.2f}v{h:.2f}h{-w:.2f}z" for x, y, w, h in rects)
 
 
-def outline(points):
-    return "M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in points) + "Z"
-
-
 def paths(indent, size=512):
-    """The shapes and the dot as Android vector paths on a `size` grid."""
-    shapes, d = scaled(size)
+    """The pieces and the dot as Android vector paths on a `size` grid."""
+    u = size / N
     sp = " " * indent
-    out = "".join(f'{sp}<path android:fillColor="#FFFFFFFF"\n{sp}    android:pathData="{outline(sh)}" />\n' for sh in shapes)
-    return out + f'{sp}<path android:fillColor="{DOT.upper()}"\n{sp}    android:pathData="{path([d])}" />\n'
+    out = "".join(f'{sp}<path android:fillColor="#FFFFFFFF"\n{sp}    android:pathData="{outline_d(p, u)}" />\n' for p in PIECES)
+    return out + f'{sp}<path android:fillColor="{DOT.upper()}"\n{sp}    android:pathData="{path([dot_rect(u)])}" />\n'
 
 
 def android():

@@ -502,6 +502,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev10 (2026-12-01): the logo, redrawn: a white square with rounded corners cut by
+  the spiral, a bigger dot (4×4 cells) in the status colour, a cell of margin round it;
+  the icons, the tray and the Android drawables.
 - 0.5.4.dev9 (2026-12-01): the chat tells what was added to the conversation's folders: a
   coloured line per folder made or files dropped (several files: one line that opens into
   the list); a click opens the folder at the file. `joma files put`.

@@ -148,28 +148,62 @@ impl Tray {
     }
 }
 
-/// The logo (as scripts/icon.py) on an 18-unit square: the white shapes as rectangles
-/// (x0, y0, x1, y1) and the dot, which takes the status colour.
-const N: i32 = 18;
-const MARK: [[i32; 4]; 4] = [[1, 0, 11, 4], [1, 4, 5, 12], [13, 0, 17, 18], [1, 14, 13, 18]];
-const DOT: [i32; 4] = [7, 6, 11, 12];
+/// The logo (as scripts/icon.py): a white 10-cell square with rounded corners, cut by
+/// the dark spiral (transparent), the dot inside in the status colour, a cell of margin.
+const N: f32 = 12.;
+const PAD: f32 = 1.;
+const R: f32 = 1.5;
+const CUT: [[f32; 4]; 5] = [[7., 0., 8., 2.], [2., 2., 8., 3.], [2., 3., 3., 7.], [7., 3., 8., 7.], [0., 7., 8., 8.]];
+const DOT: [f32; 4] = [3., 3., 7., 7.];
 
-/// An `n`×`n` ARGB32 icon: the logo filling it, edges on whole pixels.
+/// What is at (x, y), in cells of the drawing: 0 nothing, 1 the white, 2 the dot.
+fn logo_at(x: f32, y: f32) -> u8 {
+    let inside = |r: &[f32; 4]| x >= r[0] && x < r[2] && y >= r[1] && y < r[3];
+    if !(0. ..10.).contains(&x) || !(0. ..10.).contains(&y) {
+        return 0;
+    }
+    // The rounded corners.
+    let (cx, cy) = (x.clamp(R, 10. - R), y.clamp(R, 10. - R));
+    if (x - cx).powi(2) + (y - cy).powi(2) > R * R {
+        return 0;
+    }
+    if inside(&DOT) {
+        2
+    } else if CUT.iter().any(inside) {
+        0
+    } else {
+        1
+    }
+}
+
+/// An `n`×`n` ARGB32 icon of the logo, 4×4 samples a pixel for smooth corners.
 pub fn icon(n: i32, fg: u32, dot: u32) -> ksni::Icon {
-    let at = |v: i32| (v as f32 * n as f32 / N as f32).round() as i32;
     let mut data = vec![0u8; (n * n * 4) as usize];
-    let mut fill = |r: [i32; 4], rgb: u32| {
-        for y in at(r[1]).max(0)..at(r[3]).min(n) {
-            for x in at(r[0]).max(0)..at(r[2]).min(n) {
-                let i = ((y * n + x) * 4) as usize;
-                data[i..i + 4].copy_from_slice(&[0xff, (rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]);
+    let per = N / n as f32;
+    for py in 0..n {
+        for px in 0..n {
+            let (mut a, mut rgb) = (0u32, [0u32; 3]);
+            for sy in 0..4 {
+                for sx in 0..4 {
+                    let x = (px as f32 + (sx as f32 + 0.5) / 4.) * per - PAD;
+                    let y = (py as f32 + (sy as f32 + 0.5) / 4.) * per - PAD;
+                    let c = match logo_at(x, y) {
+                        1 => fg,
+                        2 => dot,
+                        _ => continue,
+                    };
+                    a += 1;
+                    rgb[0] += (c >> 16) & 0xff;
+                    rgb[1] += (c >> 8) & 0xff;
+                    rgb[2] += c & 0xff;
+                }
+            }
+            if a > 0 {
+                let i = ((py * n + px) * 4) as usize;
+                data[i..i + 4].copy_from_slice(&[(a * 255 / 16) as u8, (rgb[0] / a) as u8, (rgb[1] / a) as u8, (rgb[2] / a) as u8]);
             }
         }
-    };
-    for r in MARK {
-        fill(r, fg);
     }
-    fill(DOT, dot);
     ksni::Icon { width: n, height: n, data }
 }
 
@@ -182,18 +216,23 @@ mod tests {
         for n in [16, 22, 24, 32, 64] {
             let i = icon(n, 0xffffff, 0xff0000);
             assert_eq!(i.data.len(), (n * n * 4) as usize);
-            // Down the middle of the dot: the hook, a gap, the dot, a gap, the corner.
-            let x = (9.0 * n as f32 / N as f32) as i32;
+            // Down the middle of the dot: margin, white, the cut, the dot, the cut, white, margin.
+            let x = n / 2;
             let mut column: Vec<char> = (0..n)
                 .map(|y| match &i.data[((y * n + x) * 4) as usize..][..4] {
-                    [0, ..] => '.',
-                    [_, 0xff, 0, 0] => 'd',
-                    _ => 'w',
+                    [a, ..] if *a < 0x80 => '.',
+                    [_, r, g, _] if *r > 0xc0 && *g < 0x40 => 'd',
+                    [_, r, g, _] if *r > 0xc0 && *g > 0xc0 => 'w',
+                    _ => '?',
                 })
+                .filter(|c| *c != '?')
                 .collect();
             column.dedup();
             let column: String = column.into_iter().collect();
-            assert_eq!(column, "w.d.w", "n={n}");
+            assert_eq!(column, ".w.d.w.", "n={n}");
         }
+        // The corners are round: the square's very corner is empty.
+        assert_eq!(logo_at(0.05, 0.05), 0);
+        assert_eq!(logo_at(1.5, 0.5), 1);
     }
 }
