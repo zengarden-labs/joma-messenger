@@ -5292,23 +5292,20 @@ impl Joma {
     pub fn turtle_add(&mut self, kind: &str, cx: &mut Context<Self>) {
         let Some(block) = crate::turtle::Block::new(kind) else { return };
         let Some(t) = self.turtle() else { return };
-        let at = match t.sel.clone() {
-            None => vec![t.prog.len()],
-            Some((path, false)) if crate::turtle::at(&t.prog, &path).is_some_and(|b| b.body().is_some()) => {
-                let mut p = path;
-                p.push(0);
-                p
-            }
-            Some((mut path, _)) => {
-                if let Some(l) = path.last_mut() {
-                    *l += 1;
-                }
-                path
-            }
-        };
+        let at = crate::turtle::insert_point(&t.prog, t.sel.as_ref());
         if let Some((list, i)) = crate::turtle::parent_mut(&mut t.prog, &at) {
             list.insert(i.min(list.len()), block);
             t.sel = Some((at, false));
+        }
+        cx.notify();
+    }
+
+    /// "end repeat": the next blocks go after the repeat or if they were going into (one
+    /// level out per click).
+    pub fn turtle_end_block(&mut self, cx: &mut Context<Self>) {
+        let Some(t) = self.turtle() else { return };
+        if let Some(p) = crate::turtle::enclosing(&t.prog, t.sel.as_ref()) {
+            t.sel = Some((p, true));
         }
         cx.notify();
     }

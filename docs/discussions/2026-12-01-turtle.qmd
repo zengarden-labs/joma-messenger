@@ -23,7 +23,7 @@ Change avatar → draw → **Turtle!**, as a hidden corner. Keep it only there, 
 
 A click on a block adds it after the chosen line, or inside a chosen repeat or if (the "end repeat" line adds after the loop). ↑ ↓ move a line. Is that enough, or do you want drag and drop like Scratch?
 
-- [ ] A:
+- [ ] A: (user, 2026-12-01, in chat) Not clear how to put blocks inside a repeat: add an "end repeat" button that becomes clickable inside a repeat, with nesting. Built in 0.5.4.dev2, with a ▸ line where the next block goes.
 
 # 3. More of the language
 

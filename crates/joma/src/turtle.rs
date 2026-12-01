@@ -110,6 +110,33 @@ pub fn at<'a>(prog: &'a [Block], path: &[usize]) -> Option<&'a Block> {
     if rest.is_empty() { Some(b) } else { at(b.body()?, rest) }
 }
 
+/// Where the next block goes, given the chosen line (`end`: a repeat's or an if's end
+/// line): inside a chosen repeat or if, else after the chosen block; at the end with none.
+pub fn insert_point(prog: &[Block], sel: Option<&(Vec<usize>, bool)>) -> Vec<usize> {
+    match sel {
+        None => vec![prog.len()],
+        Some((path, false)) if at(prog, path).is_some_and(|b| b.body().is_some()) => {
+            let mut p = path.clone();
+            p.push(0);
+            p
+        }
+        Some((path, _)) => {
+            let mut p = path.clone();
+            if let Some(l) = p.last_mut() {
+                *l += 1;
+            }
+            p
+        }
+    }
+}
+
+/// The repeat or if the next block goes into (the innermost), for "end repeat".
+pub fn enclosing(prog: &[Block], sel: Option<&(Vec<usize>, bool)>) -> Option<Vec<usize>> {
+    let mut p = insert_point(prog, sel);
+    p.pop();
+    (!p.is_empty()).then_some(p)
+}
+
 pub fn at_mut<'a>(prog: &'a mut [Block], path: &[usize]) -> Option<&'a mut Block> {
     let (first, rest) = path.split_first()?;
     let b = prog.get_mut(*first)?;
@@ -489,6 +516,31 @@ pub fn examples() -> Vec<(&'static str, &'static str, usize, Vec<Block>)> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn end_repeat_steps_out() {
+        use super::*;
+        let mut rep = Block::new("repeat").unwrap();
+        if let Block::Repeat { body, .. } = &mut rep {
+            let mut inner = Block::new("repeat").unwrap();
+            if let Block::Repeat { body, .. } = &mut inner {
+                body.push(Block::new("forward").unwrap());
+            }
+            body.push(inner);
+        }
+        let prog = vec![Block::new("penup").unwrap(), rep];
+        // Nothing chosen, or a plain block at the top: not inside anything.
+        assert_eq!(enclosing(&prog, None), None);
+        assert_eq!(enclosing(&prog, Some(&(vec![0], false))), None);
+        // The forward inside two repeats: the inner one; its end line: the outer one;
+        // the outer one's end line: nothing.
+        assert_eq!(enclosing(&prog, Some(&(vec![1, 0, 0], false))), Some(vec![1, 0]));
+        assert_eq!(enclosing(&prog, Some(&(vec![1, 0], true))), Some(vec![1]));
+        assert_eq!(enclosing(&prog, Some(&(vec![1], true))), None);
+        // A chosen repeat: blocks go inside it.
+        assert_eq!(insert_point(&prog, Some(&(vec![1], false))), vec![1, 0]);
+        assert_eq!(enclosing(&prog, Some(&(vec![1], false))), Some(vec![1]));
+    }
+
     use super::*;
 
     #[test]

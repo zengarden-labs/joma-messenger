@@ -67,7 +67,9 @@ mirror, colours from a grid of hues and greys (shift+click a colour: the backgro
 pixels to Pictures/Joma; **use as avatar** sets it.
 
 **Turtle!** (beside draw): Logo's turtle with Scratch's blocks. Click a block to add it
-after the chosen line (inside a chosen repeat or if): forward, back, left, right, go to,
+where the orange ▸ line is: after the chosen line, inside a chosen repeat or if. **end
+repeat** (or **end if**) in the palette, lit while the line is inside one, moves it after
+that repeat or if, one level per click. The blocks: forward, back, left, right, go to,
 home, pen down, pen up, colour (a hue, 0-360), repeat, if. Click a value to type it: a
 number or an expression with `i` (the repeat's turn: 1, 2, 3…), `j` and `k` (the repeats
 around it), `n` (the grid's size), `x`, `y`, `heading`, `+ - * / % ^`, `sin cos tan sqrt
@@ -483,6 +485,8 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev2 (2026-12-01): Turtle!: an **end repeat** / **end if** block steps out of
+  the loop (one level per click), and a ▸ line shows where the next block goes.
 - 0.5.4.dev1 (2026-12-01): a conversation's files from its header (and from Contacts):
   its kinds as folders, the newest files, the members' synced folders; drop files to add
   them to your synced folder without a message; `joma files chat`, `joma files add`.

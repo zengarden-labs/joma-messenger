@@ -682,23 +682,68 @@ impl Joma {
             .child(add("penup", "pen up", pen))
             .child(add("hue", "colour", pen))
             .child(add("repeat", "repeat", ctl))
-            .child(add("if", "if", ctl));
+            .child(add("if", "if", ctl))
+            // Out of the repeat or if the blocks go into: one level per click.
+            .child({
+                let inside = crate::turtle::enclosing(&tt.prog, tt.sel.as_ref()).and_then(|p| crate::turtle::at(&tt.prog, &p).map(|b| b.name()));
+                div()
+                    .id("tb-end")
+                    .px(px(8.))
+                    .py(px(3.))
+                    .border_l_2()
+                    .text_size(px(t.size - 1.))
+                    .when_some(inside, |d, name| {
+                        d.bg(ctl.opacity(0.22))
+                            .border_color(ctl)
+                            .text_color(t.bright)
+                            .cursor_pointer()
+                            .hover(|d| d.bg(ctl.opacity(0.4)))
+                            .child(format!("end {name}"))
+                            .on_click(cx.listener(|this, _, _, cx| this.turtle_end_block(cx)))
+                    })
+                    .when(inside.is_none(), |d| d.border_color(t.hair).text_color(t.muted).child("end repeat"))
+            });
         // The program, one line per block, repeats and ifs with their end line.
         let mut rows: Vec<AnyElement> = Vec::new();
-        fn walk(j: &Joma, t: &Theme, tt: &crate::app::TurtleEdit, list: &[crate::turtle::Block], path: Vec<usize>, rows: &mut Vec<AnyElement>, cx: &mut Context<Joma>) {
+        // Where the next block goes: a line in the accent.
+        let at = crate::turtle::insert_point(&tt.prog, tt.sel.as_ref());
+        fn mark(t: &Theme, depth: usize) -> AnyElement {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .pl(px(8. + 18. * depth as f32))
+                .pr(px(8.))
+                .h(px(14.))
+                .text_size(px(t.size - 3.))
+                .text_color(t.accent)
+                .child("▸")
+                .child(div().flex_1().h(px(1.)).bg(t.accent.opacity(0.6)))
+                .into_any_element()
+        }
+        #[allow(clippy::too_many_arguments)]
+        fn walk(j: &Joma, t: &Theme, tt: &crate::app::TurtleEdit, list: &[crate::turtle::Block], path: Vec<usize>, at: &[usize], rows: &mut Vec<AnyElement>, cx: &mut Context<Joma>) {
             let depth = path.len();
             for (i, b) in list.iter().enumerate() {
                 let mut here = path.clone();
                 here.push(i);
+                if here == at {
+                    rows.push(mark(t, depth));
+                }
                 rows.push(j.turtle_row(t, tt, b, here.clone(), false, depth, cx));
                 if let Some(body) = b.body() {
-                    walk(j, t, tt, body, here.clone(), rows, cx);
+                    walk(j, t, tt, body, here.clone(), at, rows, cx);
                     rows.push(j.turtle_row(t, tt, b, here, true, depth, cx));
                 }
             }
+            let mut end = path.clone();
+            end.push(list.len());
+            if end == at {
+                rows.push(mark(t, depth));
+            }
         }
-        walk(self, t, tt, &tt.prog, Vec::new(), &mut rows, cx);
-        let empty = rows.is_empty();
+        walk(self, t, tt, &tt.prog, Vec::new(), &at, &mut rows, cx);
+        let empty = tt.prog.is_empty();
         let program = div()
             .id("turtle-program")
             .flex()
@@ -765,7 +810,7 @@ impl Joma {
             )
             .when_some(tt.error.clone(), |d, e| d.child(div().text_size(px(t.size - 2.)).text_color(t.red).child(e)))
             .child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child(
-                "Click a value to type it. i is the repeat's turn (1, 2, 3…), j and k the repeats around it, n the grid's size, x y heading where the turtle is; + - * / % ^, sin cos sqrt abs rnd. If takes == != < > and or not.",
+                "New blocks go at the ▸ line; end repeat (or end if) steps out of the loop. Click a value to type it. i is the repeat's turn (1, 2, 3…), j and k the repeats around it, n the grid's size, x y heading where the turtle is; + - * / % ^, sin cos sqrt abs rnd. If takes == != < > and or not.",
             ));
         if tt.examples {
             let mut list = div().flex().flex_col().bg(t.panel).py(px(4.));
