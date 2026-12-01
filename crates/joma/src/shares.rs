@@ -228,6 +228,28 @@ pub fn category(file: &Path, message: bool) -> &'static str {
 
 pub const CATEGORIES: [&str; 7] = ["images", "gifs", "audio", "audio/messages", "video", "video/messages", "documents"];
 
+/// A sub-folder's name in the conversation's files.
+pub fn category_label(cat: &str) -> &'static str {
+    match cat {
+        "images" => "Images",
+        "gifs" => "GIFs",
+        "audio" => "Audio",
+        "audio/messages" => "Voice messages",
+        "video" => "Video",
+        "video/messages" => "Video messages",
+        _ => "Documents",
+    }
+}
+
+/// The kind of a file seen only in the chat (not in a synced folder, which knows whether it
+/// was recorded as a message): Jami's recorders make `.ogg` and `.webm`, Jami for Android
+/// `.m4a`, so those count as voice and video messages.
+pub fn chat_category(name: &str) -> &'static str {
+    let ext = Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let message = matches!(ext.as_str(), "ogg" | "opus" | "m4a" | "aac" | "webm");
+    category(Path::new(name), message)
+}
+
 /// A name that is safe as one path segment.
 pub fn segment(name: &str) -> String {
     let s: String = name.chars().map(|c| if c == '/' || c == '\\' || c.is_control() { '_' } else { c }).collect();
@@ -326,6 +348,16 @@ mod tests {
         o3.folder = "k".into();
         o3.conv = Some("c2".into());
         assert!(st.offered("alice", o3, 4));
+    }
+
+    #[test]
+    fn chat_categories() {
+        assert_eq!(chat_category("voice.ogg"), "audio/messages");
+        assert_eq!(chat_category("song.mp3"), "audio");
+        assert_eq!(chat_category("clip.webm"), "video/messages");
+        assert_eq!(chat_category("trip.mp4"), "video");
+        assert_eq!(chat_category("plan.pdf"), "documents");
+        assert!(CATEGORIES.iter().all(|c| category_label(c) != "Documents" || *c == "documents"));
     }
 
     #[test]

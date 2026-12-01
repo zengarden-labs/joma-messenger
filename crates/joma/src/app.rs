@@ -449,6 +449,34 @@ pub struct FilesView {
     pub share_for: Option<String>,
 }
 
+/// The open conversation's files, shown in place of its messages (the folder in its
+/// header): every file sent in it and the members' synced folders, by kind.
+#[derive(Debug, Clone, Default)]
+pub struct ConvFiles {
+    pub conv: String,
+    /// The kind shown (a `shares::CATEGORIES` entry); None: the list of kinds.
+    pub cat: Option<&'static str>,
+    pub items: Vec<ConvFile>,
+    pub picked: Option<String>,
+    pub read_at: Option<Instant>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ConvFile {
+    /// The chat's file id, or the path for a file only in a synced folder.
+    pub key: String,
+    pub name: String,
+    pub size: u64,
+    pub ts: i64,
+    /// Who sent it or whose folder holds it (bare URI).
+    pub from: String,
+    pub cat: &'static str,
+    /// On this machine (downloaded, or in a synced folder).
+    pub path: Option<std::path::PathBuf>,
+    /// The chat message offering it: (message id, file).
+    pub msg: Option<(String, FileRef)>,
+}
+
 /// Into the desktop's trash (`gio trash`), so a deletion can be undone.
 pub fn trash(path: &std::path::Path) -> std::io::Result<()> {
     let out = std::process::Command::new("gio").arg("trash").arg(path).output()?;
@@ -518,6 +546,8 @@ pub enum Quick {
     Video,
     Share,
     File,
+    /// The conversation's files.
+    Files,
 }
 
 /// A username the name server can take: 3 to 32 of a-z, 0-9, `-` and `_`, lower-cased.
@@ -745,6 +775,7 @@ pub struct Joma {
     sync_view_at: Option<Instant>,
     /// The files view.
     pub files: FilesView,
+    pub conv_files: Option<ConvFiles>,
     /// A restore brought back this account's sync state: offered in the files view.
     pub restored_sync: Option<crate::sync::Saved>,
     /// "set them up again" was chosen: done once Syncthing runs.
@@ -1074,6 +1105,7 @@ impl Joma {
             sync_view_busy: false,
             sync_view_at: None,
             files: FilesView::default(),
+            conv_files: None,
             restored_sync: None,
             restored_sync_go: false,
             restored_seen: None,
@@ -1378,6 +1410,37 @@ impl Joma {
                 }
                 Joma::open_outside(&p);
                 Reply::Done
+            }
+            "chat" | "add" => {
+                let Some(conv) = self.model.resolve(arg).map(|c| c.id.clone()) else { return Reply::Error { message: format!("no conversation {arg}") } };
+                if what == "add" {
+                    let file = std::path::PathBuf::from(path.unwrap_or(""));
+                    return match self.conv_files_add(&conv, &[file]) {
+                        Ok(_) => Reply::Done,
+                        Err(e) => Reply::Error { message: e },
+                    };
+                }
+                if let Some(k) = path.filter(|k| !crate::shares::CATEGORIES.contains(k)) {
+                    return Reply::Error { message: format!("no kind {k}: {}", crate::shares::CATEGORIES.join(", ")) };
+                }
+                let items: Vec<ConvFile> = self.conv_file_items(&conv).into_iter().filter(|i| path.is_none_or(|k| i.cat == k)).collect();
+                if json {
+                    let v: Vec<serde_json::Value> = items
+                        .iter()
+                        .map(|i| serde_json::json!({"name": i.name, "kind": i.cat, "from": self.model.name_of(&i.from), "from_uri": i.from, "size": i.size, "ts": i.ts, "path": i.path, "in_chat": i.msg.is_some()}))
+                        .collect();
+                    return Reply::Text { text: serde_json::Value::Array(v).to_string() };
+                }
+                if items.is_empty() {
+                    return Reply::Text { text: "no files".into() };
+                }
+                Reply::Text {
+                    text: items
+                        .iter()
+                        .map(|i| format!("{}  {}  {} · {}{}", i.cat, i.name, self.model.name_of(&i.from), crate::sync::size(i.size), if i.path.is_some() { "" } else { " · not here" }))
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                }
             }
             other => Reply::Error { message: format!("joma files: unknown {other}") },
         }
@@ -1700,6 +1763,134 @@ impl Joma {
             }
         });
         Ok(Some(to))
+    }
+
+    /// The folder in a conversation's header: its files in place of the messages, or back.
+    pub fn conv_files_toggle(&mut self, cx: &mut Context<Self>) {
+        let Some(conv) = self.selected.clone() else { return };
+        if self.conv_files.as_ref().is_some_and(|c| c.conv == conv) {
+            self.conv_files = None;
+        } else {
+            self.conv_files = Some(ConvFiles { conv, ..Default::default() });
+            self.conv_files_read();
+        }
+        cx.notify();
+    }
+
+    pub fn conv_files_open(&self, conv: &str) -> bool {
+        self.conv_files.as_ref().is_some_and(|c| c.conv == conv)
+    }
+
+    pub fn conv_files_cat(&mut self, cat: Option<&'static str>, cx: &mut Context<Self>) {
+        if let Some(c) = self.conv_files.as_mut() {
+            c.cat = cat;
+            c.picked = None;
+        }
+        cx.notify();
+    }
+
+    pub fn conv_files_pick(&mut self, key: &str, cx: &mut Context<Self>) {
+        if let Some(c) = self.conv_files.as_mut() {
+            c.picked = Some(key.to_owned());
+        }
+        cx.notify();
+    }
+
+    /// Every file of a conversation: those sent in it (downloaded or not) and those in its
+    /// members' synced folders; a file that is both shows once, with the folder's kind.
+    pub fn conv_file_items(&self, conv: &str) -> Vec<ConvFile> {
+        let mut items: Vec<ConvFile> = Vec::new();
+        if let Some(c) = self.model.conversations.get(conv) {
+            for m in c.messages.iter().filter(|m| !m.deleted) {
+                let Some(f) = &m.file else { continue };
+                items.push(ConvFile {
+                    key: f.id.clone(),
+                    name: f.name.clone(),
+                    size: f.size,
+                    ts: m.ts,
+                    from: bare_uri(&m.author).to_owned(),
+                    cat: crate::shares::chat_category(&f.name),
+                    path: self.saved_file(conv, &f.id),
+                    msg: Some((m.id.clone(), f.clone())),
+                });
+            }
+        }
+        for s in self.sync.store.of_conv(conv) {
+            let root = std::path::Path::new(&s.path);
+            let owner = bare_uri(&s.owner).to_owned();
+            for cat in crate::shares::CATEGORIES {
+                for e in read_dir(&root.join(cat)).into_iter().filter(|e| !e.dir) {
+                    if let Some(it) = items.iter_mut().find(|i| i.msg.is_some() && i.from == owner && i.name == e.name && (i.size == e.size || i.size == 0)) {
+                        it.cat = cat;
+                        if it.path.is_none() {
+                            it.path = Some(e.path.clone());
+                        }
+                        continue;
+                    }
+                    items.push(ConvFile { key: e.path.display().to_string(), name: e.name, size: e.size, ts: e.modified, from: owner.clone(), cat, path: Some(e.path), msg: None });
+                }
+            }
+        }
+        items.sort_by(|a, b| b.ts.cmp(&a.ts));
+        items
+    }
+
+    pub fn conv_files_read(&mut self) {
+        let Some(conv) = self.conv_files.as_ref().map(|c| c.conv.clone()) else { return };
+        let items = self.conv_file_items(&conv);
+        if let Some(c) = self.conv_files.as_mut() {
+            c.items = items;
+            c.read_at = Some(Instant::now());
+        }
+    }
+
+    /// Open a file of the conversation: here, with its app (pictures in Joma); not here
+    /// yet, download it.
+    pub fn conv_file_activate(&mut self, key: &str, cx: &mut Context<Self>) {
+        let Some(c) = self.conv_files.as_ref() else { return };
+        let conv = c.conv.clone();
+        let Some(it) = c.items.iter().find(|i| i.key == key).cloned() else { return };
+        match (&it.path, &it.msg) {
+            (Some(p), _) => self.files_activate(p, cx),
+            (None, Some((msg, f))) => {
+                self.download(&conv, msg, f, cx);
+                self.show_flash(format!("downloading {}", f.name), cx);
+            }
+            _ => {}
+        }
+    }
+
+    /// Files dropped on a conversation's files: into our synced folder of that
+    /// conversation, by kind, without a message (the first one offers the folder to the
+    /// members).
+    pub fn conv_files_add(&mut self, conv: &str, paths: &[std::path::PathBuf]) -> Result<usize, String> {
+        if self.sync.st.is_none() {
+            return Err("sync is off: turn it on to keep files in a folder shared with the conversation".into());
+        }
+        let mut n = 0;
+        for p in paths {
+            if !p.is_file() {
+                return Err(format!("{} is not a file (a folder is shared from the files view: share…)", p.display()));
+            }
+            match self.share_conv_file(conv, p, false)? {
+                Some(_) => n += 1,
+                None => return Err("this conversation has no members to share with yet".into()),
+            }
+        }
+        Ok(n)
+    }
+
+    pub fn conv_files_drop(&mut self, paths: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
+        let Some(conv) = self.conv_files.as_ref().map(|c| c.conv.clone()) else { return };
+        match self.conv_files_add(&conv, &paths) {
+            Ok(n) => self.show_flash(format!("{n} {} added to the conversation's synced folder", if n == 1 { "file" } else { "files" }), cx),
+            Err(e) => self.show_flash(e, cx),
+        }
+        // The copy runs off the UI thread: the tick reads the folder again.
+        if let Some(c) = self.conv_files.as_mut() {
+            c.read_at = None;
+        }
+        cx.notify();
     }
 
     fn sync_hello(&mut self, reply: bool) {
@@ -2546,6 +2737,10 @@ impl Joma {
         self.transcriber_tick(cx);
         if self.sync.st.is_some() && self.sync.last_hello.is_none_or(|t| t.elapsed() > crate::sync::HELLO_EVERY) {
             self.sync_hello(false);
+        }
+        if self.conv_files.as_ref().is_some_and(|c| c.read_at.is_none_or(|t| t.elapsed() > Duration::from_secs(2))) {
+            self.conv_files_read();
+            cx.notify();
         }
         if self.tab == Tab::Files && self.files.read_at.is_none_or(|t| t.elapsed() > Duration::from_secs(2)) {
             self.files_read();
@@ -4871,6 +5066,8 @@ impl Joma {
             "chat-menu" => self.menu = Some(Menu::Chat),
             "emoji" => self.emoji_open = !self.emoji_open,
             "gifs" => self.toggle_gifs(cx),
+            // The open conversation's files (the folder in its header), or back.
+            "chat-files" => self.conv_files_toggle(cx),
             "viewer" => self.viewer = self.pictures().pop().map(|(p, _)| p),
             // The actions of the newest text message of the open conversation.
             "msg" => {
@@ -5386,6 +5583,9 @@ impl Joma {
     // ---- Conversations ----------------------------------------------------------
 
     pub fn select(&mut self, id: String, cx: &mut Context<Self>) {
+        if self.conv_files.as_ref().is_some_and(|c| c.conv != id) {
+            self.conv_files = None;
+        }
         self.selected = Some(id.clone());
         self.focus_composer = self.mode == Mode::Chat;
         self.mark_read(&id);
@@ -5723,6 +5923,14 @@ impl Joma {
                 }
             }
             Quick::File => self.pick_and_send(conv, cx),
+            Quick::Files => {
+                self.set_mode(Mode::Chat, window, cx);
+                self.select(conv.clone(), cx);
+                self.narrow_chat = true;
+                if !self.conv_files_open(&conv) {
+                    self.conv_files_toggle(cx);
+                }
+            }
         }
     }
 

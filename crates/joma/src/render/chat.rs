@@ -763,6 +763,10 @@ impl Joma {
                             })))
 
                     })
+                    .when(!conv.request, |d| {
+                        let open = self.conv_files_open(&conv.id);
+                        d.child(button("chat-files", G_FOLDER, "", t, open).text_color(if open { t.accent } else { t.text }).tooltip(tip(t, "files")).on_click(cx.listener(|this, _, _, cx| this.conv_files_toggle(cx))))
+                    })
                     .child(button("chat-more", G_MORE, "", t, self.menu == Some(Menu::Chat)).text_color(t.muted).on_click(cx.listener(|this, _, _, cx| this.toggle_menu(Menu::Chat, cx)))),
             );
 
@@ -796,7 +800,11 @@ impl Joma {
             if std::mem::take(&mut self.pinned_bottom) || at_end {
                 self.messages_scroll.scroll_to_bottom();
             }
-            self.messages(t, &conv, cx)
+            if self.conv_files_open(&conv.id) {
+                self.conv_files_panel(t, &conv, cx)
+            } else {
+                self.messages(t, &conv, cx)
+            }
         };
 
         let quick = self.quick_open.then(|| {
@@ -817,9 +825,11 @@ impl Joma {
             .flex_1()
             .min_w(px(0.))
             .min_h(px(0.))
-            // Files dropped on the conversation wait beside the composer.
-            .drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(accent_bg))
-            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| this.attach(paths.paths().to_vec(), cx)))
+            // Files dropped on the conversation wait beside the composer (on its files: they
+            // go into its synced folder).
+            .when(!self.conv_files_open(&conv.id), |d| {
+                d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(accent_bg)).on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| this.attach(paths.paths().to_vec(), cx)))
+            })
             .child(header)
             .children(self.github_moved(t, &conv, cx))
             .children(self.share_offer_card(t, &conv, cx))

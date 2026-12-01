@@ -654,6 +654,7 @@ impl Joma {
                                 d.child(quick("cq-video", G_VIDEO, Quick::Video))
                                     .child(quick("cq-share", G_DESKTOP, Quick::Share))
                                     .child(quick("cq-file", G_CLIP, Quick::File))
+                                    .child(quick("cq-files", G_FOLDER, Quick::Files))
                             })
                             .child(
                                 button(SharedString::from(format!("star-{uri}")), if starred { G_STAR } else { G_STAR_O }, "", t, starred)

@@ -3,7 +3,8 @@
 //! chosen folder on the right with its members, the path to each device, and its files.
 
 use super::*;
-use crate::app::{FileEntry, FilesKey};
+use crate::app::{ConvFile, FileEntry, FilesKey};
+use crate::shares::{category_label, CATEGORIES};
 
 fn small(t: &Theme, s: impl Into<SharedString>, c: Hsla) -> gpui::Div {
     div().text_size(px(t.size - 2.)).text_color(c).child(s.into())
@@ -430,5 +431,178 @@ impl Joma {
             g = g.child(row);
         }
         g
+    }
+
+    /// A conversation's files in place of its messages (the folder in its header): its
+    /// kinds as folders, the members' synced folders, and dropping files in.
+    pub(super) fn conv_files_panel(&self, t: &Theme, conv: &crate::model::Conversation, cx: &mut Context<Self>) -> AnyElement {
+        let Some(cf) = self.conv_files.as_ref() else { return div().into_any_element() };
+        let shares: Vec<&crate::shares::Share> = self.sync.store.of_conv(&conv.id).collect();
+        let root = shares.first().and_then(|s| std::path::Path::new(&s.path).parent().map(|p| p.to_path_buf())).filter(|p| p.is_dir());
+        let mut top = div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).px(px(S3 + 4.)).py(px(8.)).border_b_1().border_color(t.hair);
+        if cf.cat.is_some() {
+            top = top.child(button("cf-up", G_BACK, "", t, false).on_click(cx.listener(|this, _, _, cx| this.conv_files_cat(None, cx))));
+        }
+        top = top.child(div().flex_1().min_w(px(0.)).truncate().text_color(t.bright).font_weight(FontWeight::BOLD).child(match cf.cat {
+            Some(c) => format!("Files · {}", category_label(c)),
+            None => "Files".to_owned(),
+        }));
+        if let Some(r) = root.clone() {
+            let dir = match cf.cat {
+                Some(c) => shares.iter().find(|s| s.owner == self.model.me).map(|s| std::path::Path::new(&s.path).join(c)).filter(|p| p.is_dir()).unwrap_or(r),
+                None => r,
+            };
+            top = top.child(button("cf-manager", G_FOLDER, "open in file manager", t, false).on_click(cx.listener(move |this, _, _, cx| this.open_outside_checked(&dir, cx))));
+            let c = conv.id.clone();
+            top = top.child(button("cf-files-tab", G_EXCHANGE, "members", t, false).on_click(cx.listener(move |this, _, window, cx| {
+                this.set_tab(Tab::Files, window, cx);
+                this.files_open(FilesKey::Conversation(c.clone()), cx);
+            })));
+        }
+        top = top.child(button("cf-close", G_COMMENT, "messages", t, false).on_click(cx.listener(|this, _, _, cx| this.conv_files_toggle(cx))));
+
+        let mut body = div().id("cf-body").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll();
+        match cf.cat {
+            None => {
+                body = body.child(head(t, "kinds"));
+                for cat in CATEGORIES {
+                    let of: Vec<&ConvFile> = cf.items.iter().filter(|i| i.cat == cat).collect();
+                    let bytes: u64 = of.iter().map(|i| i.size).sum();
+                    let sub = if of.is_empty() { "empty".to_owned() } else { format!("{} {} · {}", of.len(), if of.len() == 1 { "file" } else { "files" }, crate::sync::size(bytes)) };
+                    let empty = of.is_empty();
+                    body = body.child(
+                        div()
+                            .id(SharedString::from(format!("cf-cat-{cat}")))
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .px(px(S3 + 4.))
+                            .py(px(5.))
+                            .cursor_pointer()
+                            .hover(|d| d.bg(t.raised))
+                            .child(div().flex_none().text_color(if empty { t.muted } else { t.accent }).child(G_FOLDER))
+                            .child(div().flex_1().min_w(px(0.)).truncate().text_color(if empty { t.muted } else { t.bright }).child(category_label(cat)))
+                            .child(small(t, sub, t.muted))
+                            .on_click(cx.listener(move |this, _, _, cx| this.conv_files_cat(Some(cat), cx))),
+                    );
+                }
+                if !cf.items.is_empty() {
+                    body = body.child(head(t, "recent"));
+                    for it in cf.items.iter().take(6) {
+                        body = body.child(self.conv_file_row(t, it, cf.picked.as_deref() == Some(it.key.as_str()), cx));
+                    }
+                }
+                body = body.child(head(t, "synced folder"));
+                let me = self.model.me.clone();
+                if self.sync.st.is_none() {
+                    body = body.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.))
+                            .px(px(S3 + 4.))
+                            .child(small(t, "Files sent here are in the chat only. With sync on, they also go into a folder kept the same on the members' devices, and you can drop more files here.", t.muted))
+                            .child(div().flex().child(button("cf-sync-on", G_EXCHANGE, "turn sync on", t, true).on_click(cx.listener(|this, _, _, cx| this.sync_switch(true, cx))))),
+                    );
+                } else {
+                    if !shares.iter().any(|s| s.owner == me) {
+                        body = body.child(div().px(px(S3 + 4.)).pb(px(4.)).child(small(
+                            t,
+                            "Drop files here: they go into your folder of this conversation, sorted by kind, and the members are offered it. You write it, they read it.",
+                            t.muted,
+                        )));
+                    }
+                    for s in &shares {
+                        let who = if s.owner == me { "you".to_owned() } else { self.model.name_of(&s.owner) };
+                        let access = if s.owner == me { "you write" } else if s.can_write(&me) { "you write too" } else { "you read" };
+                        let k = FilesKey::Folder(s.id.clone());
+                        body = body.child(
+                            div()
+                                .id(SharedString::from(format!("cf-share-{}", s.id)))
+                                .flex()
+                                .items_center()
+                                .gap(px(8.))
+                                .px(px(S3 + 4.))
+                                .py(px(4.))
+                                .cursor_pointer()
+                                .hover(|d| d.bg(t.raised))
+                                .child(div().flex_none().text_color(t.muted).child(G_FOLDER))
+                                .child(div().flex_1().min_w(px(0.)).truncate().text_color(t.text).child(format!("{who}: {}", s.label)))
+                                .child(small(t, access, t.muted))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.set_tab(Tab::Files, window, cx);
+                                    this.files_open(k.clone(), cx);
+                                })),
+                        );
+                    }
+                    if shares.iter().any(|s| s.owner == me) {
+                        body = body.child(div().px(px(S3 + 4.)).py(px(4.)).child(small(t, "Drop files here to add them to your folder.", t.muted)));
+                    }
+                }
+            }
+            Some(cat) => {
+                let of: Vec<&ConvFile> = cf.items.iter().filter(|i| i.cat == cat).collect();
+                if of.is_empty() {
+                    body = body.child(div().px(px(S3 + 4.)).py(px(8.)).child(small(t, "nothing yet", t.muted)));
+                }
+                for it in of {
+                    body = body.child(self.conv_file_row(t, it, cf.picked.as_deref() == Some(it.key.as_str()), cx));
+                }
+            }
+        }
+        let sel = t.sel;
+        div()
+            .id("conv-files")
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h(px(0.))
+            .child(top)
+            .child(body)
+            .drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(sel))
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| this.conv_files_drop(paths.paths().to_vec(), cx)))
+            .into_any_element()
+    }
+
+    fn conv_file_row(&self, t: &Theme, it: &ConvFile, on: bool, cx: &mut Context<Self>) -> AnyElement {
+        let here = it.path.is_some();
+        let who = if it.from == self.model.me { "you".to_owned() } else { self.model.name_of(&it.from) };
+        let key = it.key.clone();
+        let mut row = div()
+            .id(SharedString::from(format!("cf-file-{}", it.key)))
+            .flex()
+            .items_center()
+            .gap(px(8.))
+            .px(px(S3 + 4.))
+            .py(px(4.))
+            .cursor_pointer()
+            .when(on, |d| d.bg(t.raised))
+            .hover(|d| d.bg(t.raised))
+            .child(div().flex_none().text_color(if on { t.accent } else { t.muted }).child(if here { G_FILE } else { G_DOWNLOAD }))
+            .child(div().flex_1().min_w(px(0.)).truncate().text_color(if on { t.accent } else if here { t.bright } else { t.text }).child(it.name.clone()))
+            .child(div().flex_none().max_w(px(120.)).truncate().text_size(px(t.size - 2.)).text_color(t.muted).child(who))
+            .child(div().flex_none().text_size(px(t.size - 2.)).text_color(t.muted).child(if it.size > 0 { crate::sync::size(it.size) } else { String::new() }))
+            .child(div().flex_none().w(px(90.)).text_size(px(t.size - 2.)).text_color(t.muted).child(if it.ts > 0 { crate::render::when(it.ts) } else { String::new() }))
+            .on_mouse_down(MouseButton::Left, cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
+                if ev.click_count == 2 {
+                    this.conv_file_activate(&key, cx);
+                } else {
+                    this.conv_files_pick(&key, cx);
+                }
+            }));
+        if on {
+            let k = it.key.clone();
+            row = row.child(button("cf-open", if here { G_EXPAND } else { G_DOWNLOAD }, if here { "open" } else { "download" }, t, false).on_click(cx.listener(move |this, _, _, cx| this.conv_file_activate(&k, cx))));
+            if let Some(p) = it.path.clone() {
+                let c = p.clone();
+                row = row
+                    .child(button("cf-show", G_FOLDER, "show in folder", t, false).on_click(cx.listener(move |this, _, _, cx| this.open_outside_checked(p.parent().unwrap_or(&p), cx))))
+                    .child(button("cf-copy", G_COPY, "copy path", t, false).on_click(cx.listener(move |this, _, _, cx| {
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(c.display().to_string()));
+                        this.show_flash("path copied", cx);
+                    })));
+            }
+        }
+        row.into_any_element()
     }
 }

@@ -99,6 +99,13 @@ const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); -
                                  a folder's files (folder: its name, id or conversation)
        joma files show <folder>  show a folder in Joma's files view
        joma files open <file>    open a file with the system's app
+       joma files chat <to> [kind] [--json]
+                                 a conversation's files, sent in it or in its members'
+                                 synced folders (kind: images, gifs, audio,
+                                 audio/messages, video, video/messages, documents)
+       joma files add <to> <file>
+                                 put a file in your synced folder of a conversation,
+                                 without a message (needs sync on)
        joma transcribe <to> [n]  transcribe the newest (or nth newest) voice or video
                                  message of a conversation now
        joma transcription [self|all|off|send|nosend] [--json]
@@ -285,6 +292,13 @@ fn cli(args: &[String]) -> Option<i32> {
                 None => Request::Files { what: "list".into(), arg: None, path: None, json },
                 Some("ls") if rest.len() >= 2 => Request::Files { what: "ls".into(), arg: Some(rest[1].clone()), path: rest.get(2).cloned(), json },
                 Some("show") if rest.len() == 2 => Request::Files { what: "show".into(), arg: Some(rest[1].clone()), path: None, json },
+                Some("chat") if (2..=3).contains(&rest.len()) => Request::Files { what: "chat".into(), arg: Some(rest[1].clone()), path: rest.get(2).cloned(), json },
+                Some("add") if rest.len() == 3 => Request::Files {
+                    what: "add".into(),
+                    arg: Some(rest[1].clone()),
+                    path: Some(std::fs::canonicalize(&rest[2]).map_or_else(|_| rest[2].clone(), |c| c.to_string_lossy().into_owned())),
+                    json,
+                },
                 Some("open") if rest.len() == 2 => Request::Files {
                     what: "open".into(),
                     arg: Some(std::fs::canonicalize(&rest[1]).map_or_else(|_| rest[1].clone(), |c| c.to_string_lossy().into_owned())),
@@ -292,7 +306,7 @@ fn cli(args: &[String]) -> Option<i32> {
                     json,
                 },
                 _ => {
-                    eprintln!("joma files [--json] | ls <folder> [path] [--json] | show <folder> | open <file>");
+                    eprintln!("joma files [--json] | ls <folder> [path] [--json] | show <folder> | open <file> | chat <to> [kind] [--json] | add <to> <file>");
                     return Some(2);
                 }
             }

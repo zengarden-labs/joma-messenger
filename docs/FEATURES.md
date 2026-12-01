@@ -156,6 +156,16 @@ link here. Needs `syncthing` installed.
   (`video/messages`) and `documents`. Each member's files are their own folder: they
   write it, the others read it. The first file offers the folder to the members; once
   you join one member's files (or share your own), the others' join by themselves.
+- **In the conversation.** The folder in a conversation's header (or on a contact in
+  Contacts) shows its files in place of the messages: the kinds as folders (images, GIFs,
+  audio, voice messages, video, video messages, documents) with their count, the newest
+  files, and the members' synced folders. A kind lists its files with who sent them;
+  a click selects (open, show in folder, copy path), a double click opens, one not
+  downloaded yet downloads. It gathers the files sent in the chat (also with sync off)
+  and those in the members' folders, once each. Files dropped there go into your folder of
+  the conversation by kind, without a message (sync on; the first one offers the folder
+  to the members). The folder again, or **messages**, goes back. `joma files chat <to>
+  [kind] [--json]`, `joma files add <to> <file>`, `joma ui chat-files`.
 - **The folder view** shows the members (who reads, who writes), each device that syncs
   it with the path to it (relayed in yellow: slow for large files), your devices with a
   switch each, and the files: a folder opens, a click selects, a double click opens
@@ -473,6 +483,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev1 (2026-12-01): a conversation's files from its header (and from Contacts):
+  its kinds as folders, the newest files, the members' synced folders; drop files to add
+  them to your synced folder without a message; `joma files chat`, `joma files add`.
 - 0.5.3 (2026-12-01): stable release of 0.5.3.dev1-19: the four-entry rail (chats,
   contacts, files, settings), accounts, devices and agents in settings, Draw and Turtle!,
   folder sync with contacts and conversations, the files view, GitHub identity, backup and
