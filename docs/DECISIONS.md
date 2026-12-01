@@ -86,8 +86,9 @@
 - D-7 Licence GPL-3.0-or-later (Joma links libjami, GPL-3).
 - D-8 Closing the window hides it on `special:joma`; Joma quits only on Ctrl+Q or
   `joma quit`. (User, 2026-10-25: open it once, it stays in the background.)
-- D-9 Received files go to `~/Downloads/joma/`, by themselves up to 200 MB. (User,
-  2026-10-25; limit raised from the Jami app's 20 MB, 2026-11-24.)
+- D-9 Received files go to `~/Downloads/joma/`, by themselves up to 50 MB. (User,
+  2026-10-25; limit raised from the Jami app's 20 MB, 2026-11-24; set to 50 MB in the
+  files view discussion, 2026-12-01.)
 - D-10 The VA-API tier stays, opt-in only (`JOMA_VIDEO=va`), and never on the GPU that
   drives the screen without asking.
 - D-11 Desktop share without a call: the handshake as account messages, the viewer

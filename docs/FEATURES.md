@@ -161,15 +161,23 @@ link here. Needs `syncthing` installed.
   write it, the others read it. The first file offers the folder to the members; once
   you join one member's files (or share your own), the others' join by themselves.
 - **In the conversation.** The folder in a conversation's header (or on a contact in
-  Contacts) shows its files in place of the messages: the kinds as folders (images, GIFs,
-  audio, voice messages, video, video messages, documents) with their count, the newest
-  files, and the members' synced folders. A kind lists its files with who sent them;
-  a click selects (open, show in folder, copy path), a double click opens, one not
-  downloaded yet downloads. It gathers the files sent in the chat (also with sync off)
-  and those in the members' folders, once each. Files dropped there go into your folder of
-  the conversation by kind, without a message (sync on; the first one offers the folder
-  to the members). The folder again, or **messages**, goes back. `joma files chat <to>
-  [kind] [--json]`, `joma files add <to> <file>`, `joma ui chat-files`.
+  Contacts) shows its files in place of the messages; the files tab shows the same view on
+  the right when a conversation is chosen in its left column. At the top, **Chat** (every
+  file sent in the chat, voice and video messages included, also with sync off, and those
+  in the members' synced folders, once each) and the folders added next to it. Chat is one
+  list with name, owner, kind, size and when it was sent, newest first; a click on a
+  column header sorts by it, again turns the order round. A file not on this device shows
+  the download icon and downloads with a click. A click selects (open, show in folder,
+  copy path), a double click opens. **new folder** next to Chat makes a folder shared with
+  the members (sync on) and asks who edits it: **Only I edit** (the default: the others
+  read), **Everyone edits** (each edits their own is not built yet); the members see it
+  with **join** / **not now**, and once they joined a conversation's files, new folders
+  join by themselves. Inside a folder, **new folder** makes a sub-folder (if you edit it).
+  **open in file browser** opens where you are in the system's file manager. Files
+  dropped at the top or on Chat are sent in the chat; dropped on a folder you edit, they
+  are copied into it. The folder again, or **messages**, goes back. `joma files chat <to>
+  [kind] [--json]`, `joma files folder <to> <name> [owner|everyone]`, `joma files add <to>
+  <file>`, `joma ui chat-files`.
 - **The folder view** shows the members (who reads, who writes), each device that syncs
   it with the path to it (relayed in yellow: slow for large files), your devices with a
   switch each, and the files: a folder opens, a click selects, a double click opens
@@ -180,7 +188,6 @@ link here. Needs `syncthing` installed.
   says). When two devices changed a file at once, its row says **conflict** with **keep
   this** and **keep the other** (Syncthing's `.sync-conflict-` copy is folded under it).
   Old versions of changed and deleted files stay 30 days in the folder's `.stversions`.
-  **Received** lists `~/Downloads/joma`.
 - Commands: `joma sync on|off|status [--json]`, `joma sync add <path> [label]`, `joma
   sync remove <folder>`, `joma sync share <folder|path> <contact|conversation>`, `joma sync
   offers`, `joma sync join <folder> [path]`, `joma sync decline|leave <folder>`, `joma
@@ -336,7 +343,7 @@ the text if any. Pictures (png, jpg, gif, webp, bmp) show in the conversation on
 a click shows one large inside Joma, with before / after through the conversation's
 pictures, **open outside** (the system's viewer) and Esc to close. Pasted pictures are kept in `~/.cache/joma/pasted` (Jami sends files
 from where they are).
-Send with the clip button in a conversation or `joma send-file`. Received files up to 200 MB download by
+Send with the clip button in a conversation or `joma send-file`. Received files up to 50 MB download by
 themselves into `~/Downloads/joma/` (a desktop notification says when); larger ones show
 their size in the chat: click to download. Click a received file to open it.
 
@@ -490,6 +497,12 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev5 (2026-12-01): a conversation's files, one view from the chat and in the files
+  tab: **Chat** (every file sent, sortable by name, owner, kind, size and date, download
+  icon for those not here) and folders added next to it with **new folder** (shared with
+  the members: Only I edit by default, or Everyone edits), sub-folders, **open in file
+  browser**; files dropped on Chat are sent in the chat; "received" left the files tab;
+  received files download by themselves up to 50 MB (was 200). `joma files folder`.
 - 0.5.4.dev4 (2026-12-01): **Draw**: the pen's width (1 to 8 cells, also for the eraser and
   the shapes); **save image** asks where and under which name; `joma drawing pen|save`.
   `joma close` now really closes the window (`joma ui close` closes overlays again).

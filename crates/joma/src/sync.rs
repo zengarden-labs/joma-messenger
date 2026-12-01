@@ -300,11 +300,11 @@ impl Sync {
     /// Share a folder with contacts (`conv`: a conversation's files): it becomes ours, the
     /// members get an offer.
     #[allow(clippy::too_many_arguments)]
-    pub fn create_share(&mut self, account: &str, me: &str, my_name: &str, id: Option<String>, label: &str, path: &Path, conv: Option<String>, members: Vec<crate::shares::Member>) -> Result<crate::shares::Share> {
+    pub fn create_share(&mut self, account: &str, me: &str, my_name: &str, id: Option<String>, label: &str, path: &Path, conv: Option<String>, members: Vec<crate::shares::Member>, mode: Option<String>) -> Result<crate::shares::Share> {
         let st = self.st.as_ref().ok_or_else(|| anyhow::anyhow!("sync is off (joma sync on)"))?;
         let id = id.unwrap_or_else(|| joma_sync::folder_id(label));
         st.set_folder_as(&id, label, path, &self.own(), "sendreceive")?;
-        let share = crate::shares::Share { id: id.clone(), label: label.into(), path: path.to_string_lossy().into_owned(), conv, owner: me.into(), owner_name: my_name.into(), members, off: Vec::new() };
+        let share = crate::shares::Share { id: id.clone(), label: label.into(), path: path.to_string_lossy().into_owned(), conv, owner: me.into(), owner_name: my_name.into(), members, off: Vec::new(), mode };
         self.store.shares.insert(id, share.clone());
         self.store.save(account);
         self.expose_peers(account, me);
@@ -347,11 +347,13 @@ impl Sync {
     pub fn join(&mut self, account: &str, me: &str, device: &str, name: &str, folder: &str, path: Option<PathBuf>, conv_title: &str) -> Result<crate::shares::Share> {
         let st = self.st.as_ref().ok_or_else(|| anyhow::anyhow!("sync is off (joma sync on)"))?;
         let o = self.store.offers.get(folder).cloned().ok_or_else(|| anyhow::anyhow!("no offer for {folder}"))?;
-        let path = path.unwrap_or_else(|| match &o.conv {
-            Some(_) => crate::shares::conv_dir(conv_title, if o.owner_name.is_empty() { &o.owner[..8] } else { &o.owner_name }),
-            None => default_dir().join(crate::shares::segment(&o.label)),
+        let path = path.unwrap_or_else(|| match (&o.conv, &o.mode) {
+            // A folder added next to Chat: under the conversation, by its name.
+            (Some(_), Some(_)) => crate::shares::free_name(&crate::shares::conv_root(conv_title), &crate::shares::segment(&o.label)),
+            (Some(_), None) => crate::shares::conv_dir(conv_title, if o.owner_name.is_empty() { &o.owner[..8] } else { &o.owner_name }),
+            (None, _) => default_dir().join(crate::shares::segment(&o.label)),
         });
-        let share = crate::shares::Share { id: o.folder.clone(), label: o.label.clone(), path: path.to_string_lossy().into_owned(), conv: o.conv.clone(), owner: o.owner.clone(), owner_name: o.owner_name.clone(), members: o.members.clone(), off: Vec::new() };
+        let share = crate::shares::Share { id: o.folder.clone(), label: o.label.clone(), path: path.to_string_lossy().into_owned(), conv: o.conv.clone(), owner: o.owner.clone(), owner_name: o.owner_name.clone(), members: o.members.clone(), off: Vec::new(), mode: o.mode.clone() };
         st.set_folder_as(&share.id, &share.label, &path, &self.own(), share.kind_for(me))?;
         self.store.offers.remove(folder);
         if let Some(c) = &share.conv {

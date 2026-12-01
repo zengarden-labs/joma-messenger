@@ -305,6 +305,8 @@ pub enum Mode {
     ShareWith,
     /// The input takes a turtle block's value (a number or an expression).
     Turtle,
+    /// The input names a new folder in a conversation's files.
+    NewFolder,
     /// The input renames us (the name contacts see).
     Rename,
 }
@@ -455,16 +457,52 @@ pub struct FilesView {
 /// which has no access to the app.
 pub static CLOSE_QUITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The open conversation's files, shown in place of its messages (the folder in its
-/// header): every file sent in it and the members' synced folders, by kind.
+/// A conversation's files (discussion `2026-12-01-files-view`): the same view in place of
+/// the messages (the folder in its header) and on the right of the files tab. At its top,
+/// Chat (every file sent in the chat) and the folders added next to it.
 #[derive(Debug, Clone, Default)]
 pub struct ConvFiles {
     pub conv: String,
-    /// The kind shown (a `shares::CATEGORIES` entry); None: the list of kinds.
-    pub cat: Option<&'static str>,
+    pub at: ConvAt,
+    /// The column sorted by, and whether downwards (newest, largest, Z first).
+    pub sort: (FileSort, bool),
+    /// Chat's files.
     pub items: Vec<ConvFile>,
+    /// A folder's files and sub-folders.
+    pub entries: Vec<FileEntry>,
     pub picked: Option<String>,
     pub read_at: Option<Instant>,
+    /// Shown in the files tab (else in place of the messages).
+    pub in_tab: bool,
+    /// A new folder being named, and who edits it (a `shares::MODES` entry; inside a
+    /// folder, unused).
+    pub new_folder: Option<&'static str>,
+}
+
+impl ConvFiles {
+    /// Newest first.
+    pub fn new(conv: &str, in_tab: bool) -> ConvFiles {
+        ConvFiles { conv: conv.to_owned(), in_tab, sort: (FileSort::Date, true), ..Default::default() }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum ConvAt {
+    #[default]
+    Top,
+    Chat,
+    /// A folder added next to Chat (its share id) and the sub-folder inside it.
+    Folder(String, std::path::PathBuf),
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum FileSort {
+    Name,
+    Owner,
+    Kind,
+    Size,
+    #[default]
+    Date,
 }
 
 #[derive(Debug, Clone)]
@@ -494,6 +532,45 @@ pub fn trash(path: &std::path::Path) -> std::io::Result<()> {
 }
 
 /// Folders first, then by name; dot files hidden (Syncthing's own among them).
+/// Sort a conversation's files by the view's column (folders first in a folder).
+pub fn sort_conv_files(c: &mut ConvFiles) {
+    let (by, down) = c.sort;
+    c.items.sort_by(|a, b| {
+        let o = match by {
+            FileSort::Name => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+            FileSort::Owner => a.from.cmp(&b.from),
+            FileSort::Kind => a.cat.cmp(b.cat).then(a.name.cmp(&b.name)),
+            FileSort::Size => a.size.cmp(&b.size),
+            FileSort::Date => a.ts.cmp(&b.ts),
+        };
+        if down { o.reverse() } else { o }
+    });
+    c.entries.sort_by(|a, b| {
+        let o = match by {
+            FileSort::Size => a.size.cmp(&b.size),
+            FileSort::Date => a.modified.cmp(&b.modified),
+            FileSort::Kind => crate::shares::chat_category(&a.name).cmp(crate::shares::chat_category(&b.name)).then(a.name.cmp(&b.name)),
+            _ => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        };
+        b.dir.cmp(&a.dir).then(if down { o.reverse() } else { o })
+    });
+}
+
+/// Copy a folder and what is in it.
+pub fn copy_tree(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let p = e.path();
+        if e.file_type()?.is_dir() {
+            copy_tree(&p, &to.join(e.file_name()))?;
+        } else {
+            std::fs::copy(&p, to.join(e.file_name()))?;
+        }
+    }
+    Ok(())
+}
+
 pub fn read_dir(dir: &std::path::Path) -> Vec<FileEntry> {
     let mut out: Vec<FileEntry> = std::fs::read_dir(dir)
         .into_iter()
@@ -837,8 +914,8 @@ pub fn media_name(name: &str) -> bool {
     crate::media::is_audio(p) || crate::media::is_video(p)
 }
 
-/// Received files up to this size download by themselves (D-9: 200 MB; the Jami app uses 20 MB).
-const AUTO_DOWNLOAD: u64 = 200 * 1024 * 1024;
+/// Received files up to this size download by themselves (D-9: 50 MB; the Jami app uses 20 MB).
+const AUTO_DOWNLOAD: u64 = 50 * 1024 * 1024;
 
 /// The drawing pen's widest, in cells.
 pub const PEN_MAX: usize = 8;
@@ -1355,7 +1432,7 @@ impl Joma {
         if let Some(f) = folders.iter().find(|f| f.id == name || f.label.to_lowercase() == low || f.path == name) {
             return Some(FilesKey::Folder(f.id.clone()));
         }
-        self.sync.store.shares.values().filter_map(|s| s.conv.clone()).find(|c| *c == name || self.conv_title(c).to_lowercase() == low).map(FilesKey::Conversation)
+        self.model.conversations.keys().find(|c| **c == name || self.conv_title(c).to_lowercase() == low).cloned().map(FilesKey::Conversation)
     }
 
     fn files_request(&mut self, what: &str, arg: &str, path: Option<&str>, json: bool, cx: &mut Context<Self>) -> Reply {
@@ -1387,6 +1464,32 @@ impl Joma {
                 }
                 out.push(format!("received: {}", download_dir().display()));
                 Reply::Text { text: out.join("\n") }
+            }
+            "folder" => {
+                let conv = match self.target(arg) {
+                    Ok(c) => c,
+                    Err(e) => return e,
+                };
+                let (mode, name) = path.unwrap_or_default().split_once(':').unwrap_or(("owner", ""));
+                if name.trim().is_empty() {
+                    return Reply::Error { message: "a name for the folder".into() };
+                }
+                let keep = self.conv_files.clone();
+                let shown = keep.as_ref().is_some_and(|c| c.conv == conv && c.at == ConvAt::Top);
+                if !shown {
+                    self.conv_files = Some(ConvFiles::new(&conv, false));
+                }
+                let r = self.conv_folder_create(name, mode);
+                if !shown {
+                    self.conv_files = keep;
+                }
+                self.conv_files_read();
+                self.refresh_sync_view();
+                cx.notify();
+                match r {
+                    Ok(t) => Reply::Text { text: t },
+                    Err(message) => Reply::Error { message },
+                }
             }
             "ls" | "show" => {
                 let Some(key) = self.files_key(arg) else { return Reply::Error { message: format!("no folder {arg} (joma files)") } };
@@ -1468,6 +1571,9 @@ impl Joma {
         if self.files.key.as_ref() != Some(&key) {
             self.files.dir = None;
             self.files.picked = None;
+        }
+        if let FilesKey::Conversation(c) = &key {
+            self.conv_files_in_tab(c);
         }
         self.files.key = Some(key);
         self.files.open = true;
@@ -1756,7 +1862,7 @@ impl Joma {
                 // Sharing our files in a conversation takes the others' files too.
                 self.sync.store.convs.insert(conv.to_owned());
                 self.sync
-                    .create_share(&acc, &me, &my_name, Some(id), &format!("{}'s files", if my_name.is_empty() { "me" } else { &my_name }), &path, Some(conv.to_owned()), members)
+                    .create_share(&acc, &me, &my_name, Some(id), &format!("{}'s files", if my_name.is_empty() { "me" } else { &my_name }), &path, Some(conv.to_owned()), members, None)
                     .map_err(|e| format!("{e:#}"))?
             }
         };
@@ -1781,23 +1887,54 @@ impl Joma {
     /// The folder in a conversation's header: its files in place of the messages, or back.
     pub fn conv_files_toggle(&mut self, cx: &mut Context<Self>) {
         let Some(conv) = self.selected.clone() else { return };
-        if self.conv_files.as_ref().is_some_and(|c| c.conv == conv) {
+        if self.conv_files_open(&conv) {
             self.conv_files = None;
         } else {
-            self.conv_files = Some(ConvFiles { conv, ..Default::default() });
+            self.conv_files = Some(ConvFiles::new(&conv, false));
             self.conv_files_read();
         }
         cx.notify();
     }
 
+    /// Shown in place of the conversation's messages.
     pub fn conv_files_open(&self, conv: &str) -> bool {
-        self.conv_files.as_ref().is_some_and(|c| c.conv == conv)
+        self.conv_files.as_ref().is_some_and(|c| c.conv == conv && !c.in_tab)
     }
 
-    pub fn conv_files_cat(&mut self, cat: Option<&'static str>, cx: &mut Context<Self>) {
+    /// The files tab shows a conversation's files on its right.
+    pub fn conv_files_in_tab(&mut self, conv: &str) {
+        if !self.conv_files.as_ref().is_some_and(|c| c.conv == conv && c.in_tab) {
+            self.conv_files = Some(ConvFiles::new(conv, true));
+            self.conv_files_read();
+        }
+    }
+
+    pub fn conv_files_go(&mut self, at: ConvAt, cx: &mut Context<Self>) {
         if let Some(c) = self.conv_files.as_mut() {
-            c.cat = cat;
+            c.at = at;
             c.picked = None;
+            c.new_folder = None;
+        }
+        self.conv_files_read();
+        cx.notify();
+    }
+
+    /// One level up: a folder's parent, then the conversation's top.
+    pub fn conv_files_up(&mut self, cx: &mut Context<Self>) {
+        let Some(at) = self.conv_files.as_ref().map(|c| c.at.clone()) else { return };
+        let up = match at {
+            ConvAt::Folder(id, sub) if sub.parent().is_some_and(|p| !p.as_os_str().is_empty()) => ConvAt::Folder(id, sub.parent().unwrap_or(&sub).to_path_buf()),
+            ConvAt::Folder(id, sub) if !sub.as_os_str().is_empty() => ConvAt::Folder(id, Default::default()),
+            _ => ConvAt::Top,
+        };
+        self.conv_files_go(up, cx);
+    }
+
+    /// Sort by a column; the same column again turns the order round.
+    pub fn conv_files_sort(&mut self, by: FileSort, cx: &mut Context<Self>) {
+        if let Some(c) = self.conv_files.as_mut() {
+            c.sort = if c.sort.0 == by { (by, !c.sort.1) } else { (by, matches!(by, FileSort::Date | FileSort::Size)) };
+            sort_conv_files(c);
         }
         cx.notify();
     }
@@ -1848,20 +1985,46 @@ impl Joma {
         items
     }
 
+    /// Where the files view is, on disk: the conversation's folder, our Chat folder, or a
+    /// folder (and sub-folder) added next to Chat.
+    pub fn conv_files_dir(&self) -> Option<std::path::PathBuf> {
+        let c = self.conv_files.as_ref()?;
+        let title = self.conv_title(&c.conv);
+        Some(match &c.at {
+            ConvAt::Top => crate::shares::conv_root(&title),
+            ConvAt::Chat => self.sync.store.mine_in(&c.conv, &self.model.me).map(|s| std::path::PathBuf::from(&s.path)).unwrap_or_else(|| crate::shares::conv_root(&title)),
+            ConvAt::Folder(id, sub) => std::path::Path::new(&self.sync.store.shares.get(id)?.path).join(sub),
+        })
+    }
+
     pub fn conv_files_read(&mut self) {
-        let Some(conv) = self.conv_files.as_ref().map(|c| c.conv.clone()) else { return };
-        let items = self.conv_file_items(&conv);
+        let Some((conv, at)) = self.conv_files.as_ref().map(|c| (c.conv.clone(), c.at.clone())) else { return };
+        let items = if matches!(at, ConvAt::Folder(..)) { Vec::new() } else { self.conv_file_items(&conv) };
+        let entries = match &at {
+            ConvAt::Folder(..) => self.conv_files_dir().map(|d| read_dir(&d)).unwrap_or_default(),
+            _ => Vec::new(),
+        };
         if let Some(c) = self.conv_files.as_mut() {
             c.items = items;
+            c.entries = entries;
+            sort_conv_files(c);
             c.read_at = Some(Instant::now());
         }
     }
 
     /// Open a file of the conversation: here, with its app (pictures in Joma); not here
-    /// yet, download it.
+    /// yet, download it. A folder: go in.
     pub fn conv_file_activate(&mut self, key: &str, cx: &mut Context<Self>) {
         let Some(c) = self.conv_files.as_ref() else { return };
         let conv = c.conv.clone();
+        if let ConvAt::Folder(id, sub) = &c.at {
+            let Some(e) = c.entries.iter().find(|e| e.path.to_string_lossy() == key).cloned() else { return };
+            if e.dir {
+                let next = ConvAt::Folder(id.clone(), sub.join(&e.name));
+                return self.conv_files_go(next, cx);
+            }
+            return self.files_activate(&e.path, cx);
+        }
         let Some(it) = c.items.iter().find(|i| i.key == key).cloned() else { return };
         match (&it.path, &it.msg) {
             (Some(p), _) => self.files_activate(p, cx),
@@ -1893,17 +2056,117 @@ impl Joma {
         Ok(n)
     }
 
+    /// Files dropped on the view: at the top or in Chat they are sent in the chat; in a
+    /// folder they are copied into it (when we may write it).
     pub fn conv_files_drop(&mut self, paths: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
-        let Some(conv) = self.conv_files.as_ref().map(|c| c.conv.clone()) else { return };
-        match self.conv_files_add(&conv, &paths) {
-            Ok(n) => self.show_flash(format!("{n} {} added to the conversation's synced folder", if n == 1 { "file" } else { "files" }), cx),
+        let Some((conv, at)) = self.conv_files.as_ref().map(|c| (c.conv.clone(), c.at.clone())) else { return };
+        let r = match &at {
+            ConvAt::Folder(id, _) => self.conv_folder_add(id, &paths),
+            _ => {
+                let mut n = 0;
+                for p in paths.iter().filter(|p| p.is_file()) {
+                    if let Reply::Error { message } = self.send_file(&conv, &p.display().to_string()) {
+                        self.show_flash(message, cx);
+                        return;
+                    }
+                    n += 1;
+                }
+                Ok(format!("{n} {} sent in the chat", if n == 1 { "file" } else { "files" }))
+            }
+        };
+        match r {
+            Ok(t) => self.show_flash(t, cx),
             Err(e) => self.show_flash(e, cx),
         }
-        // The copy runs off the UI thread: the tick reads the folder again.
+        // Copies and sends take a moment: the tick reads the folder again.
         if let Some(c) = self.conv_files.as_mut() {
             c.read_at = None;
         }
         cx.notify();
+    }
+
+    /// Copy files into the folder `id` added to a conversation, at the view's sub-folder.
+    fn conv_folder_add(&mut self, id: &str, paths: &[std::path::PathBuf]) -> Result<String, String> {
+        let s = self.sync.store.shares.get(id).cloned().ok_or("that folder is gone")?;
+        if !s.can_write(&self.model.me) {
+            return Err(format!("{} edits {}: you read it", self.model.name_of(&s.owner), s.label));
+        }
+        let dir = self.conv_files_dir().ok_or("no folder")?;
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let mut n = 0;
+        for p in paths {
+            let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
+            let to = crate::shares::free_name(&dir, &name);
+            if p.is_dir() {
+                copy_tree(p, &to).map_err(|e| format!("{}: {e}", p.display()))?;
+            } else {
+                std::fs::copy(p, &to).map_err(|e| format!("{}: {e}", p.display()))?;
+            }
+            n += 1;
+        }
+        Ok(format!("{n} added to {}", s.label))
+    }
+
+    /// "new folder": ask its name (and, next to Chat, who edits it).
+    pub fn conv_folder_ask(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(c) = self.conv_files.as_mut() else { return };
+        c.new_folder = Some(crate::shares::MODES[0].0);
+        self.set_mode(Mode::NewFolder, window, cx);
+    }
+
+    pub fn conv_folder_mode(&mut self, mode: &'static str, cx: &mut Context<Self>) {
+        if let Some(c) = self.conv_files.as_mut().filter(|c| c.new_folder.is_some()) {
+            c.new_folder = Some(mode);
+        }
+        cx.notify();
+    }
+
+    /// Make the folder: next to Chat, a folder shared with the members (they join it by
+    /// themselves); inside a folder, a sub-folder.
+    pub fn conv_folder_create(&mut self, name: &str, mode: &str) -> Result<String, String> {
+        let name = crate::shares::segment(name.trim());
+        let Some(c) = self.conv_files.clone() else { return Err("no conversation's files open".into()) };
+        match &c.at {
+            ConvAt::Folder(id, _) => {
+                let s = self.sync.store.shares.get(id).cloned().ok_or("that folder is gone")?;
+                if !s.can_write(&self.model.me) {
+                    return Err(format!("{} edits {}: you read it", self.model.name_of(&s.owner), s.label));
+                }
+                let dir = self.conv_files_dir().ok_or("no folder")?;
+                let p = crate::shares::free_name(&dir, &name);
+                std::fs::create_dir_all(&p).map_err(|e| e.to_string())?;
+                Ok(format!("{} made in {}", p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()))
+            }
+            ConvAt::Chat => Err("folders inside Chat come later (their order is shared with the members)".into()),
+            ConvAt::Top => {
+                if self.sync.st.is_none() {
+                    return Err("sync is off: turn it on to share folders with the conversation".into());
+                }
+                if !crate::shares::MODES.iter().any(|m| m.0 == mode) {
+                    return Err(format!("who edits? {}", crate::shares::MODES.iter().map(|m| m.0).collect::<Vec<_>>().join(", ")));
+                }
+                if mode == "own" {
+                    return Err("\"Each edits their own\" is not built yet: choose Only I edit or Everyone edits".into());
+                }
+                let conv = self.model.conversations.get(&c.conv).ok_or("no such conversation")?;
+                if conv.request || conv.peers.is_empty() {
+                    return Err("this conversation has no members to share with yet".into());
+                }
+                let me = self.model.me.clone();
+                let peers: Vec<(String, String)> = conv.peers.iter().filter(|p| **p != me).map(|p| (p.clone(), self.model.name_of(p))).collect();
+                let title = conv.title.clone();
+                let path = crate::shares::free_name(&crate::shares::conv_root(&title), &name);
+                std::fs::create_dir_all(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                let (acc, my_name) = (self.model.account.clone(), self.model.my_name.clone());
+                let id = format!("jf-{}-{}", &c.conv[..c.conv.len().min(10)], joma_sync::folder_id(&name));
+                self.sync.store.convs.insert(c.conv.clone());
+                let s = self
+                    .sync
+                    .create_share(&acc, &me, &my_name, Some(id), &name, &path, Some(c.conv.clone()), crate::shares::members_for(mode, &peers), Some(mode.to_owned()))
+                    .map_err(|e| format!("{e:#}"))?;
+                Ok(format!("{} shared with the conversation · {}", s.label, crate::shares::mode_name(mode)))
+            }
+        }
     }
 
     fn sync_hello(&mut self, reply: bool) {
@@ -2613,6 +2876,7 @@ impl Joma {
             (_, Mode::RemoveAccount) => ("remove-account", "Type delete, then Enter"),
             (_, Mode::Rename) => ("rename", "Your name, as contacts see it, then Enter"),
             (_, Mode::Turtle) => ("turtle", "A number or an expression (i, j, n, x, y, sin…), then Enter"),
+            (_, Mode::NewFolder) => ("new-folder", "The folder's name, then Enter"),
             _ => ("idle", ""),
         };
         self.input.update(cx, |c, _| {
@@ -6418,6 +6682,24 @@ impl Joma {
                 None => self.show_flash(format!("a username has {USERNAME_RULE}"), cx),
             },
             Mode::LinkDevice => self.link_device(&text, window, cx),
+            Mode::NewFolder => {
+                if text.is_empty() {
+                    return;
+                }
+                let mode = self.conv_files.as_ref().and_then(|c| c.new_folder).unwrap_or(crate::shares::MODES[0].0);
+                match self.conv_folder_create(&text, mode) {
+                    Ok(t) => {
+                        if let Some(c) = self.conv_files.as_mut() {
+                            c.new_folder = None;
+                        }
+                        self.show_flash(t, cx);
+                        self.set_mode(Mode::Chat, window, cx);
+                        self.conv_files_read();
+                        self.refresh_sync_view();
+                    }
+                    Err(e) => self.show_flash(e, cx),
+                }
+            }
             Mode::ShareWith => {
                 let Some(folder) = self.files.share_for.clone() else { return self.set_mode(Mode::Chat, window, cx) };
                 if text.is_empty() {
@@ -7147,7 +7429,7 @@ impl Joma {
             }
             self.sync.store.shares.remove(&s.id);
             let path = std::path::PathBuf::from(&s2.path);
-            let s3 = self.sync.create_share(&acc, &me, &my_name, Some(s2.id.clone()), &s2.label, &path, s2.conv.clone(), s2.members.clone()).map_err(|e| format!("{e:#}"))?;
+            let s3 = self.sync.create_share(&acc, &me, &my_name, Some(s2.id.clone()), &s2.label, &path, s2.conv.clone(), s2.members.clone(), s2.mode.clone()).map_err(|e| format!("{e:#}"))?;
             return Ok(format!("{} offered to {}", s3.label, members.iter().map(|u| self.model.name_of(u)).collect::<Vec<_>>().join(", ")));
         }
         let (id, label, path) = match found {
@@ -7162,7 +7444,7 @@ impl Joma {
             }
         };
         let list: Vec<crate::shares::Member> = members.iter().map(|u| crate::shares::Member { uri: u.clone(), name: self.model.name_of(u), ..Default::default() }).collect();
-        let s = self.sync.create_share(&acc, &me, &my_name, id, &label, &path, None, list).map_err(|e| format!("{e:#}"))?;
+        let s = self.sync.create_share(&acc, &me, &my_name, id, &label, &path, None, list, None).map_err(|e| format!("{e:#}"))?;
         Ok(format!("{} offered to {} (they read; joma sync write gives writing)", s.label, members.iter().map(|u| self.model.name_of(u)).collect::<Vec<_>>().join(", ")))
     }
 

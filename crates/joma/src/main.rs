@@ -108,6 +108,10 @@ const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); -
                                  a conversation's files, sent in it or in its members'
                                  synced folders (kind: images, gifs, audio,
                                  audio/messages, video, video/messages, documents)
+       joma files folder <to> <name> [owner|everyone]
+                                 add a folder next to a conversation's Chat, shared with
+                                 its members: only you edit it (owner, the default) or
+                                 everyone does
        joma files add <to> <file>
                                  put a file in your synced folder of a conversation,
                                  without a message (needs sync on)
@@ -315,6 +319,12 @@ fn cli(args: &[String]) -> Option<i32> {
                     path: Some(std::fs::canonicalize(&rest[2]).map_or_else(|_| rest[2].clone(), |c| c.to_string_lossy().into_owned())),
                     json,
                 },
+                Some("folder") if (3..=4).contains(&rest.len()) => Request::Files {
+                    what: "folder".into(),
+                    arg: Some(rest[1].clone()),
+                    path: Some(format!("{}:{}", rest.get(3).map_or("owner", String::as_str), rest[2])),
+                    json,
+                },
                 Some("open") if rest.len() == 2 => Request::Files {
                     what: "open".into(),
                     arg: Some(std::fs::canonicalize(&rest[1]).map_or_else(|_| rest[1].clone(), |c| c.to_string_lossy().into_owned())),
@@ -322,7 +332,7 @@ fn cli(args: &[String]) -> Option<i32> {
                     json,
                 },
                 _ => {
-                    eprintln!("joma files [--json] | ls <folder> [path] [--json] | show <folder> | open <file> | chat <to> [kind] [--json] | add <to> <file>");
+                    eprintln!("joma files [--json] | ls <folder> [path] [--json] | show <folder> | open <file> | chat <to> [kind] [--json] | add <to> <file> | folder <to> <name> [owner|everyone]");
                     return Some(2);
                 }
             }

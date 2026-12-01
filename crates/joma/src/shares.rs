@@ -52,6 +52,10 @@ pub struct Share {
     /// Own devices (Syncthing ids) this folder is switched off for.
     #[serde(default)]
     pub off: Vec<String>,
+    /// A folder added to a conversation next to Chat: who edits it ([`MODES`]). None: a
+    /// member's own files in the conversation's Chat.
+    #[serde(default)]
+    pub mode: Option<String>,
 }
 
 impl Share {
@@ -94,6 +98,8 @@ pub struct Offer {
     pub conv: Option<String>,
     #[serde(default)]
     pub members: Vec<Member>,
+    #[serde(default)]
+    pub mode: Option<String>,
     /// Unix seconds, when it arrived.
     #[serde(default)]
     pub at: u64,
@@ -101,7 +107,7 @@ pub struct Offer {
 
 impl Offer {
     pub fn of(s: &Share) -> Offer {
-        Offer { folder: s.id.clone(), label: s.label.clone(), owner: s.owner.clone(), owner_name: s.owner_name.clone(), conv: s.conv.clone(), members: s.members.clone(), at: 0 }
+        Offer { folder: s.id.clone(), label: s.label.clone(), owner: s.owner.clone(), owner_name: s.owner_name.clone(), conv: s.conv.clone(), members: s.members.clone(), mode: s.mode.clone(), at: 0 }
     }
 }
 
@@ -185,12 +191,19 @@ impl Store {
     }
 
     /// Our share of a conversation's files, if there is one.
+    /// Our files in a conversation's Chat.
     pub fn mine_in(&self, conv: &str, me: &str) -> Option<&Share> {
-        self.shares.values().find(|s| s.conv.as_deref() == Some(conv) && s.owner == me)
+        self.shares.values().find(|s| s.conv.as_deref() == Some(conv) && s.owner == me && s.mode.is_none())
     }
 
+    /// The members' files in a conversation's Chat.
     pub fn of_conv<'a>(&'a self, conv: &'a str) -> impl Iterator<Item = &'a Share> + 'a {
-        self.shares.values().filter(move |s| s.conv.as_deref() == Some(conv))
+        self.shares.values().filter(move |s| s.conv.as_deref() == Some(conv) && s.mode.is_none())
+    }
+
+    /// The folders added to a conversation next to Chat.
+    pub fn folders_of<'a>(&'a self, conv: &'a str) -> impl Iterator<Item = &'a Share> + 'a {
+        self.shares.values().filter(move |s| s.conv.as_deref() == Some(conv) && s.mode.is_some())
     }
 
     /// An offer arrived from `from`: keep it, unless it is ours already. Returns whether
@@ -261,9 +274,31 @@ pub fn segment(name: &str) -> String {
     }
 }
 
+/// Who edits a folder added to a conversation: (mode, name, what it means). The first is
+/// the default (user, 2026-12-01: read for everyone, edit for the owner).
+pub const MODES: [(&str, &str, &str); 3] = [
+    ("owner", "Only I edit", "the others read"),
+    ("everyone", "Everyone edits", "all members add, change and delete"),
+    ("own", "Each edits their own", "all add; only who added a file changes it"),
+];
+
+pub fn mode_name(mode: &str) -> &'static str {
+    MODES.iter().find(|m| m.0 == mode).map_or("", |m| m.1)
+}
+
+/// The members of a new folder in a conversation, writing or not by its mode.
+pub fn members_for(mode: &str, peers: &[(String, String)]) -> Vec<Member> {
+    peers.iter().map(|(uri, name)| Member { uri: uri.clone(), name: name.clone(), write: mode != "owner", admin: false }).collect()
+}
+
 /// Where a conversation's files live: `~/joma-sync/conversations/<conversation>/<member>`.
 pub fn conv_dir(conv_title: &str, member: &str) -> PathBuf {
-    crate::sync::default_dir().join("conversations").join(segment(conv_title)).join(segment(member))
+    conv_root(conv_title).join(segment(member))
+}
+
+/// A conversation's folder: its members' Chat files and the folders added next to Chat.
+pub fn conv_root(conv_title: &str) -> PathBuf {
+    crate::sync::default_dir().join("conversations").join(segment(conv_title))
 }
 
 /// The folder id of a member's files in a conversation: the same on every side.
@@ -294,6 +329,21 @@ mod tests {
             members: vec![Member { uri: "bob".into(), ..Default::default() }, Member { uri: "carol".into(), write: true, ..Default::default() }],
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn folder_modes() {
+        let peers = vec![("bob".to_owned(), "Bob".to_owned())];
+        assert!(!members_for("owner", &peers)[0].write);
+        assert!(members_for("everyone", &peers)[0].write);
+        let mut s = share();
+        s.members = members_for("owner", &peers);
+        assert_eq!(s.kind_for("bob"), "receiveonly");
+        assert_eq!(s.kind_for("alice"), "sendreceive");
+        assert_eq!(mode_name(MODES[0].0), "Only I edit");
+        // An old store without modes reads as Chat folders.
+        let old: Share = serde_json::from_str(r#"{"id":"x","label":"l","path":"/p","owner":"a"}"#).unwrap();
+        assert!(old.mode.is_none());
     }
 
     #[test]
