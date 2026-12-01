@@ -18,6 +18,10 @@
   the repo: numbered questions with `- [ ] A:` lines (ticked = agreed), written when the
   discussion starts and brought up to date with the board's answers at every review.
   Pictures go to the board's assets and to `docs/discussions/img/`.
+- **Mock-up pages ask in the discussion format** (user, 2026-12-01): an artifact with
+  mock-ups and questions shows each question as a proposal with an "Agree" checkbox and a
+  comment box, saved in the page's own `db` (collection `answers`: `agree`, `note`); read
+  them with `ArtifactData` and copy them to the board and the discussion file.
 - **Dev board** (experiment since 2026-11-24): <https://claude.ai/artifact/29FwBMrCPy8fhseivVL5Zs>,
   read and written with the `ArtifactData` tool. One column since 2026-11-27: inbox
   (`scratch` and idea/todo items), discussions (with the decisions folded in), plan
