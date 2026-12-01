@@ -24,6 +24,6 @@ flags=()
 gh release create "v$v" "${flags[@]}" --title "Joma $v" \
   --notes "$notes
 
-Install: \`mise use -g github:dzanaga/joma-messenger@$v\` (needs \`jami-daemon\`)." \
+Install: \`mise use -g github:zengarden-labs/joma-messenger@$v\` (needs \`jami-daemon\`)." \
   "$w/$n.tar.gz" "$w/$n.tar.gz.sha256"
 rm -rf "$w"

@@ -419,7 +419,9 @@ Ctrl+. and Alt+1…9 in the window or the panel; `joma send` and `joma send-quic
 GPUs the desktop share can use).
 
 ## Install
-Releases: `mise use -g github:dzanaga/joma-messenger@<v>` (needs the `jami-daemon`
+`curl -LsSf https://raw.githubusercontent.com/zengarden-labs/joma-messenger/main/install.sh | sh`
+installs `jami-daemon`, `syncthing` and `mise` with pacman, then the latest release with mise
+(`JOMA_VERSION=<v>` picks one). By hand: `mise use -g github:zengarden-labs/joma-messenger@<v>` (needs the `jami-daemon`
 package). Joma points its launcher and login unit at mise's shim, so a new version is
 what starts next. `scripts/install.sh [host]` builds a release and installs
 `~/.local/bin/joma` instead (for development or another machine over SSH); it refuses
@@ -471,6 +473,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 2026-12-01: the repository moved to github.com/zengarden-labs/joma-messenger and is
+  documented for others (README with screenshots, THIRD_PARTY.md, `install.sh`); `joma
+  accept` also takes the sender's Jami ID.
 - 0.5.3.dev19 (2026-12-01): your picture opens your account in settings, with change
   avatar, **rename**, choose a username and become invisible as buttons; chosen things show
   like the rail everywhere (accent on a lighter fill).

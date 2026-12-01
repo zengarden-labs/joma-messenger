@@ -20,7 +20,7 @@ port, out = int(sys.argv[1]), sys.argv[2]
 state = secrets.token_urlsafe(16)
 manifest = {
     "name": "Joma Messenger",
-    "url": "https://github.com/dzanaga/joma-messenger",
+    "url": "https://github.com/zengarden-labs/joma-messenger",
     "description": "Joma: the ✓ GitHub badge (a public gist joma.json) and the encrypted account backup (a private repo joma-backup).",
     "redirect_url": f"http://127.0.0.1:{port}/done",
     "callback_urls": [f"http://127.0.0.1:{port}/callback"],

@@ -4706,7 +4706,7 @@ impl Joma {
         let url = match std::env::var("JOMA_RELEASES_URL") {
             Ok(u) => u,
             Err(_) if own_profile() => return,
-            Err(_) => "https://api.github.com/repos/dzanaga/joma-messenger/releases?per_page=30".into(),
+            Err(_) => "https://api.github.com/repos/zengarden-labs/joma-messenger/releases?per_page=30".into(),
         };
         if by_hand {
             self.update_note = "checking…".into();
@@ -4743,7 +4743,7 @@ impl Joma {
             return self.show_flash(format!("a test profile does not update (would install {v})"), cx);
         }
         if !Self::installed_with_mise() {
-            return self.show_flash(format!("this Joma was not installed with mise: mise use -g github:dzanaga/joma-messenger@{v}"), cx);
+            return self.show_flash(format!("this Joma was not installed with mise: mise use -g github:zengarden-labs/joma-messenger@{v}"), cx);
         }
         if self.updating {
             return;
@@ -4752,7 +4752,7 @@ impl Joma {
         self.show_flash(format!("installing Joma {}…", joma_quick::version::pretty(&v)), cx);
         let tx = self.tx.clone();
         std::thread::spawn(move || {
-            let out = std::process::Command::new("mise").args(["use", "-g", &format!("github:dzanaga/joma-messenger@{v}")]).output();
+            let out = std::process::Command::new("mise").args(["use", "-g", &format!("github:zengarden-labs/joma-messenger@{v}")]).output();
             let r = match out {
                 Ok(o) if o.status.success() => Ok(v),
                 Ok(o) => Err(String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or("mise failed").to_owned()),
@@ -6732,7 +6732,9 @@ impl Joma {
                     "requests" => Reply::Text { text: if requests.is_empty() { "no requests".into() } else { requests.iter().map(|(id, t)| format!("{t}  {id}")).collect::<Vec<_>>().join("\n") } },
                     _ => {
                         let low = arg.to_lowercase();
-                        let Some((id, _)) = requests.iter().find(|(id, t)| *id == arg || t.to_lowercase() == low || (low.len() >= 6 && t.to_lowercase().contains(&low))).cloned() else {
+                        // The request's id, its title, or the Jami ID of who sent it.
+                        let from = |id: &str| self.model.conversations.get(id).is_some_and(|c| c.peers.iter().any(|p| crate::model::bare_uri(p).eq_ignore_ascii_case(arg.trim())));
+                        let Some((id, _)) = requests.iter().find(|(id, t)| *id == arg || t.to_lowercase() == low || (low.len() >= 6 && t.to_lowercase().contains(&low)) || from(id)).cloned() else {
                             return Reply::Error { message: "no such request (joma requests)".into() };
                         };
                         self.accept_request(id, what == "accept", cx);
