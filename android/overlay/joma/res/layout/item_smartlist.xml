@@ -25,11 +25,42 @@ binds them).
         android:layout_centerVertical="true"
         android:layout_marginEnd="10dp" />
 
+    <!-- joma: quick chat and call on the contacts tab (JomaRows). -->
+    <LinearLayout
+        android:id="@+id/joma_quick"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentEnd="true"
+        android:layout_centerVertical="true"
+        android:layout_marginStart="4dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/joma_quick_chat"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="10dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/joma_quick_chat"
+            android:src="@drawable/joma_ic_chat" />
+
+        <ImageView
+            android:id="@+id/joma_quick_call"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="10dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/joma_quick_call"
+            android:src="@drawable/joma_ic_phone" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/conv_last_time"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_alignParentEnd="true"
+        android:layout_toStartOf="@id/joma_quick"
+        android:layout_alignWithParentIfMissing="true"
         android:layout_centerVertical="true"
         android:layout_marginStart="8dp"
         android:maxLines="1"
@@ -37,12 +68,23 @@ binds them).
         android:textSize="11sp"
         tools:text="Sat 28" />
 
+    <!-- joma: how you were last in touch (JomaRows.mark). -->
+    <ImageView
+        android:id="@+id/joma_mark"
+        android:layout_width="12dp"
+        android:layout_height="12dp"
+        android:layout_centerVertical="true"
+        android:layout_marginStart="6dp"
+        android:layout_toStartOf="@id/conv_last_time"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <RelativeLayout
         android:id="@+id/conv_info"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_centerVertical="true"
-        android:layout_toStartOf="@id/conv_last_time"
+        android:layout_toStartOf="@id/joma_mark"
         android:layout_toEndOf="@id/photo">
 
         <LinearLayout

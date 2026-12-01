@@ -92,6 +92,15 @@ impl Joma {
         let done = if duration > 0. { (pos / duration) as f32 } else { 0. };
         let arriving = saved.is_none() && self.downloads.contains_key(&file.id);
         let bars: Vec<f32> = view.as_ref().map(|v| v.bars.clone()).filter(|b| !b.is_empty()).unwrap_or_else(|| vec![0.; BARS]);
+        // As many bars as the bubble holds (the compact panel is narrow): each one the
+        // loudest of the ones it stands for.
+        let room = self.bubble_max - 32. - 34. - 2. * S2 - 24.;
+        let fit = ((room + BAR_GAP) / (BAR_W + BAR_GAP)).floor().max(8.) as usize;
+        let bars: Vec<f32> = if bars.len() <= fit {
+            bars
+        } else {
+            (0..fit).map(|i| bars[i * bars.len() / fit..((i + 1) * bars.len() / fit).max(i * bars.len() / fit + 1)].iter().cloned().fold(0., f32::max)).collect()
+        };
         let n = bars.len();
         let time = if pos > 0. { clock(pos) } else if duration > 0. { clock(duration) } else if arriving { "arriving…".into() } else { String::new() };
         let mut wave = div().flex().items_center().gap(px(BAR_GAP)).h(px(BAR_H));
@@ -122,7 +131,7 @@ impl Joma {
             .child(round(SharedString::from(format!("play-{msg}")), if playing { G_PAUSE } else { G_PLAY }, 32., t.bright, t.bar).on_click(self.play_click(conv, msg, file, saved.clone(), cx)))
             .child(wave)
             .child(div().min_w(px(34.)).text_size(px(t.size - 2.)).text_color(t.muted).child(time));
-        div().flex().flex_col().child(player).children(self.transcript_line(t, conv, msg, file, saved.as_deref(), 300., cx)).into_any_element()
+        div().flex().flex_col().child(player).children(self.transcript_line(t, conv, msg, file, saved.as_deref(), (self.bubble_max - 24.).min(300.), cx)).into_any_element()
     }
 
     /// The words under a voice message: being made, made, or why not (with a retry).

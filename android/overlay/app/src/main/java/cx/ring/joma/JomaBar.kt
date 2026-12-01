@@ -31,8 +31,16 @@ object JomaBar {
 
     private fun dp(v: View, n: Int) = (n * v.resources.displayMetrics.density).toInt()
 
-    /** Fills [bar] with [items]; [list] keeps clear of the bar; [chosen] starts selected. */
-    fun install(bar: LinearLayout, list: View, items: List<Item>, chosen: Int = 0) {
+    private var avatar: ImageView? = null
+
+    /** Your picture at the end of the bar (it opens the account picker). */
+    fun setAvatar(d: android.graphics.drawable.Drawable) {
+        avatar?.setImageDrawable(d)
+    }
+
+    /** Fills [bar] with [items] and your picture; [list] keeps clear of the bar; [chosen]
+     *  starts selected. */
+    fun install(bar: LinearLayout, list: View, items: List<Item>, chosen: Int = 0, onAvatar: () -> Unit = {}) {
         bar.removeAllViews()
         bar.orientation = LinearLayout.HORIZONTAL
         bar.gravity = Gravity.CENTER_VERTICAL
@@ -63,6 +71,16 @@ object JomaBar {
             bar.addView(cell, LinearLayout.LayoutParams(0, dp(bar, 52), 1f))
             cells += cell
         }
+        avatar = ImageView(bar.context).apply {
+            contentDescription = "accounts"
+            tooltipText = "accounts"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            val pad = dp(bar, 12)
+            setPadding(pad, pad, pad, pad)
+            isClickable = true
+            setOnClickListener { onAvatar() }
+        }
+        bar.addView(avatar, LinearLayout.LayoutParams(dp(bar, 56), dp(bar, 52)))
         select(chosen)
         list.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = dp(bar, 52) }
         // The home screen keeps clear of the gesture bar with its own padding: the bar

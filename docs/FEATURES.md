@@ -436,14 +436,21 @@ notifications); calls, voice messages and files not yet tried. Design:
   an account from your private `joma-backup`, type the backup's password; the account
   comes back with the same Jami ID, contacts and username (the phone joins it as a new
   device; your desktop shows it under new devices).
-- **The compact panel's look** (0.1.0.dev4, proposal under review): a bar at the bottom
-  like the desktop's rail (chats, contacts, devices, accounts, settings; bright icons,
-  the open one in the accent), one-line conversation rows with the desktop's times
-  ("14:32", "Sat 28"), a **+** in the search bar instead of the "start a chat" button,
-  no filter chips. The conversation screen is still Jami's.
+- **The compact panel's look** (0.1.0.dev4, 0.1.0.dev5): a bar at the bottom like the
+  desktop's: chats, files, contacts, settings, and your picture (the account picker).
+  One-line conversation rows with square avatars, the desktop's times and a mark for the
+  last event; **+** in the search bar starts a chat. Contacts shows quick chat and call.
+  **Files** lists every file sent in your conversations (it opens with the phone's apps,
+  or its conversation when not downloaded). Settings starts with **Account** and
+  **Devices**. In a conversation: a voice message's transcript sits under it (long ones
+  cut, "more" shows the rest), voice messages download by themselves, 24-hour times,
+  online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
-- 0.5.3.dev15 (2026-12-01): the rail keeps four entries: chats (Ctrl+1), files (Ctrl+2),
+- Android 0.1.0.dev5 (2026-12-01): the bar with files and your picture, contacts with
+  quick chat and call, the files screen, Account and Devices in settings, square
+  avatars, transcripts under voice messages, 24-hour times, presence in the header.
+- 0.5.3.dev15 (2026-12-01): the rail keeps four entries (and voice messages fit the compact panel): chats (Ctrl+1), files (Ctrl+2),
   contacts (Ctrl+3), settings (Ctrl+4). Contacts lists the people you were last in touch
   with first (starred on top), one line each with a chat and a call mark (red: the last
   call was missed), the time, and quick chat and call; a click on the row shows every

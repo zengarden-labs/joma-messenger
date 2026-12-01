@@ -109,4 +109,12 @@
     <string name="joma_restore_again">Try again</string>
     <string name="joma_restore_expired">The code expired: try again.</string>
     <string name="joma_restore_signed_out">GitHub access was removed or expired: sign in again.</string>
+    <string name="joma_quick_chat">chat</string>
+    <string name="joma_quick_call">call</string>
+    <string name="joma_files">Files</string>
+    <string name="joma_settings_account">Account</string>
+    <string name="joma_settings_account_summary">Profile, username, backup, linked devices</string>
+    <string name="joma_settings_devices">Devices</string>
+    <string name="joma_settings_devices_summary">This phone and the devices linked to the account</string>
+    <string name="joma_settings_header">Account</string>
 </resources>

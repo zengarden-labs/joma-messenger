@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- joma: a message row hidden because it is a transcript shown under its voice message. -->
+    <item name="joma_hidden" type="id" />
+    <item name="joma_transcript" type="id" />
+</resources>

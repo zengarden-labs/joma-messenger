@@ -43,7 +43,7 @@ impl Joma {
                     .flex()
                     .items_center()
                     .gap(px(6.))
-                    .child(div().flex_1().text_size(px(t.size - 2.)).text_color(t.muted).child("Files sent here also sync in this conversation's folder."))
+                    .child(div().flex_1().min_w(px(0.)).truncate().text_size(px(t.size - 2.)).text_color(t.muted).child("Files sent here also sync in this conversation's folder."))
                     .child(button("chat-files", G_FOLDER, "files", t, false).on_click(cx.listener(move |this, _, _, cx| {
                         this.tab = Tab::Files;
                         this.refresh_sync_view();

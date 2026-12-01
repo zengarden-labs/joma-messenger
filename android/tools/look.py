@@ -77,15 +77,152 @@ def main():
          "        newSwarmFab.setOnClickListener { expandSearchActionView() }\n"
          "        // joma: the bar at the bottom, like the desktop's compact panel.\n"
          "        cx.ring.joma.JomaBar.install(jomaBar, fragmentContainer, listOf(\n"
-         "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_chat, \"chats\", true) { conversationFilterBar.conversationFilters.check(R.id.filter_all) },\n"
-         "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_users, \"contacts\", true) { conversationFilterBar.conversationFilters.check(R.id.filter_contacts) },\n"
-         "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_laptop, \"devices\", false) { (activity as? HomeActivity)?.goToAccountSettings() },\n"
-         "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_user, \"accounts\", false) { cx.ring.joma.JomaBar.clickNavigation(searchBar) },\n"
+         "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_chat, \"chats\", true) { cx.ring.joma.JomaRows.contacts = false; conversationFilterBar.conversationFilters.check(R.id.filter_all); mSmartListFragment?.getRecyclerView()?.adapter?.notifyDataSetChanged() },\n"
+         "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_folder, \"files\", false) { startActivity(Intent(requireContext(), cx.ring.joma.JomaFilesActivity::class.java)) },\n"
+         "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_users, \"contacts\", true) { cx.ring.joma.JomaRows.contacts = true; conversationFilterBar.conversationFilters.check(R.id.filter_contacts); mSmartListFragment?.getRecyclerView()?.adapter?.notifyDataSetChanged() },\n"
          "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_settings, \"settings\", false) { (activity as? HomeActivity)?.goToAdvancedSettings() },\n"
-         "        ), if (conversationFilter.value == ConversationFilter.Contacts) 1 else 0)\n")
+         "        ), if (conversationFilter.value == ConversationFilter.Contacts) 2 else 0) { cx.ring.joma.JomaBar.clickNavigation(searchBar) }\n"
+         "        cx.ring.joma.JomaRows.contacts = conversationFilter.value == ConversationFilter.Contacts\n")
     edit(work / "app/src/main/java/cx/ring/viewholders/SmartListViewHolder.kt",
          "                    else DateUtils.getRelativeTimeSpanString(lastInteraction, System.currentTimeMillis(), 0L, DateUtils.FORMAT_ABBREV_ALL)\n",
          "                    else cx.ring.joma.JomaBar.listTime(lastInteraction)\n")
+    # Your picture goes to the end of the bar; the search bar leads with a search icon
+    # (it still opens the account picker for clickNavigation, as the picture did).
+    edit(frag,
+         "                binding.searchBar.navigationIcon =\n                    BitmapUtils.withPadding(\n",
+         "                cx.ring.joma.JomaBar.setAvatar(AvatarDrawable.build(binding.root.context, profile.first, profile.second, false, profile.first.presenceStatus))\n"
+         "                binding.searchBar.navigationIcon = AppCompatResources.getDrawable(binding.root.context, R.drawable.joma_ic_search)\n"
+         "                if (false) binding.searchBar.navigationIcon =\n                    BitmapUtils.withPadding(\n")
+    # Rows: the mark of the last event, quick chat and call on the contacts tab.
+    holder = work / "app/src/main/java/cx/ring/viewholders/SmartListViewHolder.kt"
+    edit(holder,
+         "            itemView.setOnClickListener { clickListener.onItemClick(conversation) }\n",
+         "            itemView.setOnClickListener { clickListener.onItemClick(conversation) }\n"
+         "            cx.ring.joma.JomaRows.bind(binding, conversation)\n")
+    edit(holder,
+         "                    else cx.ring.joma.JomaBar.listTime(lastInteraction)\n",
+         "                    else cx.ring.joma.JomaBar.listTime(lastInteraction)\n"
+         "                    cx.ring.joma.JomaRows.mark(binding, lastEvent)\n")
+    # Square avatars, like the desktop's.
+    edit(work / "app/src/main/java/cx/ring/views/AvatarDrawable.kt",
+         "        cropCircle = crop\n",
+         "        cropCircle = false // joma: square avatars, like the desktop's\n")
+    # Settings opens with the account: Account and Devices rows on top.
+    settings_xml = res / "layout/frag_settings.xml"
+    first = ('            <TextView\n'
+             '                android:layout_width="wrap_content"\n'
+             '                android:layout_height="wrap_content"\n'
+             '                android:padding="8dp"\n'
+             '                android:layout_marginStart="8dp"\n'
+             '                android:text="@string/pref_category_appearance"\n')
+    def row(rid, icon, title, summary):
+        return ('            <RelativeLayout\n'
+                f'                android:id="@+id/{rid}"\n'
+                '                android:layout_width="match_parent"\n'
+                '                android:layout_height="wrap_content"\n'
+                '                android:padding="@dimen/padding_large"\n'
+                '                android:background="?attr/selectableItemBackground"\n'
+                '                style="@style/CustomRelativeLayout">\n\n'
+                '                <ImageView\n'
+                f'                    android:id="@+id/{rid}_image"\n'
+                '                    android:layout_width="24dp"\n'
+                '                    android:layout_height="24dp"\n'
+                '                    android:layout_alignParentStart="true"\n'
+                '                    android:layout_centerVertical="true"\n'
+                '                    android:importantForAccessibility="no"\n'
+                f'                    android:src="@drawable/{icon}"\n'
+                '                    app:tint="?attr/jc_joma_bright"\n'
+                '                    android:layout_marginEnd="16dp"/>\n\n'
+                '                <TextView\n'
+                f'                    android:id="@+id/{rid}_title"\n'
+                '                    style="@style/ListPrimary"\n'
+                '                    android:layout_width="match_parent"\n'
+                '                    android:layout_height="wrap_content"\n'
+                f'                    android:text="@string/{title}"\n'
+                f'                    android:layout_toEndOf="@id/{rid}_image" />\n\n'
+                '                <TextView\n'
+                '                    style="@style/ListSecondary"\n'
+                '                    android:layout_width="match_parent"\n'
+                '                    android:layout_height="wrap_content"\n'
+                f'                    android:text="@string/{summary}"\n'
+                f'                    android:layout_toEndOf="@id/{rid}_image"\n'
+                f'                    android:layout_below="@id/{rid}_title" />\n'
+                '            </RelativeLayout>\n\n')
+    edit(settings_xml, first,
+         '            <TextView\n'
+         '                android:layout_width="wrap_content"\n'
+         '                android:layout_height="wrap_content"\n'
+         '                android:padding="8dp"\n'
+         '                android:layout_marginStart="8dp"\n'
+         '                android:text="@string/joma_settings_header"\n'
+         '                style="@style/SettingsHeader" />\n\n'
+         + row("joma_account_row", "joma_ic_user", "joma_settings_account", "joma_settings_account_summary")
+         + row("joma_devices_row", "joma_ic_laptop", "joma_settings_devices", "joma_settings_devices_summary")
+         + first)
+    edit(work / "app/src/main/java/cx/ring/settings/SettingsFragment.kt",
+         "            cx.ring.joma.JomaPalette.bindRow(requireActivity(), jomaPaletteRow, jomaPaletteValue)\n",
+         "            cx.ring.joma.JomaPalette.bindRow(requireActivity(), jomaPaletteRow, jomaPaletteValue)\n"
+         "            jomaAccountRow.setOnClickListener { (activity as? cx.ring.client.HomeActivity)?.goToAccountSettings() }\n"
+         "            jomaDevicesRow.setOnClickListener { (activity as? cx.ring.client.HomeActivity)?.goToAccountSettings() }\n")
+    edit(work / "app/src/main/AndroidManifest.xml",
+         '        <activity\n            android:name=".client.LogsActivity"',
+         '        <activity\n'
+         '            android:name="cx.ring.joma.JomaFilesActivity"\n'
+         '            android:exported="false"\n'
+         '            android:label="@string/joma_files"\n'
+         '            android:theme="@style/AppTheme" />\n'
+         '        <activity\n            android:name=".client.LogsActivity"')
+    # The conversation (discussion 2026-12-01-android-look, question 5).
+    adapter = work / "app/src/main/java/cx/ring/adapters/ConversationAdapter.kt"
+    edit(adapter,
+         "        val interaction = mInteractions[position]\n        conversationViewHolder.compositeDisposable.clear()\n",
+         "        val interaction = mInteractions[position]\n        conversationViewHolder.compositeDisposable.clear()\n"
+         "        // joma: a transcript sits under its voice message, not in a row of its own.\n"
+         "        if (cx.ring.joma.JomaTranscripts.hideRow(conversationViewHolder.itemView, interaction)) return\n")
+    edit(adapter,
+         "            else -> viewHolder.mFileInfoLayout\n        } ?: return\n",
+         "            else -> viewHolder.mFileInfoLayout\n        } ?: return\n"
+         "        cx.ring.joma.JomaTranscripts.show(longPressView, file.messageId, if (file.isAudio) cx.ring.joma.JomaTranscripts.find(mInteractions, file.messageId) else null)\n")
+    edit(adapter,
+         "    fun add(e: Interaction): Boolean {\n",
+         "    fun add(e: Interaction): Boolean {\n"
+         "        // joma: a transcript arriving after its voice message redraws that message.\n"
+         "        if (cx.ring.joma.JomaTranscripts.isTranscript(e)) android.os.Handler(android.os.Looper.getMainLooper()).post {\n"
+         "            val at = mInteractions.indexOfFirst { it.messageId == e.replyToId }\n"
+         "            if (at >= 0) notifyItemChanged(at)\n"
+         "        }\n")
+    edit(work / "app/src/main/java/cx/ring/viewholders/SmartListViewHolder.kt",
+         "                        binding.convLastItem.text = getLastEventSummary(lastEvent, itemView.context)\n",
+         "                        binding.convLastItem.text = cx.ring.joma.JomaTranscripts.summary(lastEvent) ?: getLastEventSummary(lastEvent, itemView.context)\n")
+    # 24-hour times, like the desktop.
+    edit(work / "app/src/main/java/cx/ring/utils/TextUtils.kt",
+         "        return DateUtils // Example of the format in the message = 11:32 A.M.\n"
+         "            .formatDateRange(context, formatter, timestamp, timestamp, DateUtils.FORMAT_SHOW_TIME)\n"
+         "            .out().toString().uppercase(Locale.getDefault())\n",
+         "        return java.text.SimpleDateFormat(\"HH:mm\", Locale.ENGLISH).format(java.util.Date(timestamp)) // joma: 24 hours\n")
+    # The send arrow always (dim with nothing to send) instead of the 👍 quick emoji.
+    conv = work / "app/src/main/java/cx/ring/fragments/ConversationFragment.kt"
+    edit(conv, "        binding.msgSend.isVisible = canText && !binding.msgInputTxt.text.isNullOrEmpty()\n",
+         "        binding.msgSend.isVisible = canText\n        binding.msgSend.alpha = if (binding.msgInputTxt.text.isNullOrEmpty()) 0.4f else 1f\n")
+    edit(conv, "        binding.emojiSend.isVisible = canText && binding.msgInputTxt.text.isNullOrEmpty()\n",
+         "        binding.emojiSend.isVisible = false\n")
+    edit(conv, "                    msgSend.isVisible = hasMessage && canText\n",
+         "                    msgSend.isVisible = canText\n                    msgSend.alpha = if (hasMessage) 1f else 0.4f\n")
+    edit(conv, "                    emojiSend.isVisible = !hasMessage && canText\n",
+         "                    emojiSend.isVisible = false\n")
+    edit(res / "layout/frag_conversation.xml",
+         '                            app:srcCompat="@drawable/send_24px"\n',
+         '                            app:srcCompat="@drawable/joma_ic_send"\n                            app:tint="?attr/jc_joma_bright"\n')
+    # The header says online / reachable / offline (or a group's size), not the ID.
+    edit(conv,
+         "            if (conversation.uriTitle != conversation.title) {\n"
+         "                contactSubtitle.text = conversation.uriTitle\n",
+         "            if (true) { // joma: presence, not the ID\n"
+         "                contactSubtitle.text = cx.ring.joma.JomaRows.status(conversation)\n")
+    edit(adapter,
+         "                        viewHolder.mFileInfoLayout?.setOnClickListener { presenter.acceptFile(file) }\n",
+         "                        viewHolder.mFileInfoLayout?.setOnClickListener { presenter.acceptFile(file) }\n"
+         "                        if (!status.isError && cx.ring.joma.JomaTranscripts.shouldFetch(file.fileId ?: file.messageId, file.isAudio, file.totalSize)) presenter.acceptFile(file)\n")
     print("look: home in the compact panel's look")
 
 

@@ -112,6 +112,18 @@ roles in `brand.py`: `joma_bar`, `joma_panel`, `joma_bright`, `joma_raised`,
 `joma_quiet`, `joma_hair`. Still Jami's: the conversation, account settings, round
 avatars.
 
+0.1.0.dev5 (2026-12-01, emulator, the discussion's answers): `JomaBar` takes the four
+entries and your picture (`setAvatar`, fed where HomeFragment built the search bar's
+avatar; the search bar leads with a search icon). `JomaRows` marks the last event and
+shows quick chat and call on the contacts tab (`CallActivity` with `ACTION_CALL`).
+`JomaFilesActivity` (Hilt) searches every conversation for
+`application/data-transfer+json` and opens files through Jami's file provider.
+`JomaTranscripts` hides a "📝 " reply's row (GONE, height 0, tagged to restore on
+reuse) and adds its text under the voice message's bubble (the bubble's row moved into
+an inner row); a transcript arriving later redraws its message; audio files up to
+32 MB are fetched once by themselves. AvatarDrawable never crops a circle. Seen in the
+emulator against test profile fa: voice messages fetched, transcripts folded, "online".
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its
