@@ -45,9 +45,60 @@ fn frame_canvas(image: Arc<RenderImage>) -> impl IntoElement {
     .size_full()
 }
 
+/// The current picture filling its box (cut where it overflows), for a hexagon.
+fn cover_canvas(image: Arc<RenderImage>) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            let s = image.size(0);
+            let (iw, ih) = (s.width.0 as f32, s.height.0 as f32);
+            let (bw, bh) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+            let k = (bw / iw).max(bh / ih);
+            let (w, h) = (iw * k, ih * k);
+            let r = Bounds::new(point(bounds.origin.x + px((bw - w) / 2.), bounds.origin.y + px((bh - h) / 2.)), size(px(w), px(h)));
+            window.with_content_mask(Some(gpui::ContentMask { bounds }), |window| {
+                let _ = window.paint_image(r, Corners::default(), image.clone(), 0, false);
+            });
+        },
+    )
+    .absolute()
+    .size_full()
+}
+
+/// The four corners outside a hexagon flat at the top and the bottom, in `bg`.
+fn hex_mask(bg: Hsla) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |b, _, window, _| {
+            let (x, y) = (f32::from(b.origin.x), f32::from(b.origin.y));
+            let (w, h) = (f32::from(b.size.width), f32::from(b.size.height));
+            // A hair past the box, so no line of the picture shows at the edges.
+            let e = 1.;
+            for (ax, ay, bx, by, cx_, cy_) in [
+                (x - e, y - e, x + w * 0.25, y - e, x - e, y + h * 0.5),
+                (x - e, y + h * 0.5, x - e, y + h + e, x + w * 0.25, y + h + e),
+                (x + w * 0.75, y - e, x + w + e, y - e, x + w + e, y + h * 0.5),
+                (x + w + e, y + h * 0.5, x + w + e, y + h + e, x + w * 0.75, y + h + e),
+            ] {
+                let mut pb = gpui::PathBuilder::fill();
+                pb.move_to(point(px(ax), px(ay)));
+                pb.line_to(point(px(bx), px(by)));
+                pb.line_to(point(px(cx_), px(cy_)));
+                pb.close();
+                if let Ok(path) = pb.build() {
+                    window.paint_path(path, bg);
+                }
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
+}
+
 impl Joma {
     /// The voice or video message of `msg` (`file`), in its bubble.
-    pub(super) fn media_bubble(&self, t: &Theme, conv: &str, msg: &str, file: &FileRef, inner: f32, cx: &mut Context<Self>) -> AnyElement {
+    /// `bg`: the bubble's colour (round a video message's hexagon).
+    pub(super) fn media_bubble(&self, t: &Theme, conv: &str, msg: &str, file: &FileRef, inner: f32, bg: Hsla, cx: &mut Context<Self>) -> AnyElement {
         let saved = self.saved_file(conv, &file.id);
         let view = saved.as_ref().and_then(|_| self.media.get(&file.id).cloned().flatten());
         let video = match &view {
@@ -55,7 +106,7 @@ impl Joma {
             None => crate::media::is_video(std::path::Path::new(&file.name)),
         };
         if video {
-            self.video_bubble(t, conv, msg, file, saved, view, inner, cx)
+            self.video_bubble(t, conv, msg, file, saved, view, inner, bg, cx)
         } else {
             self.voice_bubble(t, conv, msg, file, saved, view, cx)
         }
@@ -218,16 +269,26 @@ impl Joma {
         saved: Option<std::path::PathBuf>,
         view: Option<MediaView>,
         inner: f32,
+        bg: Hsla,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (playing, pos) = self.media_position(&file.id);
         let (vw, vh) = view.as_ref().and_then(|v| v.info.video).map_or((16., 9.), |(w, h)| (w as f32, h as f32));
+        // A video message is a hexagon, flat at the top and the bottom (Telegram's are
+        // round): the picture fills it, its corners take the bubble's colour.
+        let hex = crate::media::is_video_message(&file.name);
         let mut w = inner.min(300.);
         let mut h = w * vh / vw;
         if h > 380. {
             h = 380.;
             w = h * vw / vh;
         }
+        if hex {
+            w = inner.min(260.);
+            h = w * 0.866;
+        }
+        // Inside the hexagon the flat edges run from a quarter to three quarters across.
+        let side = if hex { w * 0.27 } else { 6. };
         let duration = view.as_ref().map_or(0., |v| v.info.duration);
         let ours = self.player.as_ref().is_some_and(|p| p.file_id == file.id);
         let frame = self.player_frame.as_ref().filter(|_| ours && (playing || pos > 0.)).map(|f| f.image.clone());
@@ -256,10 +317,12 @@ impl Joma {
             .bg(gpui::black())
             .cursor_pointer()
             .map(|d| match (frame, thumb) {
+                (Some(image), _) if hex => d.child(cover_canvas(image)),
                 (Some(image), _) => d.child(frame_canvas(image)),
                 (None, Some(thumb)) => d.child(gpui::img(thumb).size_full().object_fit(ObjectFit::Cover)),
                 (None, None) => d,
             })
+            .when(hex, |d| d.child(hex_mask(bg)))
             .on_click(self.play_click(conv, msg, file, saved.clone(), cx))
             // The big play button while it is not playing.
             .when(!playing, |d| {
@@ -276,7 +339,7 @@ impl Joma {
             // The corner button: fill the window.
             .when_some(path, |d, path| {
                 d.child(
-                    div().absolute().top(px(6.)).right(px(6.)).child(
+                    div().absolute().top(px(6.)).right(px(side)).child(
                         round(SharedString::from(format!("vbig-{msg}")), G_EXPAND, 26., gpui::black().opacity(0.55), gpui::white()).on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             let ours = this.player.as_ref().is_some_and(|p| p.file_id == fid);
@@ -289,10 +352,10 @@ impl Joma {
                     ),
                 )
             })
-            .when(!time.is_empty(), |d| d.child(div().absolute().top(px(6.)).left(px(6.)).child(chip(time))))
+            .when(!time.is_empty(), |d| d.child(div().absolute().top(px(6.)).left(px(side)).child(chip(time))))
             .when(can_cc, |d| {
                 d.child(
-                    div().absolute().bottom(px(8.)).right(px(6.)).child(
+                    div().absolute().bottom(px(8.)).right(px(side)).child(
                         div()
                             .id(SharedString::from(format!("vcc-{msg}")))
                             .px(px(5.))
@@ -318,7 +381,8 @@ impl Joma {
             })
             // How far it is, along the bottom.
             .when(duration > 0. && pos > 0., |d| {
-                d.child(div().absolute().bottom_0().left_0().h(px(3.)).w(px(w * (pos / duration).min(1.) as f32)).bg(t.accent))
+                let (x0, span) = if hex { (w * 0.25, w * 0.5) } else { (0., w) };
+                d.child(div().absolute().bottom_0().left(px(x0)).h(px(3.)).w(px(span * (pos / duration).min(1.) as f32)).bg(t.accent))
             });
         let status = self.transcripts.get(&file.id).and_then(|r| match r {
             None => Some(div().mt(px(S1)).text_size(px(t.size - 2.)).text_color(t.muted).italic().child("transcribing…")),

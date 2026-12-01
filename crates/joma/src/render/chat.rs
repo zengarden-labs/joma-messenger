@@ -617,7 +617,7 @@ impl Joma {
                     }
                 }
                 // A voice or video message plays inside Joma.
-                Some(file) if crate::app::media_name(&file.name) => bubble.child(self.media_bubble(t, &conv.id, &m.id, &file, inner, cx)),
+                Some(file) if crate::app::media_name(&file.name) => bubble.child(self.media_bubble(t, &conv.id, &m.id, &file, inner, if me { t.sent } else { t.panel }, cx)),
                 // A file: click to open it, or to download one too big to come by itself.
                 Some(file) => {
                     let saved = self.saved_file(&conv.id, &file.id);

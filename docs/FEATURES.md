@@ -503,6 +503,8 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev12 (2026-12-01): video messages in a hexagon (flat at the top and the bottom,
+  the picture filling it), as Telegram has them round; videos sent as files stay as they are.
 - 0.5.4.dev11 (2026-12-01): new folder: **create** and **cancel** buttons, and Enter works
   after choosing who edits (the click took the keys from the name); the logo a tenth bigger
   in the tray.

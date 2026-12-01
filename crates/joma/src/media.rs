@@ -13,6 +13,13 @@ pub fn is_video(path: &Path) -> bool {
     ext_in(path, &["webm", "mp4", "mkv", "mov", "avi"])
 }
 
+/// A video message (recorded in a chat, `video_…` by Jami, `video-…` by Joma), not any
+/// video sent as a file: shown cut into a hexagon (user, 2026-12-01).
+pub fn is_video_message(name: &str) -> bool {
+    let p = Path::new(name);
+    is_video(p) && p.file_stem().and_then(|s| s.to_str()).is_some_and(|s| s.starts_with("video_") || s.starts_with("video-"))
+}
+
 fn ext_in(path: &Path, list: &[&str]) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| list.contains(&e.to_ascii_lowercase().as_str()))
 }
