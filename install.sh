@@ -21,7 +21,7 @@ fail() { printf 'joma install: %s\n' "$*" >&2; exit 1; }
 
 [ "$(uname -s)" = Linux ] || fail "Joma runs on Linux (Omarchy, Arch with Hyprland)."
 [ "$(uname -m)" = x86_64 ] || fail "releases are built for x86_64 only; build from source on $(uname -m)."
-command -v pacman >/dev/null 2>&1 || fail "this script uses pacman (Arch, Omarchy). On another system install the Jami daemon (libjami), syncthing and mise yourself, then run: mise use -g github:$repo@$version"
+command -v pacman >/dev/null 2>&1 || fail "this script uses pacman (Arch, Omarchy). On another system install the Jami daemon (libjami), syncthing and mise yourself, then run: mise use -g --minimum-release-age 0s github:$repo@$version"
 
 # 1. What Joma needs from the system.
 need=""
@@ -40,8 +40,10 @@ else
 fi
 
 # 2. Joma itself, through mise (updates later go the same way, from inside Joma).
+# --minimum-release-age 0s: mise otherwise hides releases younger than a few days, so
+# "latest" would give the previous one.
 say "Installing Joma ($version) with mise…"
-mise use -g "github:$repo@$version"
+mise use -g --minimum-release-age 0s "github:$repo@$version"
 
 # 3. How to start it.
 if command -v joma >/dev/null 2>&1; then

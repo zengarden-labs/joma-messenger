@@ -416,7 +416,7 @@ impl Joma {
                         .on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::LinkDevice, window, cx))),
                 ),
             )
-            .child(div().text_size(px(t.size - 2.)).text_color(t.muted).child("Install on a new machine: mise use -g github:zengarden-labs/joma-messenger (and sudo pacman -S jami-daemon)."))
+            .child(div().text_size(px(t.size - 2.)).text_color(t.muted).child("Install on a new machine: mise use -g --minimum-release-age 0s github:zengarden-labs/joma-messenger (and sudo pacman -S jami-daemon)."))
     }
 
     /// The Accounts tab: the open one, the others on this machine, adding one.

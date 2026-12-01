@@ -59,10 +59,25 @@ which may only write that gist and that repository.
 
 ![Your account](docs/screenshots/accounts.png)
 
-**Transcription.** Voice and video messages are transcribed on your machine with
-[Superwhisper](https://superwhisper.com) (offline mode only, unless you choose otherwise).
-Your own voice messages can carry their transcript, which any Jami app shows as a reply. One
-always-on machine can transcribe for all your devices.
+**Transcription.** Voice and video messages are transcribed with
+[Superwhisper](https://superwhisper.com). New ones are transcribed as they arrive, one at a
+time; older ones when you click **cc**. The words show under the message (long ones folded
+to a line) and stay in Joma's cache. Settings → audio:
+- *engine*: Superwhisper only while it is set to work offline (the default, so voice
+  messages stay on the machine), Superwhisper in any mode (a cloud mode sends the audio
+  out), or off;
+- *this device*: transcribes for itself (the default), **for all my devices**, or not at
+  all. Set one always-on machine to "for all my devices": it transcribes every
+  conversation's new voice and video messages without them being opened and sends the
+  words to your other devices that are on. The settings page lists your devices that run
+  Joma and what each one does (they tell each other every half hour); while one transcribes
+  for all, the others wait three minutes before doing a new message themselves;
+- *my voice messages*: your own voice messages carry their transcript, sent as a reply
+  that starts with 📝, so any Jami app shows it; Joma shows it under the message. With an
+  always-on machine this also works for voice messages sent from the phone.
+
+From the command line: `joma transcribe <to> [n]` and `joma transcription
+[self|all|off|send|nosend]`.
 
 **Watching together.** Search YouTube from a conversation and watch a video together: each
 person plays it in their own mpv, kept in step, and play, pause and seek are agreed by vote.
@@ -137,9 +152,11 @@ By hand, the same steps:
 
 ```sh
 sudo pacman -S --needed jami-daemon syncthing mise
-mise use -g github:zengarden-labs/joma-messenger
+mise use -g --minimum-release-age 0s github:zengarden-labs/joma-messenger
 joma
 ```
+
+(`--minimum-release-age 0s`: without it mise skips releases younger than a few days.)
 
 At its first start Joma adds itself to the app launcher and offers to pin its icon in the
 bar, bind Super+Alt+M and start at login. It checks for new releases and updates itself
