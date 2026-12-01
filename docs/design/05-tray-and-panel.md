@@ -4,10 +4,10 @@ Joma lives in the system tray, like Signal: no shell plugin, so a package (or mi
 the whole install, and it works with any tray (Omarchy's bar, waybar, KDE).
 
 - **Icon** (`tray.rs`, `ksni`): a StatusNotifierItem with id `joma`. Its pixmaps (16 to
-  64 px) are drawn from the logo's cells (`assets/joma-logo-v3.png`, as
-  `scripts/icon.py`): the mark in the theme's `foreground`, the dot lavender `#b193f7`
+  64 px) are drawn from the logo (`assets/joma-logo-v3.png`, as
+  `scripts/icon.py`): the shapes white on transparent, the dot lavender `#b193f7`
   online, green `#39ff88` with unread, red `#f7768e` offline, grey `#7a7f8a` invisible.
-  The dot sits inside the mark's frame. `Tray::set` updates it from `tick`
+  `Tray::set` updates it from `tick`
   when the look changes. `JOMA_TRAY=0` leaves it out.
 - **Activate** (left click) sends `TrayAction::Toggle`; the menu: open, invisible, start
   at login, quit.

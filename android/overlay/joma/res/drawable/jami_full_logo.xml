@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- joma: the logo (assets/joma-logo-v3.png), cropped to its shapes. Made by scripts/icon.py. -->
+<!-- joma: the logo (scripts/icon.py), white shapes and the lavender dot. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="100dp" android:height="100dp"
-    android:viewportWidth="320" android:viewportHeight="320">
-    <group android:translateX="-96.00" android:translateY="-96.00">
-        <path android:fillColor="#C8D5E5"
-            android:pathData="M346.70,97.28L392.05,97.28L392.05,414.72L119.95,414.72L119.95,369.37L210.65,369.37L210.65,187.98L346.70,187.98Z" />
-        <path android:fillColor="#B193F7"
-            android:pathData="M256.00,233.33h90.70v136.05h-90.70z" />
-    </group>
+    android:viewportWidth="512" android:viewportHeight="512">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M28.44,0.00L312.89,0.00L312.89,113.78L142.22,113.78L142.22,341.33L28.44,341.33Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M369.78,0.00L483.56,0.00L483.56,512.00L28.44,512.00L28.44,398.22L369.78,398.22Z" />
+    <path android:fillColor="#B193F7"
+        android:pathData="M199.11,170.67h113.78v170.67h-113.78z" />
 </vector>

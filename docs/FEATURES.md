@@ -497,6 +497,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev8 (2026-12-01): the logo as drawn: white shapes on transparent, centred (an
+  empty column each side), the dot in the status colour in the tray (lavender in the
+  app icon); the icons, the tray and the Android drawables.
 - 0.5.4.dev7 (2026-12-01): selecting text in the message box (and every input): drag with
   the mouse, Shift+click, double click for a word, triple click for a line, Ctrl+Shift+←/→
   by words; Ctrl+←/→ moves and Ctrl+Backspace/Delete deletes a word.

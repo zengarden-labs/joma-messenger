@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Make Joma's icons from the v3 logo (assets/joma-logo-v3.png, drawn in Joma's Draw).
+"""Make Joma's icons from the v3 logo (drawn in Joma's Draw, user 2026-12-01).
 
-The logo is a pixel drawing, 8 by 9 cells: a blocky mark (a stem, a frame round the dot,
-a base) and the dot inside the frame. Its cells are written here as rectangles and drawn
-in Joma's colours on a black tile: the mark pale blue-grey, the dot lavender.
+The drawing is 10 by 10 cells: white shapes on a dark ground, the dot inside. Cropped
+(the top row and the right column off) to 9 by 9, then on a grid twice as fine and
+shifted half a cell right, so an empty column stays on each side: an 18-unit square.
+The white stays white, the rest is transparent, and the dot takes the status colour
+(the icons here: lavender, online; the tray changes it).
 
-Writes assets/icon/joma.svg and joma-<size>.png, and the Android drawables that show the
-logo (android/overlay/joma/res/drawable*/). The tray draws the same cells (tray.rs: CELLS).
+Writes assets/joma-logo-v3.png, assets/icon/joma.svg and joma-<size>.png, and the
+Android drawables that show the logo (android/overlay/joma/res/drawable*/). The tray draws
+the same rectangles (tray.rs: MARK, DOT).
 
 Needs `rsvg-convert`. Run: python3 -I scripts/icon.py
 """
@@ -17,44 +20,34 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / "assets" / "icon"
 DRAWABLE = REPO / "android" / "overlay" / "joma" / "res"
-MARK = "#c8d5e5"
+MARK = "#ffffff"
 DOT = "#b193f7"
-TILE = "#000000"
 SIZES = [32, 48, 64, 128, 256, 512]
+N = 18  # units across
 
-# In cells of the logo (x0, y0, x1, y1), x right, y down; the mark is 6 by 7 cells.
-W, H = 6, 7
-MARK_CELLS = [(5, 0, 6, 7), (2, 2, 5, 3), (2, 3, 3, 6), (0, 6, 5, 7)]
-DOT_CELL = (3, 3, 5, 6)
-# The mark's outline with the dot's cells filled (the dot is drawn over it): one shape,
-# so no seams between its rectangles.
-OUTLINE = [(5, 0), (6, 0), (6, 7), (0, 7), (0, 6), (2, 6), (2, 2), (5, 2)]
+# The white shapes, outlines in units (x right, y down): the top-left hook and the
+# right-hand corner. A drawing cell (c, r) of the 9 by 9 crop is x 2c+1..2c+3, y 2r..2r+2.
+SHAPES = [
+    [(1, 0), (11, 0), (11, 4), (5, 4), (5, 12), (1, 12)],
+    [(13, 0), (17, 0), (17, 18), (1, 18), (1, 14), (13, 14)],
+]
+DOT_RECT = (7, 6, 11, 12)  # x0, y0, x1, y1
 
 
-def shapes(size):
-    """The mark and the dot as rectangles in pixels of a `size` tile: the logo about 62% of
-    the tile's height, centred."""
-    cell = size * 0.62 / H
-    ox = (size - W * cell) / 2
-    oy = (size - H * cell) / 2
-
-    def px(r):
-        x0, y0, x1, y1 = r
-        return (ox + x0 * cell, oy + y0 * cell, (x1 - x0) * cell, (y1 - y0) * cell)
-
-    return [(ox + x * cell, oy + y * cell) for x, y in OUTLINE], px(DOT_CELL)
+def scaled(size):
+    u = size / N
+    shapes = [[(x * u, y * u) for x, y in sh] for sh in SHAPES]
+    x0, y0, x1, y1 = DOT_RECT
+    return shapes, (x0 * u, y0 * u, (x1 - x0) * u, (y1 - y0) * u)
 
 
 def svg(size):
-    mark, dot = shapes(size)
-    rect = lambda r, c: f'<rect x="{r[0]:.2f}" y="{r[1]:.2f}" width="{r[2]:.2f}" height="{r[3]:.2f}" fill="{c}"/>'
-    m = size / 32  # tile margin
-    poly = f'<polygon points="{" ".join(f"{x:.2f},{y:.2f}" for x, y in mark)}" fill="{MARK}"/>'
-    body = f"{poly}\n  {rect(dot, DOT)}"
+    shapes, d = scaled(size)
+    polys = "\n  ".join(f'<polygon points="{" ".join(f"{x:.2f},{y:.2f}" for x, y in sh)}" fill="{MARK}"/>' for sh in shapes)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">
-  <!-- Joma: the blocky mark with its lavender dot, on black. Made by scripts/icon.py. -->
-  <rect x="{m:.2f}" y="{m:.2f}" width="{size - 2 * m:.2f}" height="{size - 2 * m:.2f}" rx="{size * 0.2:.2f}" fill="{TILE}"/>
-  {body}
+  <!-- Joma: the logo drawn in Joma (white shapes, the dot in the status colour), on transparent. Made by scripts/icon.py. -->
+  {polys}
+  <rect x="{d[0]:.2f}" y="{d[1]:.2f}" width="{d[2]:.2f}" height="{d[3]:.2f}" fill="{DOT}"/>
 </svg>
 """
 
@@ -67,36 +60,27 @@ def outline(points):
     return "M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in points) + "Z"
 
 
-def paths(indent):
-    """The mark and the dot as Android vector paths on the 512 grid."""
-    mark, dot = shapes(512)
+def paths(indent, size=512):
+    """The shapes and the dot as Android vector paths on a `size` grid."""
+    shapes, d = scaled(size)
     sp = " " * indent
-    return (
-        f'{sp}<path android:fillColor="{MARK.upper()}"\n{sp}    android:pathData="{outline(mark)}" />\n'
-        f'{sp}<path android:fillColor="{DOT.upper()}"\n{sp}    android:pathData="{path([dot])}" />\n'
-    )
+    out = "".join(f'{sp}<path android:fillColor="#FFFFFFFF"\n{sp}    android:pathData="{outline(sh)}" />\n' for sh in shapes)
+    return out + f'{sp}<path android:fillColor="{DOT.upper()}"\n{sp}    android:pathData="{path([d])}" />\n'
 
 
 def android():
-    mark, _ = shapes(512)
-    # The logo alone, cropped to its shapes in a 320 viewport.
-    x0, x1 = min(p[0] for p in mark), max(p[0] for p in mark)
-    y0, y1 = min(p[1] for p in mark), max(p[1] for p in mark)
-    tx, ty = 160 - (x0 + x1) / 2, 160 - (y0 + y1) / 2
     logo = f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- joma: the logo (assets/joma-logo-v3.png), cropped to its shapes. Made by scripts/icon.py. -->
+<!-- joma: the logo (scripts/icon.py), white shapes and the lavender dot. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="100dp" android:height="100dp"
-    android:viewportWidth="320" android:viewportHeight="320">
-    <group android:translateX="{tx:.2f}" android:translateY="{ty:.2f}">
-{paths(8)}    </group>
-</vector>
+    android:viewportWidth="512" android:viewportHeight="512">
+{paths(4)}</vector>
 """
     for f in ["drawable/jami_full_logo.xml", "drawable/ic_jami_full_logo.xml", "drawable-night/jami_full_logo.xml"]:
         (DRAWABLE / f).write_text(logo)
     (DRAWABLE / "drawable/ic_launcher_foreground.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- joma: the blocky mark with its lavender dot (assets/icon/joma.svg), the 512 grid mapped
-     onto the 72 dp an adaptive icon shows of its 108. Made by scripts/icon.py. -->
+<!-- joma: the logo (assets/icon/joma.svg), the 512 grid mapped onto the 72 dp an adaptive
+     icon shows of its 108. Made by scripts/icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
@@ -106,12 +90,10 @@ def android():
 </vector>
 """)
     (DRAWABLE / "drawable/ic_jami.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- joma: Jami's logo slot shows joma's icon (assets/icon/joma.svg as it is). Made by scripts/icon.py. -->
+<!-- joma: Jami's logo slot shows joma's icon (assets/icon/joma.svg). Made by scripts/icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="116dp" android:height="116dp"
     android:viewportWidth="512" android:viewportHeight="512">
-    <path android:fillColor="#FF000000"
-        android:pathData="M118.4,16h275.2a102.4,102.4 0 0 1 102.4,102.4v275.2a102.4,102.4 0 0 1 -102.4,102.4h-275.2a102.4,102.4 0 0 1 -102.4,-102.4v-275.2a102.4,102.4 0 0 1 102.4,-102.4z" />
 {paths(4)}</vector>
 """)
 
@@ -123,6 +105,7 @@ def main():
         out = OUT / f"joma-{size}.png"
         subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(out)], input=svg(size).encode(), check=True)
     android()
+    subprocess.run(["rsvg-convert", "-w", "1024", "-h", "1024", "-o", str(REPO / "assets" / "joma-logo-v3.png")], input=svg(1024).encode(), check=True)
 
 
 if __name__ == "__main__":

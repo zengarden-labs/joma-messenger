@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Joma: the blocky mark with its lavender dot, on black. Made by scripts/icon.py. -->
-  <rect x="16.00" y="16.00" width="480.00" height="480.00" rx="102.40" fill="#000000"/>
-  <polygon points="346.70,97.28 392.05,97.28 392.05,414.72 119.95,414.72 119.95,369.37 210.65,369.37 210.65,187.98 346.70,187.98" fill="#c8d5e5"/>
-  <rect x="256.00" y="233.33" width="90.70" height="136.05" fill="#b193f7"/>
+  <!-- Joma: the logo drawn in Joma (white shapes, the dot in the status colour), on transparent. Made by scripts/icon.py. -->
+  <polygon points="28.44,0.00 312.89,0.00 312.89,113.78 142.22,113.78 142.22,341.33 28.44,341.33" fill="#ffffff"/>
+  <polygon points="369.78,0.00 483.56,0.00 483.56,512.00 28.44,512.00 28.44,398.22 369.78,398.22" fill="#ffffff"/>
+  <rect x="199.11" y="170.67" width="113.78" height="170.67" fill="#b193f7"/>
 </svg>

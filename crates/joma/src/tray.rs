@@ -1,6 +1,6 @@
 //! Joma's icon in the system tray (StatusNotifierItem, as Signal and others use; the
-//! Omarchy bar shows it with its tray widget). The icon is the logo's j in the theme's
-//! foreground and its dot in the status colour: lavender online, green with unread
+//! Omarchy bar shows it with its tray widget). The icon is the logo, white, with its dot
+//! in the status colour: lavender online, green with unread
 //! messages, red offline, grey invisible. A click opens or closes the window; the menu
 //! has the rest.
 
@@ -79,7 +79,7 @@ impl ksni::Tray for JomaTray {
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        [16, 22, 24, 32, 48, 64].iter().map(|&n| icon(n, self.look.fg, self.look.status.rgb())).collect()
+        [16, 22, 24, 32, 48, 64].iter().map(|&n| icon(n, 0xffffff, self.look.status.rgb())).collect()
     }
 
     fn activate(&mut self, _x: i32, _y: i32) {
@@ -148,23 +148,19 @@ impl Tray {
     }
 }
 
-/// The logo's cells (assets/joma-logo-v3.png, as scripts/icon.py): the mark is 6 by 7
-/// cells, its rectangles (x0, y0, x1, y1), and the dot inside its frame.
-const W: i32 = 6;
-const H: i32 = 7;
-const MARK: [[i32; 4]; 4] = [[5, 0, 6, 7], [2, 2, 5, 3], [2, 3, 3, 6], [0, 6, 5, 7]];
-const DOT: [i32; 4] = [3, 3, 5, 6];
+/// The logo (as scripts/icon.py) on an 18-unit square: the white shapes as rectangles
+/// (x0, y0, x1, y1) and the dot, which takes the status colour.
+const N: i32 = 18;
+const MARK: [[i32; 4]; 4] = [[1, 0, 11, 4], [1, 4, 5, 12], [13, 0, 17, 18], [1, 14, 13, 18]];
+const DOT: [i32; 4] = [7, 6, 11, 12];
 
-/// An `n`×`n` ARGB32 icon: the logo as tall as the icon, centred, edges on whole pixels.
+/// An `n`×`n` ARGB32 icon: the logo filling it, edges on whole pixels.
 pub fn icon(n: i32, fg: u32, dot: u32) -> ksni::Icon {
-    let cell = n as f32 / H as f32;
-    let ox = (n - (W as f32 * cell).round() as i32) / 2;
-    let sx = |v: i32| ox + (v as f32 * cell).round() as i32;
-    let sy = |v: i32| (v as f32 * cell).round() as i32;
+    let at = |v: i32| (v as f32 * n as f32 / N as f32).round() as i32;
     let mut data = vec![0u8; (n * n * 4) as usize];
     let mut fill = |r: [i32; 4], rgb: u32| {
-        for y in sy(r[1]).max(0)..sy(r[3]).min(n) {
-            for x in sx(r[0]).max(0)..sx(r[2]).min(n) {
+        for y in at(r[1]).max(0)..at(r[3]).min(n) {
+            for x in at(r[0]).max(0)..at(r[2]).min(n) {
                 let i = ((y * n + x) * 4) as usize;
                 data[i..i + 4].copy_from_slice(&[0xff, (rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]);
             }
@@ -182,23 +178,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn icon_shows_the_dot_in_its_frame() {
+    fn icon_shows_the_dot_apart() {
         for n in [16, 22, 24, 32, 64] {
             let i = icon(n, 0xffffff, 0xff0000);
             assert_eq!(i.data.len(), (n * n * 4) as usize);
-            // Down the middle of the dot: empty, the frame, the dot, the base, empty.
-            let cell = n as f32 / H as f32;
-            let x = (n - (W as f32 * cell).round() as i32) / 2 + (3.5 * cell) as i32;
+            // Down the middle of the dot: the hook, a gap, the dot, a gap, the corner.
+            let x = (9.0 * n as f32 / N as f32) as i32;
             let mut column: Vec<char> = (0..n)
                 .map(|y| match &i.data[((y * n + x) * 4) as usize..][..4] {
                     [0, ..] => '.',
                     [_, 0xff, 0, 0] => 'd',
-                    _ => 'j',
+                    _ => 'w',
                 })
                 .collect();
             column.dedup();
             let column: String = column.into_iter().collect();
-            assert_eq!(column, ".jdj", "n={n}");
+            assert_eq!(column, "w.d.w", "n={n}");
         }
     }
 }
