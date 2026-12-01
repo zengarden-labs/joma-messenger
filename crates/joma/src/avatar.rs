@@ -115,12 +115,21 @@ pub fn own_path(account: &str) -> Option<PathBuf> {
     Some(joma_quick::config_path()?.parent()?.join(format!("avatar-{account}.png")))
 }
 
-/// The side of a pixel-art avatar, in cells.
+/// The side of a pixel-art avatar, in cells, unless the drawing says otherwise.
 pub const GRID: usize = 16;
+/// The sizes the slider goes between.
+pub const GRID_MIN: usize = 8;
+pub const GRID_MAX: usize = 128;
 
-/// A pixel-art avatar: `GRID`² cells, each a colour (0xRRGGBB) or empty.
+fn default_size() -> usize {
+    GRID
+}
+
+/// A pixel-art drawing: `size`² cells, each a colour (0xRRGGBB) or empty.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PixelArt {
+    #[serde(default = "default_size")]
+    pub size: usize,
     pub cells: Vec<Option<u32>>,
     /// The colour behind empty cells.
     pub background: u32,
@@ -128,26 +137,45 @@ pub struct PixelArt {
 
 impl Default for PixelArt {
     fn default() -> Self {
-        PixelArt { cells: vec![None; GRID * GRID], background: 0x1a1b26 }
+        PixelArt::new(GRID)
     }
 }
 
 impl PixelArt {
+    pub fn new(size: usize) -> Self {
+        PixelArt { size, cells: vec![None; size * size], background: 0x1a1b26 }
+    }
+
     pub fn get(&self, x: usize, y: usize) -> Option<u32> {
-        self.cells.get(y * GRID + x).copied().flatten()
+        if x >= self.size || y >= self.size {
+            return None;
+        }
+        self.cells.get(y * self.size + x).copied().flatten()
     }
 
     pub fn set(&mut self, x: usize, y: usize, c: Option<u32>, mirror: bool) {
-        if x < GRID && y < GRID {
-            self.cells[y * GRID + x] = c;
+        let n = self.size;
+        if x < n && y < n {
+            self.cells[y * n + x] = c;
             if mirror {
-                self.cells[y * GRID + (GRID - 1 - x)] = c;
+                self.cells[y * n + (n - 1 - x)] = c;
             }
+        }
+    }
+
+    /// A cell given as signed coordinates (shapes can run off the grid).
+    fn put(&mut self, x: i64, y: i64, c: Option<u32>, mirror: bool) {
+        if x >= 0 && y >= 0 {
+            self.set(x as usize, y as usize, c, mirror);
         }
     }
 
     /// Fill the area of the same colour as (x, y), as a paint bucket does.
     pub fn fill(&mut self, x: usize, y: usize, c: Option<u32>) {
+        let n = self.size;
+        if x >= n || y >= n {
+            return;
+        }
         let from = self.get(x, y);
         if from == c {
             return;
@@ -157,25 +185,90 @@ impl PixelArt {
             if self.get(x, y) != from {
                 continue;
             }
-            self.cells[y * GRID + x] = c;
+            self.cells[y * n + x] = c;
             if x > 0 {
                 stack.push((x - 1, y));
             }
-            if x + 1 < GRID {
+            if x + 1 < n {
                 stack.push((x + 1, y));
             }
             if y > 0 {
                 stack.push((x, y - 1));
             }
-            if y + 1 < GRID {
+            if y + 1 < n {
                 stack.push((x, y + 1));
             }
         }
     }
 
+    /// A straight line between two cells (Bresenham).
+    pub fn line(&mut self, (x0, y0): (i64, i64), (x1, y1): (i64, i64), c: Option<u32>, mirror: bool) {
+        let (dx, dy) = ((x1 - x0).abs(), -(y1 - y0).abs());
+        let (sx, sy) = (if x0 < x1 { 1 } else { -1 }, if y0 < y1 { 1 } else { -1 });
+        let (mut x, mut y, mut err) = (x0, y0, dx + dy);
+        loop {
+            self.put(x, y, c, mirror);
+            if x == x1 && y == y1 {
+                break;
+            }
+            let e2 = 2 * err;
+            if e2 >= dy {
+                err += dy;
+                x += sx;
+            }
+            if e2 <= dx {
+                err += dx;
+                y += sy;
+            }
+        }
+    }
+
+    /// The outline of the rectangle with these corners.
+    pub fn rect(&mut self, a: (i64, i64), b: (i64, i64), c: Option<u32>, mirror: bool) {
+        self.line(a, (b.0, a.1), c, mirror);
+        self.line((b.0, a.1), b, c, mirror);
+        self.line(b, (a.0, b.1), c, mirror);
+        self.line((a.0, b.1), a, c, mirror);
+    }
+
+    /// A circle around `centre` through `edge` (midpoint algorithm).
+    pub fn circle(&mut self, centre: (i64, i64), edge: (i64, i64), c: Option<u32>, mirror: bool) {
+        let r = (((edge.0 - centre.0).pow(2) + (edge.1 - centre.1).pow(2)) as f64).sqrt().round() as i64;
+        let (cx, cy) = centre;
+        if r == 0 {
+            return self.put(cx, cy, c, mirror);
+        }
+        let (mut x, mut y, mut d) = (r, 0i64, 1 - r);
+        while x >= y {
+            for (px, py) in [(x, y), (y, x), (-y, x), (-x, y), (-x, -y), (-y, -x), (y, -x), (x, -y)] {
+                self.put(cx + px, cy + py, c, mirror);
+            }
+            y += 1;
+            if d < 0 {
+                d += 2 * y + 1;
+            } else {
+                x -= 1;
+                d += 2 * (y - x) + 1;
+            }
+        }
+    }
+
+    /// The same picture on a grid of another size (each new cell takes the colour of the
+    /// old cell under its middle).
+    pub fn resized(&self, size: usize) -> PixelArt {
+        let mut out = PixelArt { size, cells: vec![None; size * size], background: self.background };
+        for y in 0..size {
+            for x in 0..size {
+                let (ox, oy) = ((x * 2 + 1) * self.size / (2 * size), (y * 2 + 1) * self.size / (2 * size));
+                out.cells[y * size + x] = self.get(ox, oy);
+            }
+        }
+        out
+    }
+
     /// The picture, `scale` pixels per cell, as PNG bytes.
     pub fn png(&self, scale: u32) -> Vec<u8> {
-        let side = GRID as u32 * scale;
+        let side = self.size as u32 * scale;
         let img = image::RgbaImage::from_fn(side, side, |x, y| {
             let c = self.get((x / scale) as usize, (y / scale) as usize).unwrap_or(self.background);
             image::Rgba([(c >> 16) as u8, (c >> 8) as u8, c as u8, 255])
@@ -183,6 +276,11 @@ impl PixelArt {
         let mut out = std::io::Cursor::new(Vec::new());
         let _ = img.write_to(&mut out, image::ImageFormat::Png);
         out.into_inner()
+    }
+
+    /// Pixels per cell for a picture about `side` pixels wide.
+    pub fn scale_for(&self, side: u32) -> u32 {
+        (side / self.size as u32).max(1)
     }
 
     fn path(account: &str) -> Option<PathBuf> {
@@ -193,7 +291,7 @@ impl PixelArt {
     /// The drawing kept for an account, to edit it again.
     pub fn load(account: &str) -> Option<PixelArt> {
         let a: PixelArt = serde_json::from_str(&std::fs::read_to_string(Self::path(account)?).ok()?).ok()?;
-        (a.cells.len() == GRID * GRID).then_some(a)
+        (a.size >= 1 && a.cells.len() == a.size * a.size).then_some(a)
     }
 
     pub fn save(&self, account: &str) {
@@ -219,7 +317,7 @@ pub fn palette() -> Vec<Vec<u32>> {
     rows
 }
 
-fn hsl(h: f32, s: f32, l: f32) -> u32 {
+pub fn hsl(h: f32, s: f32, l: f32) -> u32 {
     let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
     let hp = h * 6.0;
     let x = c * (1.0 - (hp % 2.0 - 1.0).abs());
@@ -239,6 +337,24 @@ fn hsl(h: f32, s: f32, l: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shapes_and_sizes() {
+        let mut a = PixelArt::new(16);
+        a.line((0, 0), (15, 15), Some(1), false);
+        assert!((0..16).all(|i| a.get(i, i) == Some(1)));
+        let mut c = PixelArt::new(16);
+        c.circle((8, 8), (8, 3), Some(2), false);
+        assert_eq!(c.get(8, 3), Some(2));
+        assert_eq!(c.get(13, 8), Some(2));
+        assert_eq!(c.get(8, 8), None);
+        c.rect((-3, -3), (20, 20), Some(3), false);
+        let big = c.resized(32);
+        assert_eq!(big.size, 32);
+        assert_eq!(big.get(16, 6), Some(2));
+        let old: PixelArt = serde_json::from_str(&format!("{{\"cells\":{},\"background\":0}}", serde_json::to_string(&vec![None::<u32>; 256]).unwrap())).unwrap();
+        assert_eq!(old.size, 16);
+    }
 
     #[test]
     fn photo_from_folded_vcard() {

@@ -29,6 +29,7 @@ mod signin;
 mod stage;
 mod sync;
 mod tray;
+mod turtle;
 mod watch;
 mod render;
 mod theme;
@@ -55,6 +56,9 @@ const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); -
        joma open <to>            show a conversation in Joma
        joma watch-together <to> <url>
                                  watch a video together (each side plays it in mpv)
+       joma turtle --list | <example>|<program.json> [--size N] [--out file.png]
+                                 run a Turtle! program (the drawing tool's blocks, as JSON)
+                                 and save what it draws; --list names the examples
        joma avatar <file>|--remove
                                  set your profile picture (cropped square), or remove it
        joma link                 on a new Joma: join your account from another device;
@@ -140,6 +144,7 @@ fn cli(args: &[String]) -> Option<i32> {
             println!("{USAGE}");
             return Some(0);
         }
+        Some("turtle") => return Some(turtle_cli(&args[1..])),
         Some("probe") => {
             let has = |f: &str| args[1..].iter().any(|a| a == f);
             return Some(probe(has("--bench"), has("--display-gpu")));
@@ -519,4 +524,57 @@ fn main() {
         cx.activate(true);
     });
     joma_jami::stop();
+}
+
+/// `joma turtle`: run an example or a program file, save the picture as a PNG.
+fn turtle_cli(args: &[String]) -> i32 {
+    if args.first().map(String::as_str) == Some("--list") {
+        for (name, what, size, _) in turtle::examples() {
+            println!("{name:18} {size:>3}×{size:<3} {what}");
+        }
+        return 0;
+    }
+    let (mut src, mut size, mut out) = (None, None, None);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--size" => size = it.next().and_then(|v| v.parse::<usize>().ok()),
+            "--out" => out = it.next().cloned(),
+            _ => src = Some(a.clone()),
+        }
+    }
+    let Some(src) = src else {
+        eprintln!("{USAGE}");
+        return 2;
+    };
+    let (prog, default_size) = match turtle::examples().into_iter().find(|e| e.0 == src) {
+        Some((_, _, n, prog)) => (prog, n),
+        None => match std::fs::read_to_string(&src).map_err(|e| e.to_string()).and_then(|t| serde_json::from_str::<Vec<turtle::Block>>(&t).map_err(|e| e.to_string())) {
+            Ok(prog) => (prog, 64),
+            Err(e) => {
+                eprintln!("joma: {src}: not an example or a program file ({e})");
+                return 1;
+            }
+        },
+    };
+    let n = size.unwrap_or(default_size).clamp(avatar::GRID_MIN, avatar::GRID_MAX);
+    let run = turtle::run(&prog, n, 0xc0caf5);
+    let mut art = avatar::PixelArt::new(n);
+    for s in &run.segments {
+        if let Some(c) = s.color {
+            let cell = |(x, y): (f32, f32)| (x.floor() as i64, y.floor() as i64);
+            art.line(cell(s.from), cell(s.to), Some(c), false);
+        }
+    }
+    let out = out.unwrap_or_else(|| format!("{}.png", src.trim_end_matches(".json").replace(' ', "-")));
+    if let Err(e) = std::fs::write(&out, art.png(art.scale_for(1024))) {
+        eprintln!("joma: {out}: {e}");
+        return 1;
+    }
+    println!("{out} ({n}×{n}, {} moves)", run.segments.len());
+    if let Some(e) = run.error {
+        eprintln!("joma: the program stopped: {e}");
+        return 1;
+    }
+    0
 }

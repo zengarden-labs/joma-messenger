@@ -1,0 +1,62 @@
+---
+title: "Draw and Turtle!"
+date: 2026-12-01
+lang: en
+---
+
+# How to read
+
+Under each question there is a `- [ ] A:` line: tick it to agree, add a detail, or leave
+it unticked and write to change the proposal.
+
+0.5.3.dev17 turns "draw pixels" into **Draw** (grid 8-128 with a slider, line, box, circle, undo/redo, save image) and adds **Turtle!**: Logo's turtle with Scratch's blocks (repeat, if, expressions like `forward i * 2`), an animated turtle and ten examples. Open it from your picture → change avatar → draw → Turtle!. I chose what follows on my own; tell me what to change. Examples as `joma turtle` draws them: circle, flower, golden sunflower, rainbow rose, snowflake, square spiral, swirl, star (docs/discussions/img/2026-12-01-turtle-examples.png).
+
+![The examples](img/2026-12-01-turtle-examples.png)
+
+# 1. Where it lives
+
+Change avatar → draw → **Turtle!**, as a hidden corner. Keep it only there, or also reach it some other way (a key, `joma ui turtle`, a menu entry)?
+
+- [ ] A:
+
+# 2. Adding blocks
+
+A click on a block adds it after the chosen line, or inside a chosen repeat or if (the "end repeat" line adds after the loop). ↑ ↓ move a line. Is that enough, or do you want drag and drop like Scratch?
+
+- [ ] A:
+
+# 3. More of the language
+
+Today: forward, back, left, right, go to, home, pen up/down, colour (hue), repeat, if. Candidates: **variables** (set a to …, change a by …), **procedures** (define petal, then petal as a block), **if/else**, **pen width**, **wait**, **say** (a speech bubble), random colour. Which ones, in which order?
+
+- [ ] A:
+
+# 4. Typing values
+
+Values are typed (`36`, `i * 10`, `sqrt(i)`). For children, numbers could also have − / + steppers or a small slider beside them. Add them?
+
+- [ ] A:
+
+# 5. Bigger canvas for the turtle
+
+The grid goes to 128×128, so turtle drawings stay pixel art. Turtle could also draw smooth lines on a large canvas (512 or 1024) for posters, separate from the avatar. Want that?
+
+- [ ] A:
+
+# 6. Sharing
+
+Send a drawing, or the program itself, into a conversation: the contact sees the picture and, with Joma, a "run it" button that opens it in their Turtle!. Also an animated GIF of the turtle drawing. Which?
+
+- [ ] A:
+
+# 7. Saving
+
+save image writes a PNG of about 1024 pixels to Pictures/Joma. Other place, or ask where each time?
+
+- [ ] A:
+
+# 8. On the phone
+
+Turtle! on Android too, once Joma has its own screens there (P4)?
+
+- [ ] A:

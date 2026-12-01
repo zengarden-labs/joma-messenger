@@ -191,7 +191,7 @@ impl Joma {
                     "removed contacts: restore, or delete for good"
                 }))
             })
-            .when(self.mode != Mode::Chat && self.mode != Mode::Removed, |d| d.child(self.mode_box(t, cx)))
+            .when(!matches!(self.mode, Mode::Chat | Mode::Removed | Mode::Turtle), |d| d.child(self.mode_box(t, cx)))
             .child(match self.tab {
                 Tab::Chats => list.into_any_element(),
                 Tab::Calls => self.calls_list(t, false, cx),

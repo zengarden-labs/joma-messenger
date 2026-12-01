@@ -154,7 +154,7 @@ impl Joma {
                             .child(div().text_size(px(t.size - 2.)).text_color(t.muted).child(format!("{handle} · {state}"))),
                     )
                     .child(div().h(px(1.)).mb(px(S1)).bg(t.border))
-                    .child(menu_item("me-picture", G_PENCIL, "your picture", t).on_click(cx.listener(move |this, _, _, cx| {
+                    .child(menu_item("me-picture", G_PENCIL, "change avatar", t).on_click(cx.listener(move |this, _, _, cx| {
                         close(this, cx);
                         this.open_profile(cx);
                     })))

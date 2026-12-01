@@ -11,7 +11,7 @@ name, connection, revoke, sync; adding a device step by step). The open one is i
 accent. At its end: an update when there is one, the panel/window switch (back to the
 panel: an arrow toward the corner), and your picture with
 a dot for your state (green online, grey invisible, yellow connecting, red offline); it
-opens a menu: your picture, become invisible / visible, choose a username, settings,
+opens a menu: change avatar, become invisible / visible, choose a username, settings,
 keys, to the tray.
 
 Below, two panels like tiled windows: the list and the conversation, the one in use
@@ -53,11 +53,29 @@ daemon forgets it); the Joma desktop share's frame rate (30 or 60). Saved in Jam
 configuration, and `share_fps`, `video_quality` in `quick.toml`.
 
 ## Your picture
-Your picture at the bottom of the rail → **your picture** (or the pencil in Accounts): choose a picture (cropped square) or
-**draw pixels**: a 16×16 grid with pen, eraser, fill and mirror, colours from a grid of
-hues and greys (shift+click a colour: the background), a live preview; "use it" sets
-it. Contacts receive it with your profile and see it in their lists, headers and
-messages; `joma avatar <file>|--remove`. Pictures of contacts show wherever they appear.
+Your picture at the bottom of the rail → **change avatar** (or the pencil in Accounts): choose a
+picture (cropped square) or **draw**. Contacts receive it with your profile and see it in their
+lists, headers and messages; `joma avatar <file>|--remove`. Pictures of contacts show wherever
+they appear.
+
+**Draw:** a grid from 8×8 to 128×128 cells (the slider under it; the picture is scaled
+along), pen, eraser, fill, line, box and circle (press and drag; a circle from its middle),
+mirror, colours from a grid of hues and greys (shift+click a colour: the background),
+**undo** and **redo**, clear, a live preview. **save image** writes a PNG of about 1024
+pixels to Pictures/Joma; **use as avatar** sets it.
+
+**Turtle!** (beside draw): Logo's turtle with Scratch's blocks. Click a block to add it
+after the chosen line (inside a chosen repeat or if): forward, back, left, right, go to,
+home, pen down, pen up, colour (a hue, 0-360), repeat, if. Click a value to type it: a
+number or an expression with `i` (the repeat's turn: 1, 2, 3…), `j` and `k` (the repeats
+around it), `n` (the grid's size), `x`, `y`, `heading`, `+ - * / % ^`, `sin cos tan sqrt
+abs round rnd`; an if takes `== != < > <= >=` with `and or not`. ↑ ↓ move the chosen
+line, the bin removes it. **run** walks the turtle over the grid (slow, normal, fast or at
+once; "clear first" starts from an empty grid), and a change to a value runs it again.
+**examples**: square, circle, star, flower, square spiral, swirl, golden sunflower,
+staircase, snowflake, rainbow rose. The program is kept per account.
+`joma turtle --list`, `joma turtle <example>|<program.json> [--size N] [--out file.png]`
+runs one without the window; `joma ui turtle:<example>` shows one running.
 
 ## Presence
 Jami only knows whether a contact has a device on the network (phones with push and a
@@ -451,6 +469,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.3.dev17 (2026-12-01): **Draw** (was draw pixels): grid size slider (8-128), line, box
+  and circle, undo and redo, save image; **Turtle!**: blocks with repeat and if, expressions,
+  an animated turtle, ten examples; `joma turtle`; "change avatar" in the menu.
 - 0.5.3.dev16 (2026-12-01): contacts before files in the rail (Ctrl+2 contacts, Ctrl+3
   files); a dock icon for "back to the panel"; accounts, devices and agents are settings
   sections in two columns; keys work again after opening files or settings.

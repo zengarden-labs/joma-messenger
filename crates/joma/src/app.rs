@@ -206,6 +206,38 @@ pub enum PaintTool {
     Pen,
     Eraser,
     Fill,
+    Line,
+    Rect,
+    Circle,
+}
+
+/// Turtle! (the drawing tool's hidden corner): the program, what is chosen in it, a run.
+pub struct TurtleEdit {
+    pub prog: Vec<crate::turtle::Block>,
+    /// The chosen block (its path) and whether its "end" line is meant (after a repeat
+    /// or an if, not inside it). New blocks go after the chosen one, or inside a chosen
+    /// repeat or if.
+    pub sel: Option<(Vec<usize>, bool)>,
+    /// The value being typed: the block's path and the field.
+    pub editing: Option<(Vec<usize>, &'static str)>,
+    pub error: Option<String>,
+    /// Moves drawn per second (0: all at once).
+    pub speed: usize,
+    /// Start from an empty grid each run.
+    pub clear_first: bool,
+    pub anim: Option<TurtleAnim>,
+    /// The examples' list is open.
+    pub examples: bool,
+}
+
+pub struct TurtleAnim {
+    pub segments: Vec<crate::turtle::Segment>,
+    pub shown: usize,
+    pub gen: u64,
+    /// The last frame, and the part of a move owed from it (speed is per second, so a
+    /// slow machine draws in bigger steps instead of crawling).
+    pub at: Instant,
+    pub owed: f32,
 }
 
 /// The profile editor: the picture, and the pixel-art drawing when one is open.
@@ -216,7 +248,17 @@ pub struct ProfileEdit {
     pub mirror: bool,
     /// Where the grid was painted last, for the pointer's cell.
     pub grid: Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    /// Where the size slider was painted last.
+    pub slider: Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
+    pub sliding: bool,
     pub painting: bool,
+    /// The stroke's last cell (pen and eraser join cells with a line), and a shape's
+    /// first cell with the drawing before it.
+    pub last: Option<(i64, i64)>,
+    pub shape: Option<((i64, i64), crate::avatar::PixelArt)>,
+    pub undo: Vec<crate::avatar::PixelArt>,
+    pub redo: Vec<crate::avatar::PixelArt>,
+    pub turtle: Option<TurtleEdit>,
 }
 
 /// The source picker: the screens and windows to share, with thumbnails as they come.
@@ -259,6 +301,8 @@ pub enum Mode {
     Password,
     /// The input takes a contact or conversation to share a folder with.
     ShareWith,
+    /// The input takes a turtle block's value (a number or an expression).
+    Turtle,
 }
 
 /// A backup or restore waiting for its password in the window.
@@ -2361,6 +2405,7 @@ impl Joma {
             (_, Mode::DeviceName) => ("device-name", "A name for this device, then Enter"),
             (_, Mode::ShareWith) => ("share-with", "A contact or a conversation, then Enter"),
             (_, Mode::RemoveAccount) => ("remove-account", "Type delete, then Enter"),
+            (_, Mode::Turtle) => ("turtle", "A number or an expression (i, j, n, x, y, sin…), then Enter"),
             _ => ("idle", ""),
         };
         self.input.update(cx, |c, _| {
@@ -4799,6 +4844,25 @@ impl Joma {
                 }
             }
             "profile" => self.open_profile(cx),
+            // The drawing tool, Turtle!, and Turtle! running an example by name.
+            "draw" | "turtle" => {
+                self.open_profile(cx);
+                self.start_drawing(cx);
+                if what == "turtle" {
+                    self.turtle_toggle(cx);
+                }
+            }
+            s if s.starts_with("turtle:") => {
+                let Some(i) = crate::turtle::examples().iter().position(|e| e.0 == &s[7..]) else {
+                    return Reply::Error { message: format!("no example {} (try: {})", &s[7..], crate::turtle::examples().iter().map(|e| e.0).collect::<Vec<_>>().join(", ")) };
+                };
+                if self.profile_edit.as_ref().and_then(|p| p.turtle.as_ref()).is_none() {
+                    self.open_profile(cx);
+                    self.start_drawing(cx);
+                    self.turtle_toggle(cx);
+                }
+                self.turtle_example(i, cx);
+            }
             "keys" => self.keys_open = true,
             "menu" => self.menu = Some(Menu::Me),
             "chat-menu" => self.menu = Some(Menu::Chat),
@@ -4847,7 +4911,14 @@ impl Joma {
             tool: PaintTool::Pen,
             mirror: false,
             grid: Rc::new(std::cell::Cell::new(gpui::Bounds::default())),
+            slider: Rc::new(std::cell::Cell::new(gpui::Bounds::default())),
+            sliding: false,
             painting: false,
+            last: None,
+            shape: None,
+            undo: Vec::new(),
+            redo: Vec::new(),
+            turtle: None,
         });
         cx.notify();
     }
@@ -4861,36 +4932,336 @@ impl Joma {
         cx.notify();
     }
 
-    /// Paint the cell under `at` (window coordinates) with the current tool.
-    pub fn paint_at(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
-        let Some(p) = self.profile_edit.as_mut() else { return };
+    /// The cell under `at` (window coordinates), as signed coordinates (shapes may go
+    /// past the edge).
+    fn cell_at(&self, at: gpui::Point<gpui::Pixels>) -> Option<(i64, i64)> {
+        let p = self.profile_edit.as_ref()?;
+        let n = p.drawing.as_ref()?.size;
         let b = p.grid.get();
-        let cell = f32::from(b.size.width) / crate::avatar::GRID as f32;
+        let cell = f32::from(b.size.width) / n as f32;
         if cell <= 0. {
-            return;
+            return None;
         }
-        let x = (f32::from(at.x - b.origin.x) / cell).floor();
-        let y = (f32::from(at.y - b.origin.y) / cell).floor();
-        let n = crate::avatar::GRID as f32;
-        if x < 0. || y < 0. || x >= n || y >= n {
-            return;
+        Some(((f32::from(at.x - b.origin.x) / cell).floor() as i64, (f32::from(at.y - b.origin.y) / cell).floor() as i64))
+    }
+
+    /// Before a change to the drawing: keep it for undo (the last 100).
+    pub fn drawing_checkpoint(&mut self) {
+        let Some(p) = self.profile_edit.as_mut() else { return };
+        let Some(art) = p.drawing.clone() else { return };
+        p.undo.push(art);
+        if p.undo.len() > 100 {
+            p.undo.remove(0);
         }
-        let (x, y) = (x as usize, y as usize);
-        let (tool, color, mirror) = (p.tool, p.color, p.mirror);
-        let Some(art) = p.drawing.as_mut() else { return };
-        match tool {
-            PaintTool::Pen => art.set(x, y, Some(color), mirror),
-            PaintTool::Eraser => art.set(x, y, None, mirror),
-            PaintTool::Fill => art.fill(x, y, Some(color)),
+        p.redo.clear();
+    }
+
+    pub fn drawing_undo(&mut self, redo: bool, cx: &mut Context<Self>) {
+        let Some(p) = self.profile_edit.as_mut() else { return };
+        let Some(now) = p.drawing.clone() else { return };
+        let back = if redo { p.redo.pop() } else { p.undo.pop() };
+        if let Some(art) = back {
+            if redo { p.undo.push(now) } else { p.redo.push(now) }
+            p.drawing = Some(art);
         }
         cx.notify();
+    }
+
+    /// A press on the grid: a stroke, a shape or a fill starts.
+    pub fn paint_start(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+        let Some(cell) = self.cell_at(at) else { return };
+        self.drawing_checkpoint();
+        let Some(p) = self.profile_edit.as_mut() else { return };
+        p.painting = p.tool != PaintTool::Fill;
+        p.last = None;
+        p.shape = match p.tool {
+            PaintTool::Line | PaintTool::Rect | PaintTool::Circle => p.drawing.clone().map(|a| (cell, a)),
+            _ => None,
+        };
+        self.paint_at(at, cx);
+    }
+
+    /// Paint at `at` with the current tool (pen and eraser join the stroke's cells;
+    /// shapes are drawn again from their first cell).
+    pub fn paint_at(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+        let Some(cell) = self.cell_at(at) else { return };
+        let Some(p) = self.profile_edit.as_mut() else { return };
+        let (tool, color, mirror, last) = (p.tool, p.color, p.mirror, p.last);
+        let shape = p.shape.clone();
+        let Some(art) = p.drawing.as_mut() else { return };
+        let n = art.size as i64;
+        match tool {
+            PaintTool::Pen | PaintTool::Eraser => {
+                let c = (tool == PaintTool::Pen).then_some(color);
+                art.line(last.unwrap_or(cell), cell, c, mirror);
+                p.last = Some(cell);
+            }
+            PaintTool::Fill => {
+                if cell.0 >= 0 && cell.1 >= 0 && cell.0 < n && cell.1 < n {
+                    art.fill(cell.0 as usize, cell.1 as usize, Some(color));
+                }
+            }
+            PaintTool::Line | PaintTool::Rect | PaintTool::Circle => {
+                if let Some((from, base)) = shape {
+                    *art = base;
+                    match tool {
+                        PaintTool::Line => art.line(from, cell, Some(color), mirror),
+                        PaintTool::Rect => art.rect(from, cell, Some(color), mirror),
+                        _ => art.circle(from, cell, Some(color), mirror),
+                    }
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn paint_end(&mut self) {
+        if let Some(p) = self.profile_edit.as_mut() {
+            p.painting = false;
+            p.last = None;
+            p.shape = None;
+        }
+    }
+
+    /// The grid's size from the slider (8 to 128 cells): the picture is scaled to it.
+    pub fn drawing_size_at(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
+        let Some(p) = self.profile_edit.as_ref() else { return };
+        let b = p.slider.get();
+        let w = f32::from(b.size.width);
+        if w <= 0. {
+            return;
+        }
+        let f = (f32::from(at.x - b.origin.x) / w).clamp(0., 1.);
+        let (lo, hi) = (crate::avatar::GRID_MIN as f32, crate::avatar::GRID_MAX as f32);
+        // Even sizes, finer at the small end (the slider is logarithmic).
+        let size = ((lo * (hi / lo).powf(f) / 2.).round() * 2.) as usize;
+        self.set_drawing_size(size, cx);
+    }
+
+    pub fn set_drawing_size(&mut self, size: usize, cx: &mut Context<Self>) {
+        let size = size.clamp(crate::avatar::GRID_MIN, crate::avatar::GRID_MAX);
+        if self.profile_edit.as_ref().and_then(|p| p.drawing.as_ref()).is_none_or(|a| a.size == size) {
+            return;
+        }
+        // One undo step for a whole slide.
+        if !self.profile_edit.as_ref().is_some_and(|p| p.sliding && p.undo.last().is_some_and(|u| u.size != size)) {
+            self.drawing_checkpoint();
+        }
+        if let Some(p) = self.profile_edit.as_mut() {
+            p.sliding = true;
+            // Resize from the picture as it was before the slide, so it does not blur.
+            let from = p.undo.last().cloned().or_else(|| p.drawing.clone());
+            if let Some(a) = from {
+                p.drawing = Some(a.resized(size));
+            }
+        }
+        cx.notify();
+    }
+
+    /// Save the drawing as a PNG (about 1024 pixels) in Pictures/Joma.
+    pub fn export_drawing(&mut self, cx: &mut Context<Self>) {
+        let Some(art) = self.profile_edit.as_ref().and_then(|p| p.drawing.clone()) else { return };
+        let dir = pictures_dir().join("Joma");
+        let name = format!("drawing-{}.png", chrono_stamp());
+        let path = dir.join(name);
+        let written = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, art.png(art.scale_for(1024))));
+        match written {
+            Ok(()) => self.show_flash(format!("saved {}", path.display()), cx),
+            Err(e) => self.show_flash(format!("could not save the picture: {e}"), cx),
+        }
+    }
+
+    /// Turtle! on or off; the program is kept per account.
+    pub fn turtle_toggle(&mut self, cx: &mut Context<Self>) {
+        let account = self.model.account.clone();
+        let Some(p) = self.profile_edit.as_mut() else { return };
+        if let Some(t) = p.turtle.take() {
+            turtle_save(&account, &t.prog);
+        } else {
+            let prog = turtle_load(&account).unwrap_or_else(|| crate::turtle::examples().into_iter().find(|e| e.0 == "flower").map(|e| e.3).unwrap_or_default());
+            p.turtle = Some(TurtleEdit { prog, sel: None, editing: None, error: None, speed: 240, clear_first: true, anim: None, examples: false });
+        }
+        cx.notify();
+    }
+
+    fn turtle(&mut self) -> Option<&mut TurtleEdit> {
+        self.profile_edit.as_mut()?.turtle.as_mut()
+    }
+
+    /// Add a block after the chosen one (inside a chosen repeat or if).
+    pub fn turtle_add(&mut self, kind: &str, cx: &mut Context<Self>) {
+        let Some(block) = crate::turtle::Block::new(kind) else { return };
+        let Some(t) = self.turtle() else { return };
+        let at = match t.sel.clone() {
+            None => vec![t.prog.len()],
+            Some((path, false)) if crate::turtle::at(&t.prog, &path).is_some_and(|b| b.body().is_some()) => {
+                let mut p = path;
+                p.push(0);
+                p
+            }
+            Some((mut path, _)) => {
+                if let Some(l) = path.last_mut() {
+                    *l += 1;
+                }
+                path
+            }
+        };
+        if let Some((list, i)) = crate::turtle::parent_mut(&mut t.prog, &at) {
+            list.insert(i.min(list.len()), block);
+            t.sel = Some((at, false));
+        }
+        cx.notify();
+    }
+
+    pub fn turtle_select(&mut self, path: Vec<usize>, end: bool, cx: &mut Context<Self>) {
+        if let Some(t) = self.turtle() {
+            t.sel = if t.sel.as_ref().is_some_and(|(p, e)| *p == path && *e == end) { None } else { Some((path, end)) };
+        }
+        cx.notify();
+    }
+
+    pub fn turtle_delete(&mut self, cx: &mut Context<Self>) {
+        let Some(t) = self.turtle() else { return };
+        let Some((path, _)) = t.sel.clone() else { return };
+        if let Some((list, i)) = crate::turtle::parent_mut(&mut t.prog, &path) {
+            if i < list.len() {
+                list.remove(i);
+                let mut next = path.clone();
+                if i > 0 {
+                    *next.last_mut().unwrap_or(&mut 0) = i - 1;
+                    t.sel = Some((next, false));
+                } else if path.len() > 1 {
+                    next.pop();
+                    t.sel = Some((next, false));
+                } else {
+                    t.sel = None;
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn turtle_move(&mut self, down: bool, cx: &mut Context<Self>) {
+        let Some(t) = self.turtle() else { return };
+        let Some((path, _)) = t.sel.clone() else { return };
+        if let Some((list, i)) = crate::turtle::parent_mut(&mut t.prog, &path) {
+            let j = if down { i + 1 } else { i.wrapping_sub(1) };
+            if j < list.len() {
+                list.swap(i, j);
+                let mut next = path;
+                *next.last_mut().unwrap_or(&mut 0) = j;
+                t.sel = Some((next, false));
+            }
+        }
+        cx.notify();
+    }
+
+    /// Type a block's value: the input opens with its text.
+    pub fn turtle_edit(&mut self, path: Vec<usize>, field: &'static str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(t) = self.turtle() else { return };
+        let text = crate::turtle::at(&t.prog, &path).and_then(|b| b.fields().into_iter().find(|f| f.0 == field)).map(|f| f.1).unwrap_or_default();
+        t.editing = Some((path.clone(), field));
+        t.sel = Some((path, false));
+        self.set_mode(Mode::Turtle, window, cx);
+        self.input.update(cx, |c, cx| c.set_text_selected(&text, cx));
+    }
+
+    fn turtle_value_entered(&mut self, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(t) = self.turtle() {
+            if let Some((path, field)) = t.editing.take() {
+                if let Some(b) = crate::turtle::at_mut(&mut t.prog, &path) {
+                    if !text.is_empty() {
+                        b.set_field(field, text);
+                    }
+                }
+            }
+        }
+        self.set_mode(Mode::Chat, window, cx);
+        // Show what the change does.
+        self.turtle_run(cx);
+    }
+
+    pub fn turtle_example(&mut self, i: usize, cx: &mut Context<Self>) {
+        let Some((_, _, size, prog)) = crate::turtle::examples().into_iter().nth(i) else { return };
+        if let Some(t) = self.turtle() {
+            t.prog = prog;
+            t.sel = None;
+            t.examples = false;
+            t.error = None;
+        }
+        self.set_drawing_size(size, cx);
+        if let Some(p) = self.profile_edit.as_mut() {
+            p.sliding = false;
+        }
+        self.turtle_run(cx);
+    }
+
+    /// Run the program: the turtle walks it, drawing as it goes (one undo step).
+    pub fn turtle_run(&mut self, cx: &mut Context<Self>) {
+        self.drawing_checkpoint();
+        let account = self.model.account.clone();
+        let Some(p) = self.profile_edit.as_mut() else { return };
+        let (color, Some(art), Some(t)) = (p.color, p.drawing.as_mut(), p.turtle.as_mut()) else { return };
+        turtle_save(&account, &t.prog);
+        let run = crate::turtle::run(&t.prog, art.size, color);
+        t.error = run.error;
+        if t.clear_first {
+            art.cells.iter_mut().for_each(|c| *c = None);
+        }
+        let gen = t.anim.as_ref().map_or(0, |a| a.gen + 1);
+        t.anim = Some(TurtleAnim { segments: run.segments, shown: 0, gen, at: Instant::now(), owed: 0. });
+        self.turtle_frames(gen, cx);
+    }
+
+    pub fn turtle_stop(&mut self, cx: &mut Context<Self>) {
+        // Draw what is left at once.
+        if let Some(t) = self.turtle() {
+            t.speed = 0;
+        }
+        cx.notify();
+    }
+
+    fn turtle_frames(&mut self, gen: u64, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| loop {
+            let more = this
+                .update(cx, |j, cx| {
+                    let Some(p) = j.profile_edit.as_mut() else { return false };
+                    let (Some(art), Some(t)) = (p.drawing.as_mut(), p.turtle.as_mut()) else { return false };
+                    let speed = t.speed;
+                    let Some(a) = t.anim.as_mut().filter(|a| a.gen == gen) else { return false };
+                    let until = if speed == 0 {
+                        a.segments.len()
+                    } else {
+                        a.owed += a.at.elapsed().as_secs_f32() * speed as f32;
+                        a.at = Instant::now();
+                        let step = a.owed.floor().max(1.);
+                        a.owed = (a.owed - step).max(0.);
+                        (a.shown + step as usize).min(a.segments.len())
+                    };
+                    for s in &a.segments[a.shown..until] {
+                        if let Some(c) = s.color {
+                            let cell = |(x, y): (f32, f32)| (x.floor() as i64, y.floor() as i64);
+                            art.line(cell(s.from), cell(s.to), Some(c), false);
+                        }
+                    }
+                    a.shown = until;
+                    cx.notify();
+                    a.shown < a.segments.len()
+                })
+                .unwrap_or(false);
+            if !more {
+                break;
+            }
+            cx.background_executor().timer(Duration::from_millis(16)).await;
+        })
+        .detach();
     }
 
     /// Make the drawing our picture.
     pub fn save_drawing(&mut self, cx: &mut Context<Self>) {
         let Some(art) = self.profile_edit.as_ref().and_then(|p| p.drawing.clone()) else { return };
         art.save(&self.model.account);
-        self.set_avatar_png(&art.png(8), cx);
+        self.set_avatar_png(&art.png(art.scale_for(256)), cx);
         if let Some(p) = self.profile_edit.as_mut() {
             p.drawing = None;
         }
@@ -5696,6 +6067,9 @@ impl Joma {
             return self.password_entered(text, window, cx);
         }
         let text = self.input.read(cx).text().trim().to_owned();
+        if self.mode == Mode::Turtle {
+            return self.turtle_value_entered(text, window, cx);
+        }
         if let Some(l) = self.linking.clone() {
             if let Some(scheme) = l.password_scheme {
                 let _ = joma_jami::provide_authentication(&l.account, &text, &scheme);
@@ -5792,7 +6166,7 @@ impl Joma {
                 }
             }
             // Handled before the gate (see the top of this function).
-            Mode::Password => {}
+            Mode::Password | Mode::Turtle => {}
             Mode::RemoveAccount => {
                 if text != "delete" {
                     self.show_flash("type delete to remove the account, or Esc", cx);
@@ -6937,5 +7311,47 @@ mod files_tests {
         assert_eq!(names, ["sub", "a.txt"]);
         assert_eq!(list[1].conflicts.len(), 1);
         let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+/// The user's Pictures folder (XDG), or ~/Pictures.
+fn pictures_dir() -> std::path::PathBuf {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default();
+    std::process::Command::new("xdg-user-dir")
+        .arg("PICTURES")
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty() && std::path::Path::new(s) != home)
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| home.join("Pictures"))
+}
+
+/// Local time as 20261201-153000, for file names.
+fn chrono_stamp() -> String {
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as libc::time_t).unwrap_or(0);
+    // SAFETY: `localtime_r` writes into the `tm` we own.
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    unsafe { libc::localtime_r(&t, &mut tm) };
+    format!("{:04}{:02}{:02}-{:02}{:02}{:02}", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec)
+}
+
+fn turtle_path(account: &str) -> Option<std::path::PathBuf> {
+    Some(joma_quick::config_path()?.parent()?.join(format!("turtle-{account}.json")))
+}
+
+/// The turtle program kept for an account.
+fn turtle_load(account: &str) -> Option<Vec<crate::turtle::Block>> {
+    serde_json::from_str(&std::fs::read_to_string(turtle_path(account)?).ok()?).ok()
+}
+
+pub fn turtle_keep(account: &str, prog: &[crate::turtle::Block]) {
+    turtle_save(account, prog)
+}
+
+fn turtle_save(account: &str, prog: &[crate::turtle::Block]) {
+    if let Some(p) = turtle_path(account) {
+        let _ = std::fs::write(p, serde_json::to_string_pretty(prog).unwrap_or_default());
     }
 }

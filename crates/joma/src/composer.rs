@@ -163,6 +163,13 @@ impl Composer {
         self.marked = None;
         cx.notify();
     }
+    /// The text, all of it selected (typing replaces it).
+    pub fn set_text_selected(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.text = text.to_owned();
+        self.selected = 0..text.len();
+        self.marked = None;
+        cx.notify();
+    }
     pub fn clear(&mut self, cx: &mut Context<Self>) {
         self.text.clear();
         self.selected = 0..0;
