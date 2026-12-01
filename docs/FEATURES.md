@@ -469,6 +469,8 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.3.dev18 (2026-12-01): accounts, devices and agents on the same ground as the rest of
+  settings, a hairline between the list and the details.
 - 0.5.3.dev17 (2026-12-01): **Draw** (was draw pixels): grid size slider (8-128), line, box
   and circle, undo and redo, save image; **Turtle!**: blocks with repeat and if, expressions,
   an animated turtle, ten examples; `joma turtle`; "change avatar" in the menu.

@@ -11,7 +11,15 @@ impl Joma {
             .flex()
             .when(self.narrow, |d| d.flex_col())
             .gap(px(S3))
-            .child(list.flex().flex_col().flex_none().when(!self.narrow, |d| d.w(px(250.))).bg(t.panel).py(px(S1)))
+            // Same ground as the rest of settings; a hairline between list and details.
+            .child(
+                list.flex()
+                    .flex_col()
+                    .flex_none()
+                    .when(!self.narrow, |d| d.w(px(250.)).pr(px(S3)).border_r_1())
+                    .when(self.narrow, |d| d.pb(px(S3)).border_b_1())
+                    .border_color(t.hair),
+            )
             .child(details.flex().flex_col().flex_1().min_w(px(0.)).gap(px(S2)))
     }
 
@@ -40,7 +48,7 @@ impl Joma {
 
     /// Asked for by the account or device section (a username, a password, a code…).
     fn section_input(&self, t: &Theme, cx: &mut Context<Self>) -> Option<gpui::Div> {
-        matches!(self.mode, Mode::Username | Mode::RemoveAccount | Mode::Password | Mode::LinkDevice | Mode::DeviceName).then(|| self.mode_box(t, cx).bg(t.panel).pt(px(S2)))
+        matches!(self.mode, Mode::Username | Mode::RemoveAccount | Mode::Password | Mode::LinkDevice | Mode::DeviceName).then(|| self.mode_box(t, cx).pt(px(S2)))
     }
 
     pub(super) fn settings_accounts(&self, t: &Theme, v: &SettingsView, cx: &mut Context<Self>) -> gpui::Div {
