@@ -497,6 +497,8 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev6 (2026-12-01): the new logo (drawn in Joma's Draw, `assets/joma-logo-v3.png`):
+  the app icon, the launcher, the tray and the Android drawables.
 - 0.5.4.dev5 (2026-12-01): a conversation's files, one view from the chat and in the files
   tab: **Chat** (every file sent, sortable by name, owner, kind, size and date, download
   icon for those not here) and folders added next to it with **new folder** (shared with

@@ -148,33 +148,32 @@ impl Tray {
     }
 }
 
-/// The logo's shapes in the source PNG's pixels (as scripts/icon.py and the old bar
-/// glyph): its box, the dot, and the j as rectangles.
-const BOX: [i32; 4] = [377, 297, 877, 1021];
-const DOT: [i32; 4] = [701, 297, 877, 460];
-const J: [[i32; 4]; 3] = [[701, 491, 877, 1021], [377, 763, 556, 1021], [556, 889, 701, 1021]];
+/// The logo's cells (assets/joma-logo-v3.png, as scripts/icon.py): the mark is 6 by 7
+/// cells, its rectangles (x0, y0, x1, y1), and the dot inside its frame.
+const W: i32 = 6;
+const H: i32 = 7;
+const MARK: [[i32; 4]; 4] = [[5, 0, 6, 7], [2, 2, 5, 3], [2, 3, 3, 6], [0, 6, 5, 7]];
+const DOT: [i32; 4] = [3, 3, 5, 6];
 
-/// An `n`×`n` ARGB32 icon: the logo as tall as the icon, centred, edges on whole
-/// pixels, and at least a pixel between the dot and the j.
+/// An `n`×`n` ARGB32 icon: the logo as tall as the icon, centred, edges on whole pixels.
 pub fn icon(n: i32, fg: u32, dot: u32) -> ksni::Icon {
-    let scale = n as f32 / (BOX[3] - BOX[1]) as f32;
-    let width = ((BOX[2] - BOX[0]) as f32 * scale).round() as i32;
-    let ox = (n - width) / 2;
-    let sx = |v: i32| ox + ((v - BOX[0]) as f32 * scale).round() as i32;
-    let sy = |v: i32| ((v - BOX[1]) as f32 * scale).round() as i32;
+    let cell = n as f32 / H as f32;
+    let ox = (n - (W as f32 * cell).round() as i32) / 2;
+    let sx = |v: i32| ox + (v as f32 * cell).round() as i32;
+    let sy = |v: i32| (v as f32 * cell).round() as i32;
     let mut data = vec![0u8; (n * n * 4) as usize];
-    let mut fill = |r: [i32; 4], bottom: i32, rgb: u32| {
-        for y in sy(r[1]).max(0)..bottom.min(n) {
+    let mut fill = |r: [i32; 4], rgb: u32| {
+        for y in sy(r[1]).max(0)..sy(r[3]).min(n) {
             for x in sx(r[0]).max(0)..sx(r[2]).min(n) {
                 let i = ((y * n + x) * 4) as usize;
                 data[i..i + 4].copy_from_slice(&[0xff, (rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8]);
             }
         }
     };
-    for r in J {
-        fill(r, sy(r[3]), fg);
+    for r in MARK {
+        fill(r, fg);
     }
-    fill(DOT, sy(DOT[3]).min(sy(J[0][1]) - 1), dot);
+    fill(DOT, dot);
     ksni::Icon { width: n, height: n, data }
 }
 
@@ -183,22 +182,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn icon_keeps_a_gap_under_the_dot() {
+    fn icon_shows_the_dot_in_its_frame() {
         for n in [16, 22, 24, 32, 64] {
             let i = icon(n, 0xffffff, 0xff0000);
             assert_eq!(i.data.len(), (n * n * 4) as usize);
-            // Down the middle of the stem: the dot, a gap, then the j.
-            let scale = n as f32 / (BOX[3] - BOX[1]) as f32;
-            let ox = (n - ((BOX[2] - BOX[0]) as f32 * scale).round() as i32) / 2;
-            let x = ox + ((789 - BOX[0]) as f32 * scale) as i32;
-            let column: String = (0..n)
+            // Down the middle of the dot: empty, the frame, the dot, the base, empty.
+            let cell = n as f32 / H as f32;
+            let x = (n - (W as f32 * cell).round() as i32) / 2 + (3.5 * cell) as i32;
+            let mut column: Vec<char> = (0..n)
                 .map(|y| match &i.data[((y * n + x) * 4) as usize..][..4] {
                     [0, ..] => '.',
                     [_, 0xff, 0, 0] => 'd',
                     _ => 'j',
                 })
                 .collect();
-            assert!(column.contains("d.") && column.contains(".j") && !column.contains("dj"), "n={n}: {column}");
+            column.dedup();
+            let column: String = column.into_iter().collect();
+            assert_eq!(column, ".jdj", "n={n}");
         }
     }
 }
