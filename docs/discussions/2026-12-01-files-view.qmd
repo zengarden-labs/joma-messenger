@@ -19,52 +19,58 @@ Version 2 of the mock-ups, after the answer on version 1: [Joma Files Redesign](
 
 A conversation opens on its folders: **Chat**, which every conversation has, and any folder you add next to it. Chat holds every file sent in the chat. A folder you add is shared with the members and kept in step on their devices with Syncthing.
 
-- [ ] A:
+- [x] A:
 
 # 2. Chat is one flat folder
 
 No predefined kinds: every file dropped in the chat, voice and video messages included, with name, owner, kind, size and when it was sent. Sort by name, kind or date sent (newest first by default) from the column headers.
 
-- [ ] A:
+- [x] A:
 
 # 3. Folders inside Chat are yours
 
 You can add folders inside Chat and drag files into them to sort them. That order is yours, on your devices: the members keep their own (a Jami app could not show it anyway). Or should the order be shared with the members who use Joma?
 
-- [ ] A:
+- [ ] A: The order should be shared.
 
 # 4. Who edits: three modes, asked when you add a folder
 
 **Everyone edits**: all members add, change and delete. **Each edits their own**: all members add, and only the one who added a file changes or deletes it (Chat always works like this). **Only I edit**: the others read. Are these names clear, or would you name them otherwise?
 
-- [ ] A:
+- [x] A: Default when adding a folder (user, in chat): read for everyone, edit for the owner, i.e. **Only I edit**.
 
 # 5. Dragging
 
 Inside a folder a drag moves the file. From Chat to a shared folder it copies the file there; the file stays in the chat. Files dropped from outside Joma onto Chat are sent in the chat; onto a shared folder they are added there without a message.
 
-- [ ] A:
+- [x] A: Show it in the chat: "Diego added folder x" or "Diego added Documents/xxxx.pdf"; several files make one collapsed notice. A small coloured line in the middle, like the call notices. Adding files to a folder or creating a folder (in Joma) counts as dropping them (user, in chat).
 
 # 6. The same view everywhere
 
 The files tab keeps the left column (My folders, Conversations) and shows the chosen folder on the right. The folder icon in a chat shows the same right side in place of the messages, without the left column, starting at that conversation.
 
-- [ ] A:
+- [x] A: Also: pick a file and send it to the chat as a message with its relative path and icon, to comment on it ("this is the new plan", "this is the new logo"): like showing the file in the chat, but from the shared folder.
 
 # 7. What is on this device
 
 Every device lists all of the chat's files; one that is not here shows the download icon and downloads with a click, from any member's device that has it (the phone too, without Syncthing). The desktop downloads files up to 200 MB by itself (today's rule), the phone only voice messages; a switch per conversation, “keep all files on this device”.
 
-- [ ] A:
+- [x] A: Put the limit at 50 MB.
 
 # 8. Deleting
 
 Your file: **remove from this device** (it stays listed, ready to download again) or **delete for everyone** (with a warning: gone from the chat and from the others' devices). Someone else's file: remove from this device only. When its owner deleted it for everyone and this device has the last copy, Joma asks before removing it.
 
-- [ ] A:
+- [x] A:
 
 # 9. On disk
 
 “Received from conversations” goes away. A conversation's files live in `~/joma/<conversation>/Chat/` and its shared folders in `~/joma/<conversation>/<folder>/`, so a file manager outside Joma shows the same tree.
 
-- [ ] A:
+- [x] A:
+
+# 10. Open in the file browser
+
+Beside **new folder**: **open in file browser** opens the current folder in the system's file manager.
+
+- [x] A: Asked by the user, 2026-12-01 (in chat).
