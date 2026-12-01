@@ -45,7 +45,7 @@ fn frame_canvas(image: Arc<RenderImage>) -> impl IntoElement {
     .size_full()
 }
 
-/// The current picture filling its box (cut where it overflows), for a hexagon.
+/// The current picture filling its box, centred (cut equally where it overflows).
 fn cover_canvas(image: Arc<RenderImage>) -> impl IntoElement {
     canvas(
         |_, _, _| (),
@@ -65,40 +65,9 @@ fn cover_canvas(image: Arc<RenderImage>) -> impl IntoElement {
     .size_full()
 }
 
-/// The four corners outside a hexagon flat at the top and the bottom, in `bg`.
-fn hex_mask(bg: Hsla) -> impl IntoElement {
-    canvas(
-        |_, _, _| (),
-        move |b, _, window, _| {
-            let (x, y) = (f32::from(b.origin.x), f32::from(b.origin.y));
-            let (w, h) = (f32::from(b.size.width), f32::from(b.size.height));
-            // A hair past the box, so no line of the picture shows at the edges.
-            let e = 1.;
-            for (ax, ay, bx, by, cx_, cy_) in [
-                (x - e, y - e, x + w * 0.25, y - e, x - e, y + h * 0.5),
-                (x - e, y + h * 0.5, x - e, y + h + e, x + w * 0.25, y + h + e),
-                (x + w * 0.75, y - e, x + w + e, y - e, x + w + e, y + h * 0.5),
-                (x + w + e, y + h * 0.5, x + w + e, y + h + e, x + w * 0.75, y + h + e),
-            ] {
-                let mut pb = gpui::PathBuilder::fill();
-                pb.move_to(point(px(ax), px(ay)));
-                pb.line_to(point(px(bx), px(by)));
-                pb.line_to(point(px(cx_), px(cy_)));
-                pb.close();
-                if let Ok(path) = pb.build() {
-                    window.paint_path(path, bg);
-                }
-            }
-        },
-    )
-    .absolute()
-    .inset_0()
-}
-
 impl Joma {
     /// The voice or video message of `msg` (`file`), in its bubble.
-    /// `bg`: the bubble's colour (round a video message's hexagon).
-    pub(super) fn media_bubble(&self, t: &Theme, conv: &str, msg: &str, file: &FileRef, inner: f32, bg: Hsla, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn media_bubble(&self, t: &Theme, conv: &str, msg: &str, file: &FileRef, inner: f32, cx: &mut Context<Self>) -> AnyElement {
         let saved = self.saved_file(conv, &file.id);
         let view = saved.as_ref().and_then(|_| self.media.get(&file.id).cloned().flatten());
         let video = match &view {
@@ -106,7 +75,7 @@ impl Joma {
             None => crate::media::is_video(std::path::Path::new(&file.name)),
         };
         if video {
-            self.video_bubble(t, conv, msg, file, saved, view, inner, bg, cx)
+            self.video_bubble(t, conv, msg, file, saved, view, inner, cx)
         } else {
             self.voice_bubble(t, conv, msg, file, saved, view, cx)
         }
@@ -269,26 +238,24 @@ impl Joma {
         saved: Option<std::path::PathBuf>,
         view: Option<MediaView>,
         inner: f32,
-        bg: Hsla,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (playing, pos) = self.media_position(&file.id);
         let (vw, vh) = view.as_ref().and_then(|v| v.info.video).map_or((16., 9.), |(w, h)| (w as f32, h as f32));
-        // A video message is a hexagon, flat at the top and the bottom (Telegram's are
-        // round): the picture fills it, its corners take the bubble's colour.
-        let hex = crate::media::is_video_message(&file.name);
+        // A video message is a square (user, 2026-12-01; Telegram's are round): the
+        // picture fills it, centred, a phone's tall video cut equally above and below.
+        let square = crate::media::is_video_message(&file.name);
         let mut w = inner.min(300.);
         let mut h = w * vh / vw;
         if h > 380. {
             h = 380.;
             w = h * vw / vh;
         }
-        if hex {
+        if square {
             w = inner.min(260.);
-            h = w * 0.866;
+            h = w;
         }
-        // Inside the hexagon the flat edges run from a quarter to three quarters across.
-        let side = if hex { w * 0.27 } else { 6. };
+        let side = 6.;
         let duration = view.as_ref().map_or(0., |v| v.info.duration);
         let ours = self.player.as_ref().is_some_and(|p| p.file_id == file.id);
         let frame = self.player_frame.as_ref().filter(|_| ours && (playing || pos > 0.)).map(|f| f.image.clone());
@@ -317,12 +284,17 @@ impl Joma {
             .bg(gpui::black())
             .cursor_pointer()
             .map(|d| match (frame, thumb) {
-                (Some(image), _) if hex => d.child(cover_canvas(image)),
+                (Some(image), _) if square => d.child(cover_canvas(image)),
                 (Some(image), _) => d.child(frame_canvas(image)),
+                // Square: the still covers it, centred (GPUI's cover keeps the top).
+                (None, Some(thumb)) if square => {
+                    let k = (w / vw).max(h / vh);
+                    let (tw, th) = (vw * k, vh * k);
+                    d.child(gpui::img(thumb).absolute().left(px((w - tw) / 2.)).top(px((h - th) / 2.)).w(px(tw)).h(px(th)))
+                }
                 (None, Some(thumb)) => d.child(gpui::img(thumb).size_full().object_fit(ObjectFit::Cover)),
                 (None, None) => d,
             })
-            .when(hex, |d| d.child(hex_mask(bg)))
             .on_click(self.play_click(conv, msg, file, saved.clone(), cx))
             // The big play button while it is not playing.
             .when(!playing, |d| {
@@ -381,8 +353,7 @@ impl Joma {
             })
             // How far it is, along the bottom.
             .when(duration > 0. && pos > 0., |d| {
-                let (x0, span) = if hex { (w * 0.25, w * 0.5) } else { (0., w) };
-                d.child(div().absolute().bottom_0().left(px(x0)).h(px(3.)).w(px(span * (pos / duration).min(1.) as f32)).bg(t.accent))
+                d.child(div().absolute().bottom_0().left_0().h(px(3.)).w(px(w * (pos / duration).min(1.) as f32)).bg(t.accent))
             });
         let status = self.transcripts.get(&file.id).and_then(|r| match r {
             None => Some(div().mt(px(S1)).text_size(px(t.size - 2.)).text_color(t.muted).italic().child("transcribing…")),
