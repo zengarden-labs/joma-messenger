@@ -1,0 +1,60 @@
+---
+title: "Files view"
+date: 2026-12-01
+lang: en
+---
+
+# How to read
+
+Under each question there is a `- [ ] A:` line: tick it to agree, add a detail, or leave
+it unticked and write to change the proposal.
+
+The files tab and the folder in a chat show a conversation's files in two different ways, and "received from conversations" repeats files without their conversation. Proposal: one file-manager view, the same in both places: orange folders, a path at the top, for each file who owns it and whether it is on this device (download on demand from any member's device that has it, as Jami allows). Mock-ups: [Joma Files Redesign](https://claude.ai/artifact/MfvN85mBZqDm7mi4NU1DnA).
+
+# 1. Where a conversation's files live
+
+**A (recommended):** they are the files sent in the chat, downloaded on demand or by themselves; Syncthing only for folders you share on purpose (they show inside the conversation). **B:** keep today's synced folder per member under the new view. A works on the phone and with Jami users; B keeps everything on every desktop without asking.
+
+- [ ] A:
+
+# 2. Dropping files into a conversation's folder
+
+It sends them in the chat, one message per file as Jami does, so everybody sees them. Fine? (With A it has to.)
+
+- [ ] A:
+
+# 3. The kinds
+
+Always the seven folders (empty ones grey), or only those with files? Images and GIFs as one folder?
+
+- [ ] A:
+
+# 4. What downloads by itself
+
+On the desktop every file up to 200 MB (today's rule), on the phone only voice messages; a switch per conversation, "keep all files on this device". Fine?
+
+- [ ] A:
+
+# 5. Deleting
+
+Your file: remove from this device, or delete for everyone (with a warning). Someone else's: remove from this device. The last copy of a file its owner deleted asks first. Fine?
+
+- [ ] A:
+
+# 6. On disk
+
+"Received from conversations" goes away. Downloads land in `~/joma/<conversation>/<kind>/`, so a file manager outside Joma shows the same tree. Or keep `~/Downloads/joma`?
+
+- [ ] A:
+
+# 7. The files tab's left side
+
+My folders, then conversations with files, newest first. A folder shared with one person lives in your conversation with them. Fine?
+
+- [ ] A:
+
+# 8. Pictures as a grid
+
+Thumbnails in Images (desktop and phone), lists elsewhere?
+
+- [ ] A:
