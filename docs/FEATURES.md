@@ -473,6 +473,11 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.3 (2026-12-01): stable release of 0.5.3.dev1-19: the four-entry rail (chats,
+  contacts, files, settings), accounts, devices and agents in settings, Draw and Turtle!,
+  folder sync with contacts and conversations, the files view, GitHub identity, backup and
+  restore (gh or Joma's GitHub App), Superwhisper transcription, the compact panel's phone
+  layout; first release from zengarden-labs/joma-messenger.
 - 2026-12-01: the repository moved to github.com/zengarden-labs/joma-messenger and is
   documented for others (README with screenshots, THIRD_PARTY.md, `install.sh`); `joma
   accept` also takes the sender's Jami ID.
