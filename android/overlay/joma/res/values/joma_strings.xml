@@ -99,7 +99,8 @@
     <string name="joma_restore_scope">Joma\'s GitHub App may then read your private repo joma-backup and write your badge gist, nothing else. The phone keeps no token.</string>
     <string name="joma_restore_waiting">Waiting for GitHub…</string>
     <string name="joma_restore_reading">Reading your backup…</string>
-    <string name="joma_restore_no_repo">github.com/%1$s/joma-backup does not exist, or Joma\'s app was not given it: nothing backed up yet?</string>
+    <string name="joma_restore_no_repo">Joma\'s GitHub app cannot see github.com/%1$s/joma-backup. The app reads only the repositories you give it: give it joma-backup (Only select repositories → joma-backup), come back and try again. If the repository does not exist, nothing was backed up yet.</string>
+    <string name="joma_restore_give_repo">Give Joma the joma-backup repository</string>
     <string name="joma_restore_empty">No accounts in the backup.</string>
     <string name="joma_restore_password">The backup\'s password</string>
     <string name="joma_restore_password_note">The one password you chose for the backup on your desktop. The account comes back with the same Jami ID, contacts and username; messages return from your contacts and other devices.</string>

@@ -135,6 +135,12 @@ order round), the download icon on files not here (a tap downloads through
 `AccountService.acceptFileTransfer`), and the folders the chat announced (they sync on
 the computer). A folder icon in a conversation's bar opens its Chat.
 
+0.1.0.dev7 (2026-12-01): restore from GitHub said the backup's repository was missing on
+a real phone. The GitHub App's token sees only the repositories the app was given, and the
+desktop pushes `joma-backup` with the user's own `gh` sign-in, so the app was never given
+it. A 404 on `index.json` now shows **Give Joma the joma-backup repository** (the app's
+installation page) and **try again**.
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its

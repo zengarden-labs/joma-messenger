@@ -103,6 +103,20 @@ class JomaRestoreActivity : AppCompatActivity() {
         button(getString(R.string.joma_restore_again)) { retry() }
     }
 
+    /** The backup's repository is not visible: the GitHub App sees only the repositories it
+     *  was given (the desktop pushes with your own GitHub sign-in). One tap to give it. */
+    private class NoRepo : Exception()
+
+    private fun noRepo() {
+        clear()
+        text(getString(R.string.joma_restore_title), 22f)
+        text(getString(R.string.joma_restore_no_repo, login))
+        button(getString(R.string.joma_restore_give_repo)) {
+            startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/apps/joma-messenger/installations/new")))
+        }
+        button(getString(R.string.joma_restore_again)) { list() }
+    }
+
     // ---- 1. Signing in -------------------------------------------------------------
 
     private fun post(url: String, form: Map<String, String>): JSONObject {
@@ -192,10 +206,11 @@ class JomaRestoreActivity : AppCompatActivity() {
         thread {
             try {
                 login = JSONObject(String(api("user")!!)).getString("login")
-                val index = api("repos/$login/joma-backup/contents/index.json", raw = true)
-                    ?: throw Exception(getString(R.string.joma_restore_no_repo, login))
+                val index = api("repos/$login/joma-backup/contents/index.json", raw = true) ?: throw NoRepo()
                 val accounts: JSONArray = JSONObject(String(index)).optJSONArray("accounts") ?: JSONArray()
                 runOnUiThread { showList(accounts) }
+            } catch (e: NoRepo) {
+                runOnUiThread { noRepo() }
             } catch (e: Exception) {
                 runOnUiThread { fail(e.message ?: e.toString()) { list() } }
             }
