@@ -178,7 +178,13 @@ def main():
          "        val interaction = mInteractions[position]\n        conversationViewHolder.compositeDisposable.clear()\n",
          "        val interaction = mInteractions[position]\n        conversationViewHolder.compositeDisposable.clear()\n"
          "        // joma: a transcript sits under its voice message, not in a row of its own.\n"
-         "        if (cx.ring.joma.JomaTranscripts.hideRow(conversationViewHolder.itemView, interaction)) return\n")
+         "        if (cx.ring.joma.JomaTranscripts.hideRow(conversationViewHolder.itemView, interaction)) return\n"
+         "        // joma: a folder notice (📁 added …) is a coloured line in the event row.\n"
+         "        if (cx.ring.joma.JomaNotices.bind(conversationViewHolder.itemView, interaction, conversationViewHolder.compositeDisposable)) return\n")
+    # The event row for folder notices (discussion 2026-12-01-files-view, question 5).
+    edit(adapter,
+         "            Interaction.InteractionType.TEXT -> {\n                if (interaction.isIncoming) {",
+         "            Interaction.InteractionType.TEXT -> {\n                if (cx.ring.joma.JomaNotices.isNotice(interaction)) MessageType.CONTACT_EVENT.ordinal\n                else if (interaction.isIncoming) {")
     edit(adapter,
          "            else -> viewHolder.mFileInfoLayout\n        } ?: return\n",
          "            else -> viewHolder.mFileInfoLayout\n        } ?: return\n"
@@ -193,7 +199,7 @@ def main():
          "        }\n")
     edit(work / "app/src/main/java/cx/ring/viewholders/SmartListViewHolder.kt",
          "                        binding.convLastItem.text = getLastEventSummary(lastEvent, itemView.context)\n",
-         "                        binding.convLastItem.text = cx.ring.joma.JomaTranscripts.summary(lastEvent) ?: getLastEventSummary(lastEvent, itemView.context)\n")
+         "                        binding.convLastItem.text = cx.ring.joma.JomaTranscripts.summary(lastEvent) ?: cx.ring.joma.JomaNotices.summary(lastEvent) ?: getLastEventSummary(lastEvent, itemView.context)\n")
     # 24-hour times, like the desktop.
     edit(work / "app/src/main/java/cx/ring/utils/TextUtils.kt",
          "        return DateUtils // Example of the format in the message = 11:32 A.M.\n"
@@ -223,6 +229,17 @@ def main():
          "                        viewHolder.mFileInfoLayout?.setOnClickListener { presenter.acceptFile(file) }\n",
          "                        viewHolder.mFileInfoLayout?.setOnClickListener { presenter.acceptFile(file) }\n"
          "                        if (!status.isError && cx.ring.joma.JomaTranscripts.shouldFetch(file.fileId ?: file.messageId, file.isAudio, file.totalSize)) presenter.acceptFile(file)\n")
+    # A folder in the conversation's bar: its files (discussion 2026-12-01-files-view).
+    edit(res / "menu/conversation_actions.xml",
+         '    <item\n        android:id="@+id/conv_conversation_details"',
+         '    <item\n        android:id="@+id/conv_action_joma_files"\n        android:icon="@drawable/joma_ic_folder"\n'
+         '        android:title="@string/joma_files"\n        app:showAsAction="always" />\n\n'
+         '    <item\n        android:id="@+id/conv_conversation_details"')
+    edit(conv,
+         "                R.id.conv_conversation_details -> presenter.openContact()\n",
+         "                R.id.conv_conversation_details -> presenter.openContact()\n"
+         "                R.id.conv_action_joma_files -> startActivity(android.content.Intent(requireContext(), cx.ring.joma.JomaFilesActivity::class.java)\n"
+         "                    .setData(ConversationPath.fromBundle(arguments)?.toUri()))\n")
     print("look: home in the compact panel's look")
 
 

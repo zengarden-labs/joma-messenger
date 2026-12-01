@@ -3,4 +3,6 @@
     <!-- joma: a message row hidden because it is a transcript shown under its voice message. -->
     <item name="joma_hidden" type="id" />
     <item name="joma_transcript" type="id" />
+    <!-- joma: an event row showing a folder notice keeps its text colour here. -->
+    <item name="joma_notice" type="id" />
 </resources>

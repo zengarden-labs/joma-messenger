@@ -124,6 +124,17 @@ an inner row); a transcript arriving later redraws its message; audio files up t
 32 MB are fetched once by themselves. AvatarDrawable never crops a circle. Seen in the
 emulator against test profile fa: voice messages fetched, transcripts folded, "online".
 
+0.1.0.dev6 (2026-12-01, the desktop's 0.5.4.dev11): the new logo (white shapes on
+transparent, the dot in lavender; launcher, notification, themed and Jami's logo slots,
+all from `scripts/icon.py`). Folder notices (`JomaNotices.kt`): a text starting with
+"📁 added " gets Jami's contact-event row (`getMessageViewType`), a coloured line in the
+middle; several files open into the list with a tap; the row is put back when reused for
+a real event. The files screen as the desktop's: conversations with files, then a
+conversation's Chat with a sort bar (name, owner, kind, size, sent; a tap again turns the
+order round), the download icon on files not here (a tap downloads through
+`AccountService.acceptFileTransfer`), and the folders the chat announced (they sync on
+the computer). A folder icon in a conversation's bar opens its Chat.
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its

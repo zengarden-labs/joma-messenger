@@ -77,6 +77,14 @@ def paths(indent, size=512):
     return out + f'{sp}<path android:fillColor="{DOT.upper()}"\n{sp}    android:pathData="{path([dot_rect(u)])}" />\n'
 
 
+def mono(indent, size=512):
+    """The logo in one colour (white), dot included: notification and themed icons."""
+    u = size / N
+    sp = " " * indent
+    d = "".join(outline_d(p, u) for p in PIECES) + path([dot_rect(u)])
+    return f'{sp}<path android:fillColor="#FFFFFFFF"\n{sp}    android:pathData="{d}" />\n'
+
+
 def android():
     logo = f"""<?xml version="1.0" encoding="utf-8"?>
 <!-- joma: the logo (scripts/icon.py), white shapes and the lavender dot. -->
@@ -96,6 +104,25 @@ def android():
     <group android:translateX="18" android:translateY="18"
         android:scaleX="0.140625" android:scaleY="0.140625">
 {paths(8)}    </group>
+</vector>
+""")
+    (DRAWABLE / "drawable-anydpi/ic_ring_logo_white.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
+<!-- joma: the notification icon, the logo in white (Jami's ring logo PNGs are per density,
+     so this sits in drawable-anydpi to win over them). Made by scripts/icon.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="512" android:viewportHeight="512">
+{mono(4)}</vector>
+""")
+    (DRAWABLE / "drawable/joma_mark_mono.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
+<!-- joma: the logo in one colour, for themed launcher icons (same placement as the
+     launcher foreground). Made by scripts/icon.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="18" android:translateY="18"
+        android:scaleX="0.140625" android:scaleY="0.140625">
+{mono(8)}    </group>
 </vector>
 """)
     (DRAWABLE / "drawable/ic_jami.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
