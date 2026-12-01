@@ -66,7 +66,8 @@ every tab of a test profile in the nest, with the user's theme; `joma ui <part>`
 overlays for it.
 
 0.5.2 (pass 2, after the user's review, mockups in the "Joma Interface Plan" artifact):
-Flux's manner. An icon rail (48 px, `render/shell.rs::rail`) replaces the tab strip; the
+Flux's manner. An icon rail (`render/shell.rs::rail`; since 0.5.3.dev14 54 px, 22 px icons
+in `bright`, the open section in the accent) replaces the tab strip; the
 names and keys are tooltips (`ui::tip`). No corners anywhere (`radius()` is 0; Hyprland
 rounds the window) and no frames: `tile` is a plain container, panels touch and are told
 apart by fill (rail `darker_background`, list `dark_background`, chat `background`),

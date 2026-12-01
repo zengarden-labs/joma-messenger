@@ -184,10 +184,10 @@ password makes the backup useless. `joma backup list`, `joma github status`.
   Turning it off deletes both from the keyring. `joma backup auto [on|off] [--json]`.
 
 ## The ✓ GitHub badge
-- **Show yours:** Accounts → **show a GitHub badge** lists the open account in a public
+- **Show yours:** Accounts → **link to GitHub** lists the open account in a public
   gist `joma.json` on your GitHub (through your `gh` login) and puts your GitHub name in
   the profile your contacts receive. Only the accounts you switch on are listed: one can
-  be backed up and stay private. **hide** takes it off again (the gist goes when it
+  be backed up and stay private. **unlink** takes it off again (the gist goes when it
   lists nothing). `joma github publish [label]`, `joma github unpublish`.
 - **See theirs:** a contact whose profile names a GitHub user, and whose gist lists that
   Jami account, shows **✓ github.com/<name>** in the conversation's header. Checked when
@@ -437,6 +437,8 @@ notifications); calls, voice messages and files not yet tried. Design:
   device; your desktop shows it under new devices).
 
 ## Log
+- 0.5.3.dev14 (2026-12-01): bigger rail icons (22 px) in the bright text colour, the open
+  section in the accent; Accounts says **link to GitHub** / **unlink**.
 - 0.5.3.dev13 (2026-11-28): a test profile never calls the real Superwhisper.
 - 0.5.3.dev12 (2026-11-28): keys in the files view (not tried on screen yet).
 - 0.5.3.dev11 (2026-11-28): backups keep the synced folders; after a restore, set them up

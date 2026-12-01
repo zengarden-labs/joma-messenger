@@ -2,12 +2,18 @@
 
 use super::*;
 
+
+/// A rail entry's square and its icon.
+const RAIL_CELL: f32 = 42.;
+const RAIL_ICON: f32 = 22.;
 impl Joma {
     /// The rail on the left: the six views as icons (their names and keys in tooltips),
     /// then an update, settings, the panel/window switch and our picture (its menu holds
     /// the rest). The accent only for unread messages and an update.
     /// The tab rail: on the left, or (`bottom`, the compact panel) along the bottom like
     /// the phone's bar (discussion 2026-11-27-one-joma, question 2).
+    /// The rail: icons in the text's brightest colour, the open section in the accent
+    /// (user, 2026-12-01: bigger and brighter than the 0.5.2 mock-up).
     pub(super) fn rail(&self, t: &Theme, bottom: bool, cx: &mut Context<Self>) -> AnyElement {
         let unread: u32 = self.listed_unread();
         let live = !self.model.calls.is_empty() || !self.running_shares_empty();
@@ -20,13 +26,13 @@ impl Joma {
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .size(px(36.))
-                .text_color(if on { t.bright } else { t.muted })
+                .size(px(RAIL_CELL))
+                .text_color(if on { t.accent } else { t.bright })
                 .when(on, |d| d.bg(t.raised))
                 .cursor_pointer()
-                .hover(|d| d.text_color(t.bright))
+                .hover(|d| d.bg(t.raised))
                 .tooltip(tip(t, format!("{title} · Ctrl+{n}")))
-                .child(g)
+                .child(g.sized(RAIL_ICON))
                 .when_some(count, |d, c| {
                     d.child(div().absolute().top(px(3.)).right(px(3.)).text_size(px(t.size - 4.)).font_weight(FontWeight::BOLD).text_color(t.accent).child(c))
                 })
@@ -50,20 +56,20 @@ impl Joma {
                 .flex()
                 .items_center()
                 .justify_center()
-                .size(px(36.))
-                .text_color(if on { t.bright } else { t.muted })
+                .size(px(RAIL_CELL))
+                .text_color(if on { t.accent } else { t.bright })
                 .when(on, |d| d.bg(t.raised))
                 .cursor_pointer()
-                .hover(|d| d.text_color(t.bright))
+                .hover(|d| d.bg(t.raised))
                 .tooltip(tip(t, hint))
-                .child(g)
+                .child(g.sized(RAIL_ICON))
         };
         let line = |d: gpui::Div| if bottom { d.flex_row() } else { d.flex_col() };
         line(div().flex())
             .flex_none()
             .items_center()
             .justify_between()
-            .map(|d| if bottom { d.w_full().h(px(44.)).px(px(6.)) } else { d.w(px(48.)).h_full().py(px(6.)) })
+            .map(|d| if bottom { d.w_full().h(px(RAIL_CELL + 8.)).px(px(6.)) } else { d.w(px(RAIL_CELL + 12.)).h_full().py(px(6.)) })
             .bg(t.bar)
             .child(
                 line(div().flex())
