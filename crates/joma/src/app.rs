@@ -245,6 +245,8 @@ pub struct ProfileEdit {
     pub drawing: Option<crate::avatar::PixelArt>,
     pub color: u32,
     pub tool: PaintTool,
+    /// The pen's width in cells (pen, eraser, line, box and circle).
+    pub width: usize,
     pub mirror: bool,
     /// Where the grid was painted last, for the pointer's cell.
     pub grid: Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
@@ -837,6 +839,9 @@ pub fn media_name(name: &str) -> bool {
 
 /// Received files up to this size download by themselves (D-9: 200 MB; the Jami app uses 20 MB).
 const AUTO_DOWNLOAD: u64 = 200 * 1024 * 1024;
+
+/// The drawing pen's widest, in cells.
+pub const PEN_MAX: usize = 8;
 
 /// Where received files go: `~/Downloads/joma` (the XDG download dir, if set).
 /// The Omarchy theme in use, to our own devices (joma for Android follows it).
@@ -5074,6 +5079,13 @@ impl Joma {
                     self.turtle_toggle(cx);
                 }
             }
+            // The drawing's pen width, and saving it (with the dialog, or to a path).
+            s if s.starts_with("draw-pen:") => match s[9..].parse::<usize>() {
+                Ok(w) if (1..=PEN_MAX).contains(&w) => self.set_pen_width(w, cx),
+                _ => return Reply::Error { message: format!("pen width from 1 to {PEN_MAX}") },
+            },
+            "draw-save" => self.export_drawing(cx),
+            s if s.starts_with("draw-save:") => self.write_drawing(std::path::Path::new(&s[10..]), cx),
             s if s.starts_with("turtle:") => {
                 let Some(i) = crate::turtle::examples().iter().position(|e| e.0 == &s[7..]) else {
                     return Reply::Error { message: format!("no example {} (try: {})", &s[7..], crate::turtle::examples().iter().map(|e| e.0).collect::<Vec<_>>().join(", ")) };
@@ -5093,7 +5105,7 @@ impl Joma {
             // The open conversation's files (the folder in its header), or back.
             "chat-files" => self.conv_files_toggle(cx),
             // The window's ✕, and its setting.
-            "close" => self.close_window(cx),
+            "window-close" => self.close_window(cx),
             "close-quits:on" | "close-quits:off" => self.set_close_quits(what.ends_with("on"), cx),
             "viewer" => self.viewer = self.pictures().pop().map(|(p, _)| p),
             // The actions of the newest text message of the open conversation.
@@ -5136,6 +5148,7 @@ impl Joma {
             drawing: None,
             color: 0x7aa2f7,
             tool: PaintTool::Pen,
+            width: 1,
             mirror: false,
             grid: Rc::new(std::cell::Cell::new(gpui::Bounds::default())),
             slider: Rc::new(std::cell::Cell::new(gpui::Bounds::default())),
@@ -5213,14 +5226,14 @@ impl Joma {
     pub fn paint_at(&mut self, at: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
         let Some(cell) = self.cell_at(at) else { return };
         let Some(p) = self.profile_edit.as_mut() else { return };
-        let (tool, color, mirror, last) = (p.tool, p.color, p.mirror, p.last);
+        let (tool, color, mirror, last, w) = (p.tool, p.color, p.mirror, p.last, p.width);
         let shape = p.shape.clone();
         let Some(art) = p.drawing.as_mut() else { return };
         let n = art.size as i64;
         match tool {
             PaintTool::Pen | PaintTool::Eraser => {
                 let c = (tool == PaintTool::Pen).then_some(color);
-                art.line(last.unwrap_or(cell), cell, c, mirror);
+                art.line(last.unwrap_or(cell), cell, w, c, mirror);
                 p.last = Some(cell);
             }
             PaintTool::Fill => {
@@ -5232,9 +5245,9 @@ impl Joma {
                 if let Some((from, base)) = shape {
                     *art = base;
                     match tool {
-                        PaintTool::Line => art.line(from, cell, Some(color), mirror),
-                        PaintTool::Rect => art.rect(from, cell, Some(color), mirror),
-                        _ => art.circle(from, cell, Some(color), mirror),
+                        PaintTool::Line => art.line(from, cell, w, Some(color), mirror),
+                        PaintTool::Rect => art.rect(from, cell, w, Some(color), mirror),
+                        _ => art.circle(from, cell, w, Some(color), mirror),
                     }
                 }
             }
@@ -5285,13 +5298,46 @@ impl Joma {
         cx.notify();
     }
 
-    /// Save the drawing as a PNG (about 1024 pixels) in Pictures/Joma.
+    /// The pen's width in cells.
+    pub fn set_pen_width(&mut self, w: usize, cx: &mut Context<Self>) {
+        if let Some(p) = self.profile_edit.as_mut() {
+            p.width = w.clamp(1, PEN_MAX);
+        }
+        cx.notify();
+    }
+
+    /// Save the drawing as a PNG (about 1024 pixels): the system's save dialog picks the
+    /// folder and the name, starting in Pictures/Joma. A test profile has no dialog and
+    /// writes there directly.
     pub fn export_drawing(&mut self, cx: &mut Context<Self>) {
-        let Some(art) = self.profile_edit.as_ref().and_then(|p| p.drawing.clone()) else { return };
+        if self.profile_edit.as_ref().and_then(|p| p.drawing.as_ref()).is_none() {
+            return;
+        }
         let dir = pictures_dir().join("Joma");
         let name = format!("drawing-{}.png", chrono_stamp());
-        let path = dir.join(name);
-        let written = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, art.png(art.scale_for(1024))));
+        if own_profile() && std::env::var_os("JOMA_PORTAL").is_none() {
+            return self.write_drawing(&dir.join(name), cx);
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        let path = cx.prompt_for_new_path(&dir, Some(&name));
+        cx.spawn(async move |this, cx| {
+            let chosen = path.await;
+            let _ = this.update(cx, |j, cx| match chosen {
+                Ok(Ok(Some(p))) => j.write_drawing(&p, cx),
+                Ok(Ok(None)) | Err(_) => {}
+                Ok(Err(e)) => j.show_flash(format!("no save dialog ({e:#}): joma ui draw-save:<path> saves without one"), cx),
+            });
+        })
+        .detach();
+    }
+
+    /// Write the drawing as a PNG at `path` (".png" added when it has no extension).
+    pub fn write_drawing(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
+        let Some(art) = self.profile_edit.as_ref().and_then(|p| p.drawing.clone()) else {
+            return self.show_flash("no drawing open", cx);
+        };
+        let path = if path.extension().is_none() { path.with_extension("png") } else { path.to_path_buf() };
+        let written = path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&path, art.png(art.scale_for(1024))));
         match written {
             Ok(()) => self.show_flash(format!("saved {}", path.display()), cx),
             Err(e) => self.show_flash(format!("could not save the picture: {e}"), cx),
@@ -5465,7 +5511,7 @@ impl Joma {
                     for s in &a.segments[a.shown..until] {
                         if let Some(c) = s.color {
                             let cell = |(x, y): (f32, f32)| (x.floor() as i64, y.floor() as i64);
-                            art.line(cell(s.from), cell(s.to), Some(c), false);
+                            art.line(cell(s.from), cell(s.to), 1, Some(c), false);
                         }
                     }
                     a.shown = until;

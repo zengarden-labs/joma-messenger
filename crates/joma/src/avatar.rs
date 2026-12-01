@@ -170,6 +170,22 @@ impl PixelArt {
         }
     }
 
+    /// A round brush `w` cells wide centred on (x, y) (1: the cell alone).
+    pub fn stamp(&mut self, x: i64, y: i64, w: usize, c: Option<u32>, mirror: bool) {
+        let w = w.max(1) as i64;
+        let lo = -(w - 1) / 2;
+        // The disc through the brush's square: the corners go from 3 cells on.
+        let mid = (w - 1) as f32 / 2.;
+        let r2 = (w as f32 / 2.).powi(2) + if w >= 3 { 0.25 } else { 1. };
+        for dy in 0..w {
+            for dx in 0..w {
+                if (dx as f32 - mid).powi(2) + (dy as f32 - mid).powi(2) <= r2 {
+                    self.put(x + lo + dx, y + lo + dy, c, mirror);
+                }
+            }
+        }
+    }
+
     /// Fill the area of the same colour as (x, y), as a paint bucket does.
     pub fn fill(&mut self, x: usize, y: usize, c: Option<u32>) {
         let n = self.size;
@@ -201,13 +217,13 @@ impl PixelArt {
         }
     }
 
-    /// A straight line between two cells (Bresenham).
-    pub fn line(&mut self, (x0, y0): (i64, i64), (x1, y1): (i64, i64), c: Option<u32>, mirror: bool) {
+    /// A straight line between two cells (Bresenham), `w` cells wide.
+    pub fn line(&mut self, (x0, y0): (i64, i64), (x1, y1): (i64, i64), w: usize, c: Option<u32>, mirror: bool) {
         let (dx, dy) = ((x1 - x0).abs(), -(y1 - y0).abs());
         let (sx, sy) = (if x0 < x1 { 1 } else { -1 }, if y0 < y1 { 1 } else { -1 });
         let (mut x, mut y, mut err) = (x0, y0, dx + dy);
         loop {
-            self.put(x, y, c, mirror);
+            self.stamp(x, y, w, c, mirror);
             if x == x1 && y == y1 {
                 break;
             }
@@ -223,25 +239,25 @@ impl PixelArt {
         }
     }
 
-    /// The outline of the rectangle with these corners.
-    pub fn rect(&mut self, a: (i64, i64), b: (i64, i64), c: Option<u32>, mirror: bool) {
-        self.line(a, (b.0, a.1), c, mirror);
-        self.line((b.0, a.1), b, c, mirror);
-        self.line(b, (a.0, b.1), c, mirror);
-        self.line((a.0, b.1), a, c, mirror);
+    /// The outline of the rectangle with these corners, `w` cells wide.
+    pub fn rect(&mut self, a: (i64, i64), b: (i64, i64), w: usize, c: Option<u32>, mirror: bool) {
+        self.line(a, (b.0, a.1), w, c, mirror);
+        self.line((b.0, a.1), b, w, c, mirror);
+        self.line(b, (a.0, b.1), w, c, mirror);
+        self.line((a.0, b.1), a, w, c, mirror);
     }
 
-    /// A circle around `centre` through `edge` (midpoint algorithm).
-    pub fn circle(&mut self, centre: (i64, i64), edge: (i64, i64), c: Option<u32>, mirror: bool) {
+    /// A circle around `centre` through `edge` (midpoint algorithm), `w` cells wide.
+    pub fn circle(&mut self, centre: (i64, i64), edge: (i64, i64), w: usize, c: Option<u32>, mirror: bool) {
         let r = (((edge.0 - centre.0).pow(2) + (edge.1 - centre.1).pow(2)) as f64).sqrt().round() as i64;
         let (cx, cy) = centre;
         if r == 0 {
-            return self.put(cx, cy, c, mirror);
+            return self.stamp(cx, cy, w, c, mirror);
         }
         let (mut x, mut y, mut d) = (r, 0i64, 1 - r);
         while x >= y {
             for (px, py) in [(x, y), (y, x), (-y, x), (-x, y), (-x, -y), (-y, -x), (y, -x), (x, -y)] {
-                self.put(cx + px, cy + py, c, mirror);
+                self.stamp(cx + px, cy + py, w, c, mirror);
             }
             y += 1;
             if d < 0 {
@@ -341,14 +357,14 @@ mod tests {
     #[test]
     fn shapes_and_sizes() {
         let mut a = PixelArt::new(16);
-        a.line((0, 0), (15, 15), Some(1), false);
+        a.line((0, 0), (15, 15), 1, Some(1), false);
         assert!((0..16).all(|i| a.get(i, i) == Some(1)));
         let mut c = PixelArt::new(16);
-        c.circle((8, 8), (8, 3), Some(2), false);
+        c.circle((8, 8), (8, 3), 1, Some(2), false);
         assert_eq!(c.get(8, 3), Some(2));
         assert_eq!(c.get(13, 8), Some(2));
         assert_eq!(c.get(8, 8), None);
-        c.rect((-3, -3), (20, 20), Some(3), false);
+        c.rect((-3, -3), (20, 20), 1, Some(3), false);
         let big = c.resized(32);
         assert_eq!(big.size, 32);
         assert_eq!(big.get(16, 6), Some(2));
@@ -395,5 +411,20 @@ mod tests {
         assert_eq!(img.get_pixel(4, 8).0, [255, 0, 0, 255]);
         assert_eq!(palette().len(), 7);
         assert_eq!(hsl(0.0, 1.0, 0.5), 0xff0000);
+    }
+
+    #[test]
+    fn pen_width() {
+        let count = |a: &PixelArt| a.cells.iter().filter(|c| c.is_some()).count();
+        for (w, n) in [(1, 1), (2, 4), (3, 9), (4, 12), (5, 21)] {
+            let mut a = PixelArt::new(16);
+            a.stamp(8, 8, w, Some(1), false);
+            assert_eq!(count(&a), n, "width {w}");
+            assert_eq!(a.get(8, 8), Some(1));
+        }
+        // A wide horizontal line is as tall as the pen.
+        let mut a = PixelArt::new(16);
+        a.line((2, 8), (12, 8), 3, Some(1), false);
+        assert!(a.get(7, 7).is_some() && a.get(7, 9).is_some() && a.get(7, 10).is_none());
     }
 }

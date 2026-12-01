@@ -644,7 +644,36 @@ impl Joma {
                         cx.notify();
                     }))),
             )
-            .child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child("line, box, circle: press and drag (a circle from its middle)"))
+            .child({
+                // The pen's width in cells: a dot as wide as it, the number under it.
+                let mut row = div().flex().items_end().gap(px(4.)).child(div().w(px(40.)).text_size(px(t.size - 2.)).text_color(t.muted).child("pen"));
+                for w in 1..=crate::app::PEN_MAX {
+                    let on = p.width == w;
+                    let dot = 3. + w as f32 * 1.6;
+                    row = row.child(
+                        div()
+                            .id(SharedString::from(format!("pt-width-{w}")))
+                            .w(px(30.))
+                            .h(px(36.))
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .justify_end()
+                            .gap(px(2.))
+                            .rounded(px(radius()))
+                            .border_1()
+                            .border_color(if on { t.accent } else { t.hair })
+                            .when(on, |d| d.bg(t.accent.opacity(0.18)))
+                            .cursor_pointer()
+                            .hover(|d| d.border_color(t.bright))
+                            .child(div().flex_none().size(px(dot)).rounded_full().bg(if p.tool == PaintTool::Eraser { t.muted } else { gpui::rgb(p.color).into() }))
+                            .child(div().text_size(px(t.size - 3.)).text_color(if on { t.bright } else { t.muted }).child(w.to_string()))
+                            .on_click(cx.listener(move |this, _, _, cx| this.set_pen_width(w, cx))),
+                    );
+                }
+                row.flex_wrap()
+            })
+            .child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child("line, box, circle: press and drag; a circle starts from its middle. The width is for the eraser and shapes too."))
             .child(
                 div()
                     .flex()

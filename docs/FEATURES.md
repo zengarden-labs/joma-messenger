@@ -62,9 +62,11 @@ they appear.
 
 **Draw:** a grid from 8×8 to 128×128 cells (the slider under it; the picture is scaled
 along), pen, eraser, fill, line, box and circle (press and drag; a circle from its middle),
-mirror, colours from a grid of hues and greys (shift+click a colour: the background),
-**undo** and **redo**, clear, a live preview. **save image** writes a PNG of about 1024
-pixels to Pictures/Joma; **use as avatar** sets it.
+the pen's width from 1 to 8 cells (for the eraser, line, box and circle too), mirror,
+colours from a grid of hues and greys (shift+click a colour: the background), **undo** and
+**redo**, clear, a live preview. **save image** opens the save dialog (it starts in
+Pictures/Joma) for the folder and the name of a PNG of about 1024 pixels; **use as avatar**
+sets it. `joma drawing pen <1-8>`, `joma drawing save [file]` (without a file: the dialog).
 
 **Turtle!** (beside draw): Logo's turtle with Scratch's blocks. Click a block to add it
 where the orange ▸ line is: after the chosen line, inside a chosen repeat or if. **end
@@ -488,6 +490,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev4 (2026-12-01): **Draw**: the pen's width (1 to 8 cells, also for the eraser and
+  the shapes); **save image** asks where and under which name; `joma drawing pen|save`.
+  `joma close` now really closes the window (`joma ui close` closes overlays again).
 - 0.5.4.dev3 (2026-12-01): a **✕** at the window's top right hides it to the bar, or quits
   Joma when settings → about → window ✕ says so; settings' own ✕ became back.
 - 0.5.4.dev2 (2026-12-01): Turtle!: an **end repeat** / **end if** block steps out of

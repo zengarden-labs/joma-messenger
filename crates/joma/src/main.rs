@@ -79,6 +79,8 @@ const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); -
                                  answer a contact request
        joma block <to>         block a contact: no messages, calls or requests from them
        joma unblock <to>         unblock a contact
+       joma drawing pen <1-8>    the open drawing's pen width, in cells
+       joma drawing save [file]  save the open drawing as a PNG (without a file: the save dialog)
        joma draw laser|pen|off|clear|shot
                                  on the screen you share: point, draw, wipe, screenshot
        joma connections [<to>] [--json]
@@ -165,7 +167,15 @@ fn cli(args: &[String]) -> Option<i32> {
         Some("ui") if args.len() == 2 => Request::Ui { what: args[1].clone() },
         Some("toggle") => Request::Toggle,
         // What the window's ✕ does: hide it, or quit when settings say so.
-        Some("close") if args.len() == 1 => Request::Ui { what: "close".into() },
+        Some("close") if args.len() == 1 => Request::Ui { what: "window-close".into() },
+        // The open drawing: the pen's width, and saving it (a path, else the save dialog).
+        Some("drawing") if args.len() == 3 && args[1] == "pen" => Request::Ui { what: format!("draw-pen:{}", args[2]) },
+        Some("drawing") if args.len() == 2 && args[1] == "save" => Request::Ui { what: "draw-save".into() },
+        Some("drawing") if args.len() == 3 && args[1] == "save" => {
+            let p = std::path::Path::new(&args[2]);
+            let p = if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().unwrap_or_default().join(p) };
+            Request::Ui { what: format!("draw-save:{}", p.display()) }
+        }
         Some("close-quits") if matches!(args.get(1).map(String::as_str), Some("on" | "off")) && args.len() == 2 => Request::Ui { what: format!("close-quits:{}", args[1]) },
         Some("github") if matches!(args.get(1).map(String::as_str), Some("publish" | "unpublish" | "find" | "add")) => {
             let what = args[1].clone();
@@ -590,7 +600,7 @@ fn turtle_cli(args: &[String]) -> i32 {
     for s in &run.segments {
         if let Some(c) = s.color {
             let cell = |(x, y): (f32, f32)| (x.floor() as i64, y.floor() as i64);
-            art.line(cell(s.from), cell(s.to), Some(c), false);
+            art.line(cell(s.from), cell(s.to), 1, Some(c), false);
         }
     }
     let out = out.unwrap_or_else(|| format!("{}.png", src.trim_end_matches(".json").replace(' ', "-")));
