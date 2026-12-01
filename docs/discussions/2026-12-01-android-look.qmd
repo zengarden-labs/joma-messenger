@@ -1,0 +1,48 @@
+---
+title: "Joma on the phone, in the desktop's look"
+date: 2026-12-01
+lang: en
+---
+
+# How to read
+
+Under each question there is a `- [ ] A:` line: tick it to agree, add a detail, or leave
+it unticked and write to change the proposal.
+
+Android 0.1.0.dev4 puts the home screen in the desktop compact panel's look: a bar at the bottom (bright icons, the open one in the accent), one-line conversation rows with the desktop's times, + in the search bar, no filter chips. The conversation is still Jami's. Screenshots, before and after: [Joma Android Look](https://claude.ai/artifact/99bZ2k8o1A6iF74ykHffSr).
+
+# 1. The bar's entries
+
+Chats, contacts, devices, accounts, settings. Add calls and files as soon as their screens exist on the phone, or keep the bar to five?
+
+- [ ] A:
+
+# 2. Your avatar
+
+Today it sits at the left of the search bar and opens the account picker. The desktop has a search icon there and your avatar at the end of the bar. Move it like the desktop?
+
+- [ ] A:
+
+# 3. Filter chips
+
+Gone, so the groups and feeds filters are lost for now. Fine, or bring groups back somewhere?
+
+- [ ] A:
+
+# 4. Square avatars
+
+The desktop's are square with the initial; the phone's are round. Make them square?
+
+- [ ] A:
+
+# 5. The conversation
+
+Next step, in this order: transcripts folded under their voice message (and skipped in the list's last line), files as one line (name, size, open), voice files as the player before download, "online" / "seen 14:32" under the name instead of the ID, the desktop's composer icons and the send arrow instead of 👍, 24-hour times. Anything to add or drop?
+
+- [ ] A:
+
+# 6. Accounts and devices
+
+Both open Jami's settings pages for now. Restyle them as the desktop's Accounts and Devices next, after the conversation?
+
+- [ ] A:
