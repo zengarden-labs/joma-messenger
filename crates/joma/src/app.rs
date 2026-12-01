@@ -186,6 +186,8 @@ pub struct Recording {
     pub path: String,
     pub started: Instant,
     pub video: bool,
+    /// The camera opened for a video message (closed when it stops).
+    pub camera: Option<String>,
 }
 
 
@@ -3422,7 +3424,9 @@ impl Joma {
                 cx.notify();
             }
             AppMsg::Recorded { conv, path, send } => {
-                if send {
+                if send && !std::path::Path::new(&path).is_file() {
+                    self.show_flash("the recording was not written: is the camera (or the microphone) busy in another app?", cx);
+                } else if send {
                     if let Reply::Error { message } = self.send_file_as(&conv, &path, true) {
                         self.show_flash(format!("not sent: {message}"), cx);
                     }
@@ -4773,12 +4777,22 @@ impl Joma {
         let _ = std::fs::create_dir_all(&dir);
         let stamp = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let base = dir.join(format!("{}-{stamp}", if video { "video" } else { "voice" }));
+        // The camera must be running for the recorder to get pictures (the Jami app starts
+        // its preview first): without it no file is ever written.
+        let camera = if video { joma_jami::open_video_input(&input).ok().filter(|id| !id.is_empty()) } else { None };
         match joma_jami::start_recorder(&input, &base.to_string_lossy()) {
             Ok(path) if !path.is_empty() => {
-                self.recording = Some(Recording { conv, path, started: Instant::now(), video });
+                self.recording = Some(Recording { conv, path, started: Instant::now(), video, camera });
             }
-            Ok(_) => self.show_flash("could not start recording", cx),
-            Err(e) => self.show_flash(format!("could not record: {e}"), cx),
+            r => {
+                if let Some(id) = &camera {
+                    let _ = joma_jami::close_video_input(id);
+                }
+                match r {
+                    Err(e) => self.show_flash(format!("could not record: {e}"), cx),
+                    _ => self.show_flash("could not start recording", cx),
+                }
+            }
         }
         cx.notify();
     }
@@ -4790,8 +4804,11 @@ impl Joma {
         let tx = self.tx.clone();
         std::thread::spawn(move || {
             let _ = joma_jami::stop_recorder(&r.path);
-            // The file is complete once the recorder closed it.
-            for _ in 0..20 {
+            if let Some(id) = &r.camera {
+                let _ = joma_jami::close_video_input(id);
+            }
+            // The file is complete once the recorder closed it (a video takes longer).
+            for _ in 0..if r.video { 60 } else { 20 } {
                 if std::fs::metadata(&r.path).is_ok_and(|m| m.len() > 0) {
                     break;
                 }
