@@ -435,6 +435,11 @@ notifications); calls, voice messages and files not yet tried. Design:
   an account from your private `joma-backup`, type the backup's password; the account
   comes back with the same Jami ID, contacts and username (the phone joins it as a new
   device; your desktop shows it under new devices).
+- **The compact panel's look** (0.1.0.dev4, proposal under review): a bar at the bottom
+  like the desktop's rail (chats, contacts, devices, accounts, settings; bright icons,
+  the open one in the accent), one-line conversation rows with the desktop's times
+  ("14:32", "Sat 28"), a **+** in the search bar instead of the "start a chat" button,
+  no filter chips. The conversation screen is still Jami's.
 
 ## Log
 - 0.5.3.dev14 (2026-12-01): bigger rail icons (22 px) in the bright text colour, the open

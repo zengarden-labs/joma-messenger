@@ -4,7 +4,7 @@ use super::*;
 
 
 /// A rail entry's square and its icon.
-const RAIL_CELL: f32 = 42.;
+pub(super) const RAIL_CELL: f32 = 42.;
 const RAIL_ICON: f32 = 22.;
 impl Joma {
     /// The rail on the left: the six views as icons (their names and keys in tooltips),

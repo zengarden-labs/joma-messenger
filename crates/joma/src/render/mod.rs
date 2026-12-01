@@ -317,7 +317,7 @@ impl Render for Joma {
         }
         // A narrow window (the compact panel) shows the list or one conversation.
         self.narrow = window.viewport_size().width < px(700.);
-        let chat_width = f32::from(window.viewport_size().width) - if self.narrow || (self.stage && self.has_stage()) { 48. } else { 48. + 290. };
+        let chat_width = f32::from(window.viewport_size().width) - if self.narrow || (self.stage && self.has_stage()) { shell::RAIL_CELL + 12. } else { shell::RAIL_CELL + 12. + 290. };
         self.bubble_max = ((chat_width - 30.) * 0.74).max(160.);
         self.composer_focused = composer_shown && self.composer.focus_handle(cx).is_focused(window);
         let full = if self.fullscreen { self.fullscreen_stage(&t, cx) } else { None };

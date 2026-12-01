@@ -93,6 +93,7 @@ prepare() {
     theme_name="$(cat "$(dirname "$(dirname "$theme")")/theme.name" 2>/dev/null || true)"
     python3 -I "$HERE/tools/themes.py" "$WORK/jami-android" "$HERE/themes" "$HERE/tools/brand.py" "$theme" "$theme_name"
     python3 -I "$HERE/tools/restore.py" "$WORK/jami-android" "$REPO/crates/joma/github-app.json"
+    python3 -I "$HERE/tools/look.py" "$WORK/jami-android"
     for p in "$HERE"/patches/*.patch; do
         [ -e "$p" ] || continue
         patch -s -p1 --forward --no-backup-if-mismatch -d "$WORK/jami-android" < "$p"

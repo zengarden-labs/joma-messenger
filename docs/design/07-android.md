@@ -102,6 +102,16 @@ look. The splash before the app starts still follows the system's light or dark.
   conversation. The GitHub sign-in itself waits on "Enable Device Flow" in the app's
   settings.
 
+0.1.0.dev4 (2026-12-01, emulator, proposal): the home screen in the compact panel's
+look (`tools/look.py`, `overlay/…/JomaBar.kt`, the overlay's `item_smartlist.xml`). The
+bar fills `frag_home.xml`'s new `joma_bar` and reaches under the gesture bar (the home
+screen's own bottom padding); chats and contacts check Jami's (hidden) filter chips,
+devices opens account settings, accounts the account picker (the search bar's avatar),
+settings the app settings. The + opens Jami's new-chat search with flat buttons. New
+roles in `brand.py`: `joma_bar`, `joma_panel`, `joma_bright`, `joma_raised`,
+`joma_quiet`, `joma_hair`. Still Jami's: the conversation, account settings, round
+avatars.
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its

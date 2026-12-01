@@ -14,7 +14,7 @@
     <string name="decline_invitation">Decline</string>
     <string name="no_invitations">No requests.</string>
     <string name="invitation_message">%1$d contact requests</string>
-    <string name="searchbar_hint">Search, or add by Jami username or ID</string>
+    <string name="searchbar_hint">Search, or add by Jami ID</string>
     <string name="write_a_message">Message</string>
     <string name="conversation_send_audio">Voice message</string>
     <string name="conversation_send_video">Video message</string>

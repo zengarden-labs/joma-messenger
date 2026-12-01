@@ -158,6 +158,13 @@ def night(p: dict) -> dict:
         "joma_background": hx(bg),
         "joma_foreground": hx(fg),
         "joma_accent": hx(acc),
+        # The desktop's rail and list fills, its bright icons and its raised fill (0.5.3.dev14).
+        "joma_bar": hx(p["darker_background"]),
+        "joma_panel": hx(p["dark_background"]),
+        "joma_bright": hx(bright),
+        "joma_raised": hx(p["lighter_background"]),
+        "joma_quiet": hx(quiet),
+        "joma_hair": hx(hair),
         "joma_border": hx(border),
         "joma_lavender": "#B193F7",
         # Material's surface roles (cards, sheets, menus, fields), from the background
