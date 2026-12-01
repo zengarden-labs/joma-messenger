@@ -5,8 +5,9 @@ use super::*;
 impl Joma {
     /// The Calls tab: what runs now (open it or end it), then calls and shares that took
     /// place, newest first.
-    pub(super) fn calls_list(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let mut list = div().id("calls").flex().flex_col().flex_1().overflow_y_scroll();
+    /// `now_only`: just what runs now, for the top of the contacts tab.
+    pub(super) fn calls_list(&self, t: &Theme, now_only: bool, cx: &mut Context<Self>) -> AnyElement {
+        let mut list = if now_only { div().id("calls-now").flex().flex_col() } else { div().id("calls").flex().flex_col().flex_1().overflow_y_scroll() };
         let small = |label: &str| div().px(px(10.)).pt(px(10.)).pb(px(4.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(label.to_uppercase());
         let entry = |id: SharedString, glyph_str: Icon, color: Hsla, who: &str, key: &str, what: String, when: String| {
             div()
@@ -115,6 +116,9 @@ impl Joma {
             );
         }
         // History: calls from the conversations, shares from Joma's log.
+        if now_only {
+            return list.into_any_element();
+        }
         let mut past: Vec<(i64, String, String, bool, bool, String)> = Vec::new();
         for c in self.model.conversations.values() {
             let peer = c.peers.first().cloned().unwrap_or_default();

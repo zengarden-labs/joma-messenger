@@ -68,6 +68,7 @@ actions!(
         TabAccounts,
         TabAgents,
         TabFiles,
+        TabSettings,
         AcceptRequest,
         DeclineRequest,
     ]
@@ -338,6 +339,13 @@ pub enum Tab {
     Files,
 }
 
+impl Tab {
+    /// Accounts, devices and agents are reached from settings (discussion 2026-12-01).
+    pub fn in_settings(self) -> bool {
+        matches!(self, Tab::Accounts | Tab::Devices | Tab::Agents)
+    }
+}
+
 /// What the files view shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FilesKey {
@@ -579,6 +587,8 @@ pub struct Joma {
     started_ts: i64,
     /// Transcripts shown whole (the long ones are folded).
     pub transcript_open: std::collections::HashSet<String>,
+    /// The contact whose row shows every action (a click on the row).
+    pub contact_open: Option<String>,
     /// Videos whose subtitles are on (the cc button).
     pub subs_on: std::collections::HashSet<String>,
     /// Names of voice and video messages sent from this device.
@@ -955,6 +965,7 @@ impl Joma {
             transcripts_seen: std::collections::HashSet::new(),
             started_ts: SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64),
             transcript_open: std::collections::HashSet::new(),
+            contact_open: None,
             subs_on: std::collections::HashSet::new(),
             sent_media: std::collections::HashSet::new(),
             ship: HashMap::new(),
@@ -5059,10 +5070,9 @@ impl Joma {
     pub fn contact_list(&self) -> Vec<crate::model::Contact> {
         let mut v: Vec<crate::model::Contact> = self.model.contacts.values().filter(|c| !c.banned).cloned().collect();
         let star = |u: &str| self.quick.starred.iter().position(|s| s == u);
-        let placed = |u: &str| self.quick.contact_order.iter().position(|s| s == u);
-        v.sort_by_cached_key(|c| {
-            (star(&c.uri).is_none(), star(&c.uri), placed(&c.uri).is_none(), placed(&c.uri), self.model.name_of(&c.uri).to_lowercase())
-        });
+        // Starred first, then whoever you were last in touch with (discussion 2026-12-01).
+        let last = |u: &str| self.model.chat_with(u).map(|c| c.last_ts()).unwrap_or(0);
+        v.sort_by_cached_key(|c| (star(&c.uri).is_none(), star(&c.uri), std::cmp::Reverse(last(&c.uri)), self.model.name_of(&c.uri).to_lowercase()));
         if self.mode == Mode::Search {
             let q = self.search.to_lowercase();
             v.retain(|c| q.is_empty() || self.model.name_of(&c.uri).to_lowercase().contains(&q) || c.uri.starts_with(&q));
@@ -5248,6 +5258,7 @@ impl Joma {
 
     pub fn set_tab(&mut self, tab: Tab, window: &mut Window, cx: &mut Context<Self>) {
         self.tab = tab;
+        self.settings = None;
         if tab == Tab::Files {
             self.files.open = false;
             if self.sync.st.is_some() {

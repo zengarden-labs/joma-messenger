@@ -1,12 +1,14 @@
 # Features
 
 ## Layout
-A strip of numbered tabs on top (Ctrl+1…6): **chats**, **calls** (what runs now, with
-open and end, and past calls and shares), **contacts**, **devices**, **accounts**,
-**agents** (a sketch for now). At its right: the version, settings, "to the tray", and
-your picture with a dot for your state (green online, grey invisible, yellow connecting,
-red offline). Your picture opens a menu: your picture, become invisible / visible,
-choose a username, settings, keys, to the tray.
+A rail of four icons (on the left, or along the bottom in the compact panel): **chats**
+(Ctrl+1), **files** (Ctrl+2), **contacts** (Ctrl+3: the people you were last in touch
+with, and the calls and shares running now) and **settings** (Ctrl+4: accounts, devices
+and agents, then audio, video, desktop share, about). The open one is in the accent.
+At its end: an update when there is one, the panel/window switch, and your picture with
+a dot for your state (green online, grey invisible, yellow connecting, red offline); it
+opens a menu: your picture, become invisible / visible, choose a username, settings,
+keys, to the tray.
 
 Below, two panels like tiled windows: the list and the conversation, the one in use
 bordered in the accent. Messages are bubbles, yours on the right. The conversation's
@@ -17,8 +19,7 @@ window. **F1** (or Ctrl+/) lists every key.
 
 The compact panel (under the bar, or any window narrower than 700 px) is the phone's
 layout: one column, the list, then one conversation (back returns), and the tabs as a
-bar along the bottom, hidden while a conversation or a folder fills the panel. **files**
-(Ctrl+7) sits after devices.
+bar along the bottom, hidden while a conversation or a folder fills the panel.
 
 ## Account
 Creating an account asks for your name (what contacts see), then an optional username:
@@ -442,6 +443,12 @@ notifications); calls, voice messages and files not yet tried. Design:
   no filter chips. The conversation screen is still Jami's.
 
 ## Log
+- 0.5.3.dev15 (2026-12-01): the rail keeps four entries: chats (Ctrl+1), files (Ctrl+2),
+  contacts (Ctrl+3), settings (Ctrl+4). Contacts lists the people you were last in touch
+  with first (starred on top), one line each with a chat and a call mark (red: the last
+  call was missed), the time, and quick chat and call; a click on the row shows every
+  action. Calls and shares running now sit at the top of contacts. Accounts, devices and
+  agents open from settings (Ctrl+5, 6, 7), with "‹ Settings" to go back.
 - 0.5.3.dev14 (2026-12-01): bigger rail icons (22 px) in the bright text colour, the open
   section in the accent; Accounts says **link to GitHub** / **unlink**.
 - 0.5.3.dev13 (2026-11-28): a test profile never calls the real Superwhisper.

@@ -138,13 +138,34 @@ impl Joma {
                                 .on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::Search, window, cx))),
                         ),
                         tab => d.child(
-                            div().pl(px(S3)).text_color(t.bright).font_weight(FontWeight::BOLD).child(match tab {
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(S2))
+                                .pl(px(S3))
+                                // Back to settings, where these three are listed.
+                                .when(tab.in_settings(), |d| {
+                                    d.child(
+                                        div()
+                                            .id("back-settings")
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(4.))
+                                            .text_color(t.muted)
+                                            .cursor_pointer()
+                                            .hover(|d| d.text_color(t.bright))
+                                            .child(G_BACK)
+                                            .child("Settings ·")
+                                            .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx))),
+                                    )
+                                })
+                                .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(match tab {
                                 Tab::Calls => "Calls",
                                 Tab::Devices => "Devices",
                                 Tab::Files => "Files",
                                 Tab::Accounts => "Accounts",
                                 _ => "Agents",
-                            }),
+                            })),
                         ),
                     })
                     .when(matches!(self.tab, Tab::Chats | Tab::Contacts), |d| d.child(
@@ -222,7 +243,7 @@ impl Joma {
             })
             .child(match self.tab {
                 Tab::Chats => list.into_any_element(),
-                Tab::Calls => self.calls_list(t, cx),
+                Tab::Calls => self.calls_list(t, false, cx),
                 Tab::Contacts => self.contacts_list(t, cx),
                 Tab::Devices => div().id("devices").flex().flex_col().flex_1().overflow_y_scroll().child(self.devices_group(t, cx)).child(self.sync_summary(t, cx)).into_any_element(),
                 Tab::Files => self.files_list(t, cx),

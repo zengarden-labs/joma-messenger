@@ -18,7 +18,8 @@ impl Joma {
         let unread: u32 = self.listed_unread();
         let live = !self.model.calls.is_empty() || !self.running_shares_empty();
         let item = |n: usize, tab: Tab, g: Icon, title: &'static str, count: Option<String>, dot: bool| {
-            let on = self.tab == tab && self.settings.is_none();
+            // Accounts, devices and agents live under settings (discussion 2026-12-01).
+            let on = self.settings.is_none() && (self.tab == tab || (tab == Tab::Contacts && self.tab == Tab::Calls));
             div()
                 .id(SharedString::from(format!("tab-{title}")))
                 .relative()
@@ -76,12 +77,13 @@ impl Joma {
                     .items_center()
                     .gap(px(2.))
                     .child(item(1, Tab::Chats, G_COMMENT, "chats", (unread > 0).then(|| unread.min(99).to_string()), false))
-                    .child(item(2, Tab::Calls, G_PHONE, "calls", None, live))
-                    .child(item(3, Tab::Contacts, G_USERS, "contacts", None, false))
-                    .child(item(4, Tab::Devices, G_LAPTOP, "devices", None, self.device_op.is_some()))
-                    .child(item(7, Tab::Files, G_FOLDER, "files", (!self.sync.store.offers.is_empty()).then(|| self.sync.store.offers.len().to_string()), false))
-                    .child(item(5, Tab::Accounts, G_USER_CIRCLE, "accounts", None, false))
-                    .child(item(6, Tab::Agents, G_ROBOT, "agents", None, false)),
+                    .child(item(2, Tab::Files, G_FOLDER, "files", (!self.sync.store.offers.is_empty()).then(|| self.sync.store.offers.len().to_string()), false))
+                    .child(item(3, Tab::Contacts, G_USERS, "contacts", None, live))
+                    .child(
+                        small("strip-settings", G_COG, self.settings.is_some() || self.tab.in_settings(), "settings · Ctrl+4".into())
+                            .when(self.device_op.is_some(), |d| d.relative().child(div().absolute().top(px(6.)).right(px(6.)).size(px(6.)).rounded_full().bg(t.green)))
+                            .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx))),
+                    ),
             )
             .child(
                 line(div().flex())
@@ -97,12 +99,6 @@ impl Joma {
                             }
                         })))
                     })
-                    .child(small("strip-settings", G_COG, self.settings.is_some(), "settings".into()).on_click(cx.listener(|this, _, _, cx| {
-                        if this.settings.take().is_none() {
-                            this.open_settings(cx);
-                        }
-                        cx.notify();
-                    })))
                     .child(small("strip-pop", if full { G_TRAY } else { G_EXPAND }, false, if full { "back to the panel".into() } else { "open as a window".into() }).on_click(cx.listener(move |this, _, window, cx| {
                         if full {
                             this.pop_in(cx)

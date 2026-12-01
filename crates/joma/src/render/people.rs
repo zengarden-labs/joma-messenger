@@ -526,6 +526,8 @@ impl Joma {
     pub(super) fn contacts_list(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let mut list = div().id("contacts").flex().flex_col().flex_1().overflow_y_scroll();
         let small = |label: &str| div().px(px(10.)).pt(px(8.)).pb(px(2.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(label.to_uppercase());
+        // Calls and shares running now (the calls tab folded into contacts, 2026-12-01).
+        list = list.child(self.calls_list(t, true, cx));
         let requests: Vec<Conversation> = self.model.ordered().into_iter().filter(|c| c.request).cloned().collect();
         if !requests.is_empty() {
             list = list.child(small("requests"));
@@ -573,99 +575,115 @@ impl Joma {
                         this.quick_action(&u, what, window, cx);
                     }))
             };
-            let (u_star, u_block, u_remove, u_open) = (uri.clone(), uri.clone(), uri.clone(), uri.clone());
+            let (u_star, u_block, u_remove) = (uri.clone(), uri.clone(), uri.clone());
             let conn_key = format!("peer:{}", crate::model::bare_uri(&uri));
             let bare = crate::model::bare_uri(&uri).to_string();
             let info = self.conn_panel(&conn_key, |r| crate::model::bare_uri(&r.peer) == bare, t);
             let info_open = info.is_some();
             let block_armed = self.is_armed(&format!("block:{uri}"));
             let remove_armed = self.is_armed(&format!("remove:{uri}"));
+            // How you were last in touch, from your one-to-one conversation: texts, calls
+            // (red when the last one was missed), the time of the latest.
+            let (texted, called, missed, last_ts) = match self.model.chat_with(&uri) {
+                Some(conv) => {
+                    let is_call = |m: &&crate::model::Msg| m.kind == crate::model::MsgKind::Event && (m.text.starts_with("call ·") || m.text == "missed call");
+                    let texted = conv.messages.iter().any(|m| m.kind == crate::model::MsgKind::Text || m.file.is_some());
+                    let last_call = conv.messages.iter().rev().find(is_call);
+                    (texted, last_call.is_some(), last_call.is_some_and(|m| m.text == "missed call"), conv.last_ts())
+                }
+                None => (false, false, false, 0),
+            };
+            let open = self.contact_open.as_deref() == Some(uri.as_str());
+            let u_toggle = uri.clone();
             let row = div()
                 .id(SharedString::from(format!("contact-{uri}")))
                 .flex()
                 .flex_col()
-                .gap(px(3.))
-                .mx(px(S1))
-                .px(px(S2))
-                .py(px(6.))
-                .rounded(px(radius()))
-                .when(selected, |d| d.bg(t.sel))
+                .flex_none()
+                .px(px(S3))
+                .when(selected || open, |d| d.bg(t.sel))
                 .hover(|d| d.bg(t.raised))
                 .cursor_pointer()
-                .on_click(cx.listener(move |this, _, window, cx| this.quick_action(&u_open, Quick::Message, window, cx)))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.contact_open = if this.contact_open.as_deref() == Some(u_toggle.as_str()) { None } else { Some(u_toggle.clone()) };
+                    cx.notify();
+                }))
                 .child(
                     div()
                         .flex()
                         .items_center()
-                        .gap(px(6.))
-                        .child(div().flex_none().text_color(t.muted).text_size(px(t.size - 2.)).child(G_GRIP))
+                        .gap(px(S2))
+                        .h(px(40.))
                         .child(avatar(
                             t,
                             self.model.avatars.get(crate::model::bare_uri(&uri)).cloned(),
                             crate::model::bare_uri(&uri),
                             &name,
-                            26.,
+                            24.,
                             match dot {
                                 Dot::Active => Some(t.green),
                                 Dot::Reachable => Some(t.green.opacity(0.35)),
                                 Dot::None => None,
                             },
                         ))
-                        .child(div().flex_1().min_w(px(0.)).text_color(if selected { t.bright } else { t.text }).truncate().child(name.clone()))
-                        .when(waiting, |d| d.child(div().text_color(t.yellow).text_size(px(t.size - 2.)).child("waiting")))
-                        .child(
-                            div()
-                                .id(SharedString::from(format!("star-{uri}")))
-                                .flex_none()
-                                .text_color(if starred { t.yellow } else { t.muted })
-                                .hover(|d| d.text_color(t.yellow))
-                                .child(if starred { G_STAR } else { G_STAR_O })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.toggle_starred(&u_star, cx);
-                                })),
-                        ),
+                        .child(div().flex_1().min_w(px(0.)).truncate().text_color(if selected { t.bright } else { t.text }).child(name.clone()))
+                        .when(starred, |d| d.child(div().flex_none().text_size(px(t.size - 3.)).text_color(t.yellow).child(G_STAR)))
+                        .when(waiting, |d| d.child(div().flex_none().text_color(t.yellow).text_size(px(t.size - 2.)).child("waiting")))
+                        .when(texted, |d| d.child(div().flex_none().text_size(px(t.size - 3.)).text_color(t.muted).child(G_COMMENT)))
+                        .when(called, |d| d.child(div().flex_none().text_size(px(t.size - 3.)).text_color(if missed { t.red } else { t.muted }).child(G_PHONE)))
+                        .when(last_ts > 0, |d| d.child(div().flex_none().text_size(px(t.size - 2.5)).text_color(t.muted).child(short_when(last_ts))))
+                        .when(!waiting, |d| d.child(quick("cq-msg", G_COMMENT, Quick::Message)).child(quick("cq-call", G_PHONE, Quick::Call))),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(4.))
-                        .pl(px(13.))
-                        .text_size(px(t.size - 1.))
-                        .when(!waiting, |d| {
-                            d.child(quick("cq-msg", G_COMMENT, Quick::Message))
-                                .child(quick("cq-call", G_PHONE, Quick::Call))
-                                .child(quick("cq-video", G_VIDEO, Quick::Video))
-                                .child(quick("cq-share", G_DESKTOP, Quick::Share))
-                                .child(quick("cq-file", G_CLIP, Quick::File))
-                        })
-                        .child(div().flex_1())
-                        .child(
-                            button(SharedString::from(format!("cq-conn-{uri}")), G_SIGNAL, "", t, info_open)
-                                .text_color(t.muted)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.toggle_conn_info(conn_key.clone(), cx);
-                                })),
-                        )
-                        .child(
-                            button(SharedString::from(format!("cq-block-{uri}")), G_BAN, if block_armed { "block?" } else { "" }, t, block_armed)
-                                .text_color(if block_armed { t.red } else { t.muted })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.block(&u_block, cx);
-                                })),
-                        )
-                        .child(
-                            button(SharedString::from(format!("cq-remove-{uri}")), G_USER_TIMES, if remove_armed { "remove?" } else { "" }, t, remove_armed)
-                                .text_color(if remove_armed { t.red } else { t.muted })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    cx.stop_propagation();
-                                    this.remove_contact(&u_remove, cx);
-                                })),
-                        ),
-                )
+                // A click on the row: every action.
+                .when(open, |d| {
+                    d.child(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(4.))
+                            .pb(px(6.))
+                            .text_size(px(t.size - 1.))
+                            .when(!waiting, |d| {
+                                d.child(quick("cq-video", G_VIDEO, Quick::Video))
+                                    .child(quick("cq-share", G_DESKTOP, Quick::Share))
+                                    .child(quick("cq-file", G_CLIP, Quick::File))
+                            })
+                            .child(
+                                button(SharedString::from(format!("star-{uri}")), if starred { G_STAR } else { G_STAR_O }, "", t, starred)
+                                    .text_color(if starred { t.yellow } else { t.muted })
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.toggle_starred(&u_star, cx);
+                                    })),
+                            )
+                            .child(div().flex_1())
+                            .child(
+                                button(SharedString::from(format!("cq-conn-{uri}")), G_SIGNAL, "", t, info_open)
+                                    .text_color(t.muted)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.toggle_conn_info(conn_key.clone(), cx);
+                                    })),
+                            )
+                            .child(
+                                button(SharedString::from(format!("cq-block-{uri}")), G_BAN, if block_armed { "block?" } else { "" }, t, block_armed)
+                                    .text_color(if block_armed { t.red } else { t.muted })
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.block(&u_block, cx);
+                                    })),
+                            )
+                            .child(
+                                button(SharedString::from(format!("cq-remove-{uri}")), G_USER_TIMES, if remove_armed { "remove?" } else { "" }, t, remove_armed)
+                                    .text_color(if remove_armed { t.red } else { t.muted })
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.remove_contact(&u_remove, cx);
+                                    })),
+                            ),
+                    )
+                })
                 .when_some(info, |d, p| d.child(p));
             list = list.child(draggable(row, Dragged { tab: Tab::Contacts, id: uri.clone(), title: name }, t, cx));
         }

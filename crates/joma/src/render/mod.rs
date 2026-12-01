@@ -493,6 +493,7 @@ impl Render for Joma {
             .on_action(cx.listener(|this, _: &TabAccounts, window, cx| this.set_tab(Tab::Accounts, window, cx)))
             .on_action(cx.listener(|this, _: &TabAgents, window, cx| this.set_tab(Tab::Agents, window, cx)))
             .on_action(cx.listener(|this, _: &TabFiles, window, cx| this.set_tab(Tab::Files, window, cx)))
+            .on_action(cx.listener(|this, _: &TabSettings, _, cx| this.open_settings(cx)))
             .on_action(cx.listener(|this, _: &ToggleQuick, _, cx| {
                 this.quick_open = !this.quick_open;
                 cx.notify();
