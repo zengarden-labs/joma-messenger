@@ -42,6 +42,9 @@ use app::*;
 
 const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); --hidden starts in the tray
        joma toggle               show Joma, or hide it when it has the focus
+       joma close                what the window's ✕ does: hide the window (Joma stays in the
+                                 bar), or quit when settings say so
+       joma close-quits on|off   the ✕ quits Joma (on) or hides the window (off, the default)
        joma quick --json         the bar widget's contacts and quick messages, as JSON
        joma send <to> <text…>    send a message (to: a conversation, a name or an ID)
        joma send-quick <to> <n>  send quick message n (1-9)
@@ -161,6 +164,9 @@ fn cli(args: &[String]) -> Option<i32> {
         Some("draw") if args.len() == 2 => Request::Draw { what: args[1].clone() },
         Some("ui") if args.len() == 2 => Request::Ui { what: args[1].clone() },
         Some("toggle") => Request::Toggle,
+        // What the window's ✕ does: hide it, or quit when settings say so.
+        Some("close") if args.len() == 1 => Request::Ui { what: "close".into() },
+        Some("close-quits") if matches!(args.get(1).map(String::as_str), Some("on" | "off")) && args.len() == 2 => Request::Ui { what: format!("close-quits:{}", args[1]) },
         Some("github") if matches!(args.get(1).map(String::as_str), Some("publish" | "unpublish" | "find" | "add")) => {
             let what = args[1].clone();
             let rest: Vec<String> = args[2..].iter().filter(|a| *a != "--json").cloned().collect();
@@ -530,8 +536,15 @@ fn main() {
             // GPUI's Wayland window maps without the title of its options: set it now, so
             // Hyprland's rules on the first title (see `hypr`) see it.
             window.set_window_title(if hidden { hypr::HIDDEN_TITLE } else { "Joma" });
-            // Closing hides the window and Joma keeps running; Ctrl+Q quits.
-            window.on_window_should_close(cx, |_, _| !hypr::hide());
+            // Closing hides the window and Joma keeps running (Ctrl+Q quits), unless
+            // settings → about says the ✕ quits.
+            window.on_window_should_close(cx, |window, cx| {
+                if app::CLOSE_QUITS.load(std::sync::atomic::Ordering::Relaxed) {
+                    window.dispatch_action(Box::new(Quit), cx);
+                    return false;
+                }
+                !hypr::hide()
+            });
             cx.new(|cx| Joma::new(tx.clone(), rx, window, cx))
         })
         .expect("failed to open the window");

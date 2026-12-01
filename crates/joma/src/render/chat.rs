@@ -715,7 +715,7 @@ impl Joma {
             .gap(px(10.))
             .h(px(44.))
             .pl(px(S3 + 4.))
-            .pr(px(S2))
+            .pr(px(if self.narrow { S2 } else { S2 + CLOSE_W }))
             .border_b_1()
             .border_color(t.hair)
             .when(self.narrow, |d| {

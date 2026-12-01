@@ -213,6 +213,7 @@ impl Joma {
             .items_center()
             .gap(px(6.))
             .px(px(S3 + 4.))
+            .when(!self.narrow, |d| d.pr(px(S3 + 4. + CLOSE_W)))
             .py(px(8.))
             .border_b_1()
             .border_color(t.border)

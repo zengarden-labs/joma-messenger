@@ -348,9 +348,12 @@ colour, its dot lavender online, green with unread messages, red offline, grey i
 - **Opening Joma** (the launcher, `joma`): a floating window, 980×680, centred, like a
   messenger app. the **expand** icon in the panel's rail pops out to it; the **tray** icon pops
   back in.
-- **Closing the window** (Super+W) hides it to the tray; Joma keeps receiving messages and
+- **Closing the window** (the **✕** at its top right, red under the mouse, or Super+W)
+  hides it to the tray; Joma keeps receiving messages and
   calls. `joma`, the launcher, `joma open` or an incoming call bring it back. Ctrl+Q,
-  `joma quit` or Quit in the tray's menu quits.
+  `joma quit` or Quit in the tray's menu quits. **Settings → about → window ✕**: "quits
+  Joma" makes the ✕ (and Super+W) quit instead. `joma close` does what the ✕ does,
+  `joma close-quits on|off` sets it.
 - **`joma --hidden`** starts in the tray, as the login start does.
 
 ## Setting up
@@ -485,6 +488,8 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.4.dev3 (2026-12-01): a **✕** at the window's top right hides it to the bar, or quits
+  Joma when settings → about → window ✕ says so; settings' own ✕ became back.
 - 0.5.4.dev2 (2026-12-01): Turtle!: an **end repeat** / **end if** block steps out of
   the loop (one level per click), and a ▸ line shows where the next block goes.
 - 0.5.4.dev1 (2026-12-01): a conversation's files from its header (and from Contacts):

@@ -50,6 +50,9 @@ pub struct QuickConfig {
     pub show_version: bool,
     /// Offer pre-releases (0.5.2.dev3, 0.6.0-rc.1) as updates too; off: stable only.
     pub prereleases: bool,
+    /// The window's ✕ (and Hyprland's close) quits Joma; off: hides the window, Joma
+    /// stays in the bar.
+    pub close_quits: bool,
     /// What transcribes voice messages, Superwhisper only since 2026-11-28 (an old
     /// "whisper" counts as empty): "superwhisper" in whatever mode it is set to (it may be
     /// a cloud), "off"; empty: Superwhisper when it works offline.
@@ -92,6 +95,7 @@ impl Default for QuickConfig {
             rounded: true,
             show_version: true,
             prereleases: false,
+            close_quits: false,
             transcribe: String::new(),
             transcriber: String::new(),
             send_transcripts: true,

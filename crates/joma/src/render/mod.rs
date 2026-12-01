@@ -167,6 +167,9 @@ mod overlays;
 mod media;
 mod files;
 
+/// The width the window's ✕ takes at the top right; headers there leave it room.
+pub(super) const CLOSE_W: f32 = 40.;
+
 impl Joma {
     /// Copy new pictures (remote video, the desktop share) into images to paint.
     pub(super) fn refresh_frames(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -378,11 +381,32 @@ impl Render for Joma {
         } else {
             self.gate_screen(&t, cx)
         };
+        // The window's ✕, top right (not in the compact panel, nor in full screen).
+        let close = (!self.narrow && !self.fullscreen).then(|| {
+            let red = t.red;
+            div()
+                .id("win-close")
+                .absolute()
+                .top(px(0.))
+                .right(px(0.))
+                .w(px(CLOSE_W))
+                .h(px(44.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_color(t.text)
+                .cursor_pointer()
+                .hover(move |d| d.bg(red).text_color(gpui::white()))
+                .tooltip(tip(&t, if self.quick.close_quits { "quit Joma" } else { "hide · Joma stays in the bar" }))
+                .child(G_TIMES)
+                .on_click(cx.listener(|this, _, _, cx| this.close_window(cx)))
+        });
         div()
             .id("joma")
             .key_context("Joma")
             .track_focus(&self.focus)
             .size_full()
+            .relative()
             .flex()
             .flex_col()
             .bg(t.bar)
@@ -547,6 +571,7 @@ impl Render for Joma {
                     d.child(div().flex().flex_1().min_h(px(0.)).when(ready, |d| d.child(self.rail(&t, false, cx))).child(body))
                 }
             })
+            .children(close)
             .children(self.menu_overlay(&t, cx))
             .children(self.keys_overlay(&t, cx))
             .children(self.viewer_overlay(&t, cx))

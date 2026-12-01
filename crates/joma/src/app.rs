@@ -449,6 +449,10 @@ pub struct FilesView {
     pub share_for: Option<String>,
 }
 
+/// Whether closing the window quits Joma (`close_quits`), for the window's close handler,
+/// which has no access to the app.
+pub static CLOSE_QUITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// The open conversation's files, shown in place of its messages (the folder in its
 /// header): every file sent in it and the members' synced folders, by kind.
 #[derive(Debug, Clone, Default)]
@@ -1005,7 +1009,11 @@ impl Joma {
             search: String::new(),
             composer,
             input,
-            quick: QuickConfig::load(),
+            quick: {
+                let q = QuickConfig::load();
+                CLOSE_QUITS.store(q.close_quits, std::sync::atomic::Ordering::Relaxed);
+                q
+            },
             quick_open: false,
             desk: Desk::default(),
             frames: HashMap::new(),
@@ -4920,6 +4928,22 @@ impl Joma {
     }
 
     /// Stable releases only, or pre-releases too.
+    /// The window's ✕: hide it (Joma stays in the bar) or quit, as set in settings → about.
+    pub fn close_window(&mut self, cx: &mut Context<Self>) {
+        if self.quick.close_quits {
+            self.leave();
+            cx.quit();
+        } else if !crate::hypr::hide() {
+            self.show_flash("the window cannot be hidden here: Ctrl+Q quits", cx);
+        }
+    }
+
+    pub fn set_close_quits(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.quick.close_quits = on;
+        CLOSE_QUITS.store(on, std::sync::atomic::Ordering::Relaxed);
+        self.save_quick(cx);
+    }
+
     pub fn set_prereleases(&mut self, on: bool, cx: &mut Context<Self>) {
         self.quick.prereleases = on;
         self.save_quick(cx);
@@ -5068,6 +5092,9 @@ impl Joma {
             "gifs" => self.toggle_gifs(cx),
             // The open conversation's files (the folder in its header), or back.
             "chat-files" => self.conv_files_toggle(cx),
+            // The window's ✕, and its setting.
+            "close" => self.close_window(cx),
+            "close-quits:on" | "close-quits:off" => self.set_close_quits(what.ends_with("on"), cx),
             "viewer" => self.viewer = self.pictures().pop().map(|(p, _)| p),
             // The actions of the newest text message of the open conversation.
             "msg" => {

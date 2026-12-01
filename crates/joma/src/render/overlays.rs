@@ -146,6 +146,12 @@ impl Joma {
                         j.set_prereleases(x == "on", cx)
                     }),
                 ))
+                .child(row(
+                    label("window ✕"),
+                    chips(t, cx, "closeq", vec![("off".into(), "hides it, Joma stays in the bar".into()), ("on".into(), "quits Joma".into())], if self.quick.close_quits { "on" } else { "off" }, |j, x, cx| {
+                        j.set_close_quits(x == "on", cx)
+                    }),
+                ))
                 .child(row(label("account"), div().child(div().pt(px(4.)).child(format!("{} · libjami {}", if self.model.my_name.is_empty() { "jami" } else { &self.model.my_name }, self.model.account)))))
                 .child(row(label("keys"), div().child(button("about-keys", G_BOLT, "show the keys · F1", t, false).on_click(cx.listener(|this, _, _, cx| {
                     this.keys_open = true;
@@ -219,8 +225,8 @@ impl Joma {
                                 .items_center()
                                 .justify_end()
                                 .h(px(38.))
-                                .pr(px(S1))
-                                .child(button("set-close", G_TIMES, "", t, false).on_click(cx.listener(|this, _, _, cx| {
+                                .pr(px(if self.narrow { S1 } else { S1 + CLOSE_W }))
+                                .child(button("set-close", G_BACK, "back", t, false).on_click(cx.listener(|this, _, _, cx| {
                                     this.settings = None;
                                     cx.notify();
                                 }))),
