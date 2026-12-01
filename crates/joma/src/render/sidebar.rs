@@ -43,7 +43,7 @@ impl Joma {
                     .flex_col()
                     .flex_none()
                     .px(px(S3))
-                    .when(selected, |d| d.bg(t.sel))
+                    .when(selected, |d| d.bg(t.raised))
                     .hover(|d| d.bg(t.raised))
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -63,7 +63,7 @@ impl Joma {
                                     .flex_none()
                                     .max_w(px(150.))
                                     .truncate()
-                                    .text_color(if c.unread > 0 || selected { t.bright } else { t.text })
+                                    .text_color(if selected { t.accent } else if c.unread > 0 { t.bright } else { t.text })
                                     .when(c.unread > 0, |d| d.font_weight(FontWeight::BOLD))
                                     .child(c.title.clone()),
                             )
@@ -216,6 +216,7 @@ impl Joma {
                 Mode::Username => "choose your username (contacts find you by it)",
                 Mode::LinkDevice => "link a device: on the new one choose \"link to an account\"",
                 Mode::DeviceName => "rename this device",
+                Mode::Rename => "your name, as contacts see it",
                 Mode::ShareWith => "share the folder with a contact or a conversation's members (they read it; you choose who writes)",
                 Mode::RemoveAccount => "remove this account: only this device has it, so it is lost for good",
                 Mode::Password if self.password_ask.as_ref().is_some_and(|a| a.restore) => "restore: the backup's password",
@@ -229,7 +230,7 @@ impl Joma {
                 Mode::Search => "enter: open first · esc: cancel",
                 Mode::Username => "enter: register · esc: cancel",
                 Mode::LinkDevice => "enter: link · esc: cancel",
-                Mode::DeviceName => "enter: rename · esc: cancel",
+                Mode::DeviceName | Mode::Rename => "enter: rename · esc: cancel",
                 Mode::ShareWith => "enter: offer it · esc: cancel",
                 Mode::RemoveAccount => "type delete, then enter · esc: keep it",
                 Mode::Password => "enter: continue · esc: cancel",

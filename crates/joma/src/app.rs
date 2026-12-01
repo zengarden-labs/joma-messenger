@@ -303,6 +303,8 @@ pub enum Mode {
     ShareWith,
     /// The input takes a turtle block's value (a number or an expression).
     Turtle,
+    /// The input renames us (the name contacts see).
+    Rename,
 }
 
 /// A backup or restore waiting for its password in the window.
@@ -2405,6 +2407,7 @@ impl Joma {
             (_, Mode::DeviceName) => ("device-name", "A name for this device, then Enter"),
             (_, Mode::ShareWith) => ("share-with", "A contact or a conversation, then Enter"),
             (_, Mode::RemoveAccount) => ("remove-account", "Type delete, then Enter"),
+            (_, Mode::Rename) => ("rename", "Your name, as contacts see it, then Enter"),
             (_, Mode::Turtle) => ("turtle", "A number or an expression (i, j, n, x, y, sin…), then Enter"),
             _ => ("idle", ""),
         };
@@ -6150,6 +6153,21 @@ impl Joma {
                         self.refresh_sync_view();
                     }
                     Err(e) => self.show_flash(e, cx),
+                }
+            }
+            Mode::Rename => {
+                if text.is_empty() {
+                    return;
+                }
+                // The picture stays: it is sent again with the new name.
+                let picture = crate::avatar::own_path(&self.model.account).filter(|p| p.exists());
+                match joma_jami::set_avatar(&self.model.account, &text, picture.as_deref().map(|p| p.to_string_lossy()).as_deref()) {
+                    Ok(()) => {
+                        self.model.my_name = text;
+                        self.show_flash("renamed; contacts get the new name with your profile", cx);
+                        self.set_mode(Mode::Chat, window, cx);
+                    }
+                    Err(e) => self.show_flash(format!("could not rename: {e}"), cx),
                 }
             }
             Mode::DeviceName => {

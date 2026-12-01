@@ -82,10 +82,10 @@ impl Joma {
                 .px(px(10.))
                 .py(px(5.))
                 .cursor_pointer()
-                .when(on, |d| d.bg(t.sel))
-                .hover(|d| d.bg(t.sel))
-                .child(div().flex_none().text_color(if on { t.bright } else { t.muted }).child(G_FOLDER))
-                .child(div().flex().flex_col().flex_1().min_w(px(0.)).child(div().truncate().text_color(t.bright).child(label)).child(small(t, sub, if warn { t.yellow } else { t.muted }).truncate()))
+                .when(on, |d| d.bg(t.raised))
+                .hover(|d| d.bg(t.raised))
+                .child(div().flex_none().text_color(if on { t.accent } else { t.muted }).child(G_FOLDER))
+                .child(div().flex().flex_col().flex_1().min_w(px(0.)).child(div().truncate().text_color(if on { t.accent } else { t.bright }).child(label)).child(small(t, sub, if warn { t.yellow } else { t.muted }).truncate()))
                 .on_click(cx.listener(move |this, _, _, cx| this.files_open(key.clone(), cx)))
         };
         let state = |f: &joma_sync::FolderStatus| {
@@ -165,10 +165,10 @@ impl Joma {
                 .px(px(10.))
                 .py(px(5.))
                 .cursor_pointer()
-                .when(on, |d| d.bg(t.sel))
-                .hover(|d| d.bg(t.sel))
-                .child(div().text_color(t.muted).child(G_DOWNLOAD))
-                .child(div().flex().flex_col().min_w(px(0.)).child(div().text_color(t.bright).child("From conversations")).child(small(t, crate::app::download_dir().display().to_string(), t.muted).truncate()))
+                .when(on, |d| d.bg(t.raised))
+                .hover(|d| d.bg(t.raised))
+                .child(div().text_color(if on { t.accent } else { t.muted }).child(G_DOWNLOAD))
+                .child(div().flex().flex_col().min_w(px(0.)).child(div().text_color(if on { t.accent } else { t.bright }).child("From conversations")).child(small(t, crate::app::download_dir().display().to_string(), t.muted).truncate()))
                 .on_click(cx.listener(|this, _, _, cx| this.files_open(FilesKey::Received, cx))),
         )
     }
@@ -290,10 +290,10 @@ impl Joma {
             .px(px(S3 + 4.))
             .py(px(4.))
             .cursor_pointer()
-            .when(on, |d| d.bg(t.sel))
-            .hover(|d| d.bg(t.sel))
+            .when(on, |d| d.bg(t.raised))
+            .hover(|d| d.bg(t.raised))
             .child(div().flex_none().text_color(if dir { t.accent } else { t.muted }).child(if dir { G_FOLDER } else { G_FILE }))
-            .child(div().flex_1().min_w(px(0.)).truncate().text_color(t.bright).child(e.name.clone()))
+            .child(div().flex_1().min_w(px(0.)).truncate().text_color(if on { t.accent } else { t.bright }).child(e.name.clone()))
             .child(div().flex_none().text_size(px(t.size - 2.)).text_color(t.muted).child(if dir { String::new() } else { crate::sync::size(e.size) }))
             .child(div().flex_none().w(px(90.)).text_size(px(t.size - 2.)).text_color(t.muted).child(when))
             .on_mouse_down(MouseButton::Left, cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
@@ -367,7 +367,7 @@ impl Joma {
                         div()
                             .id(SharedString::from(format!("conv-share-{}", s.id)))
                             .cursor_pointer()
-                            .hover(|d| d.bg(t.sel))
+                            .hover(|d| d.bg(t.raised))
                             .child(line(format!("{who}: {}", s.label), if s.owner == me { "you write".into() } else if s.can_write(&me) { "you write too".into() } else { "you read".into() }, t.muted))
                             .on_click(cx.listener(move |this, _, _, cx| this.files_open(k.clone(), cx))),
                     );

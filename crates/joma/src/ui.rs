@@ -174,15 +174,16 @@ pub fn button(id: impl Into<SharedString>, mark: impl Into<Mark>, label: &str, t
         .gap(px(5.))
         .h(px(t.size + 13.))
         // White icons, a lighter fill when on; labelled buttons are a quiet fill, no frame.
-        .when(icon_only, |d| d.w(px(t.size + 13.)).text_color(if on { t.bright } else { t.text }).hover(|d| d.bg(t.raised).text_color(t.bright)))
+        .when(icon_only, |d| d.w(px(t.size + 13.)).text_color(if on { t.accent } else { t.text }).hover(|d| d.bg(t.raised)))
         .when(!icon_only, |d| {
             d.pl(px(if bare { 9. } else { 6. }))
                 .pr(px(9.))
                 .bg(t.raised)
-                .text_color(if on { t.bright } else { t.muted })
-                .hover(|d| d.bg(t.sel).text_color(t.bright))
+                .text_color(if on { t.accent } else { t.muted })
+                .hover(move |d| { let d = d.bg(t.sel); if on { d } else { d.text_color(t.bright) } })
         })
-        .when(on, |d| d.bg(t.sel))
+        // Chosen: the accent on a lighter fill, like the rail (user, 2026-12-01).
+        .when(on, |d| d.bg(if icon_only { t.raised } else { t.sel }))
         .cursor_pointer()
         .map(|d| match mark {
             Mark::None => d,

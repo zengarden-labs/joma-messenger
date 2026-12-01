@@ -112,8 +112,9 @@ impl Joma {
                             .when(!bottom, |d| d.mt(px(S1)))
                             .cursor_pointer()
                             .hover(|d| d.opacity(0.8))
+                            .tooltip(tip(t, "your account"))
                             .child(avatar(t, self.model.avatars.get(&self.model.me).cloned(), &self.model.me, &self.model.my_name, 26., Some(status)))
-                            .on_click(cx.listener(|this, _, _, cx| this.toggle_menu(Menu::Me, cx))),
+                            .on_click(cx.listener(|this, _, _, cx| this.open_settings_at(5, cx))),
                     ),
             )
             .into_any_element()
@@ -139,10 +140,11 @@ impl Joma {
                 let handle = if self.model.username.is_empty() { "no username yet".to_owned() } else { format!("@{}", self.model.username) };
                 let invisible = self.quick.invisible;
                 let full = crate::hypr::shape() == crate::hypr::Shape::Full;
+                // Beside the picture that opened it: above it on the compact panel's
+                // bottom bar, to its right at the foot of the rail.
                 menu_box(t)
                     .absolute()
-                    .top(px(36.))
-                    .right(px(GAP))
+                    .map(|d| if self.narrow { d.bottom(px(RAIL_CELL + 12.)).right(px(S1)) } else { d.bottom(px(S2)).left(px(RAIL_CELL + 16.)) })
                     .child(
                         div()
                             .flex()
@@ -471,10 +473,10 @@ impl Joma {
                         .gap(px(8.))
                         .px(px(8.))
                         .py(px(6.))
-                        .when(on, |d| d.bg(t.sel))
-                        .when(!present && !asking, |d| d.cursor_pointer().hover(|d| d.bg(t.sel)))
-                        .child(div().flex_none().w(px(14.)).text_color(if on { t.bright } else { t.muted }).child(if present { "·" } else if on { "✓" } else { "○" }))
-                        .child(div().flex_1().min_w(px(0.)).truncate().text_color(if on { t.bright } else { t.text }).child(e.label.clone()))
+                        .when(on, |d| d.bg(t.raised))
+                        .when(!present && !asking, |d| d.cursor_pointer().hover(|d| d.bg(t.raised)))
+                        .child(div().flex_none().w(px(14.)).text_color(if on { t.accent } else { t.muted }).child(if present { "·" } else if on { "✓" } else { "○" }))
+                        .child(div().flex_1().min_w(px(0.)).truncate().text_color(if on { t.accent } else { t.text }).child(e.label.clone()))
                         .child(div().flex_none().text_color(t.muted).text_size(px(t.size - 2.)).child(if present { "already here".to_owned() } else { format!("{}…", &e.jami[..e.jami.len().min(8)]) }))
                         .when(!present && !asking, |d| d.on_click(cx.listener(move |this, _, _, cx| this.toggle_restore_pick(&j, cx)))),
                 );

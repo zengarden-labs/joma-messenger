@@ -9,10 +9,11 @@ share and about; accounts, devices and agents have two columns: the list with ad
 removing, and the chosen one's details and actions (backup, GitHub, username; a device's
 name, connection, revoke, sync; adding a device step by step). The open one is in the
 accent. At its end: an update when there is one, the panel/window switch (back to the
-panel: an arrow toward the corner), and your picture with
-a dot for your state (green online, grey invisible, yellow connecting, red offline); it
-opens a menu: change avatar, become invisible / visible, choose a username, settings,
-keys, to the tray.
+panel: an arrow toward the corner), and your picture with a dot for your state (green
+online, grey invisible, yellow connecting, red offline): a click opens your account in
+settings (change avatar, rename, choose a username, become invisible, GitHub, backup).
+What is chosen anywhere (a tab, a conversation, a contact, a section, a button that is on)
+shows like the rail: the accent on a lighter fill.
 
 Below, two panels like tiled windows: the list and the conversation, the one in use
 bordered in the accent. Messages are bubbles, yours on the right. The conversation's
@@ -53,7 +54,8 @@ daemon forgets it); the Joma desktop share's frame rate (30 or 60). Saved in Jam
 configuration, and `share_fps`, `video_quality` in `quick.toml`.
 
 ## Your picture
-Your picture at the bottom of the rail → **change avatar** (or the pencil in Accounts): choose a
+Your picture at the bottom of the rail opens your account: **change avatar** (or a click on the
+big picture there): choose a
 picture (cropped square) or **draw**. Contacts receive it with your profile and see it in their
 lists, headers and messages; `joma avatar <file>|--remove`. Pictures of contacts show wherever
 they appear.
@@ -469,6 +471,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.3.dev19 (2026-12-01): your picture opens your account in settings, with change
+  avatar, **rename**, choose a username and become invisible as buttons; chosen things show
+  like the rail everywhere (accent on a lighter fill).
 - 0.5.3.dev18 (2026-12-01): accounts, devices and agents on the same ground as the rest of
   settings, a hairline between the list and the details.
 - 0.5.3.dev17 (2026-12-01): **Draw** (was draw pixels): grid size slider (8-128), line, box

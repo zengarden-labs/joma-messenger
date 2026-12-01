@@ -206,6 +206,12 @@ impl Joma {
                         .on_click(cx.listener(|this, _, window, cx| this.remove_account(window, cx))),
                 ),
         )
+        .child(self.account_extras(t, cx))
+    }
+
+    /// GitHub, the backup and its sign-in: under the account's name.
+    pub(super) fn account_extras(&self, t: &Theme, cx: &mut Context<Self>) -> gpui::Div {
+        div().flex().flex_col()
         // The ✓ GitHub badge: public, apart from the (private) backup.
         .child({
             let public = self.gh.mine.get(&self.model.me).cloned();
@@ -601,7 +607,7 @@ impl Joma {
                 .flex_col()
                 .flex_none()
                 .px(px(S3))
-                .when(selected || open, |d| d.bg(t.sel))
+                .when(selected || open, |d| d.bg(t.raised))
                 .hover(|d| d.bg(t.raised))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -626,7 +632,7 @@ impl Joma {
                                 Dot::None => None,
                             },
                         ))
-                        .child(div().flex_1().min_w(px(0.)).truncate().text_color(if selected { t.bright } else { t.text }).child(name.clone()))
+                        .child(div().flex_1().min_w(px(0.)).truncate().text_color(if selected || open { t.accent } else { t.text }).child(name.clone()))
                         .when(starred, |d| d.child(div().flex_none().text_size(px(t.size - 3.)).text_color(t.yellow).child(G_STAR)))
                         .when(waiting, |d| d.child(div().flex_none().text_color(t.yellow).text_size(px(t.size - 2.)).child("waiting")))
                         .when(texted, |d| d.child(div().flex_none().text_size(px(t.size - 3.)).text_color(t.muted).child(G_COMMENT)))

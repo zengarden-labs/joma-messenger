@@ -308,7 +308,7 @@ impl Render for Joma {
         self.fullscreen_seen |= self.fullscreen && window.is_fullscreen();
         // A username, device name or link code is asked for in settings: closing settings
         // drops the question.
-        if self.gate == Gate::Ready && self.settings.is_none() && matches!(self.mode, Mode::Username | Mode::DeviceName | Mode::LinkDevice | Mode::RemoveAccount) {
+        if self.gate == Gate::Ready && self.settings.is_none() && matches!(self.mode, Mode::Username | Mode::DeviceName | Mode::LinkDevice | Mode::RemoveAccount | Mode::Rename) {
             self.mode = Mode::Chat;
         }
         // Settings and the files view take the conversation's place: the composer is not

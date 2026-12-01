@@ -31,7 +31,7 @@ impl Joma {
             .gap(px(S2))
             .h(px(40.))
             .px(px(S2))
-            .when(on, |d| d.bg(t.sel))
+            .when(on, |d| d.bg(t.raised))
             .hover(|d| d.bg(t.raised))
             .cursor_pointer()
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -48,7 +48,7 @@ impl Joma {
 
     /// Asked for by the account or device section (a username, a password, a code…).
     fn section_input(&self, t: &Theme, cx: &mut Context<Self>) -> Option<gpui::Div> {
-        matches!(self.mode, Mode::Username | Mode::RemoveAccount | Mode::Password | Mode::LinkDevice | Mode::DeviceName).then(|| self.mode_box(t, cx).pt(px(S2)))
+        matches!(self.mode, Mode::Username | Mode::RemoveAccount | Mode::Password | Mode::LinkDevice | Mode::DeviceName | Mode::Rename).then(|| self.mode_box(t, cx).pt(px(S2)))
     }
 
     pub(super) fn settings_accounts(&self, t: &Theme, v: &SettingsView, cx: &mut Context<Self>) -> gpui::Div {
@@ -67,7 +67,7 @@ impl Joma {
             list = list.child(
                 self.pick_row(t, SharedString::from(format!("set-acc-{id}")), id.clone(), pick == id, cx)
                     .child(avatar(t, picture, &key, &title, 24., None))
-                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(if pick == id { t.bright } else { t.text }).child(title))
+                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(if pick == id { t.accent } else { t.text }).child(title))
                     .when(is_open, |d| d.child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child("open"))),
             );
         }
@@ -80,13 +80,70 @@ impl Joma {
             }))))
             .child(div().px(px(S2)).py(px(S1)).text_size(px(t.size - 2.5)).text_color(t.muted).child("Logging in with another device brings an account you already have (its username and contacts come with it)."));
         let details = if pick == open {
+            let reg = self.model.registration.as_str();
+            let invisible = self.quick.invisible;
+            let state = match reg {
+                "REGISTERED" if invisible => "online · invisible",
+                "REGISTERED" => "online · visible",
+                "" | "TRYING" | "INITIALIZING" => "connecting",
+                _ => "offline",
+            };
+            let handle = if self.model.username.is_empty() { "no username yet".to_owned() } else { format!("@{}", self.model.username) };
+            let armed = self.is_armed("remove-account") || self.mode == Mode::RemoveAccount;
             div()
                 .children(self.section_input(t, cx))
-                .child(self.account_card(t, cx))
-                .when(self.model.username.is_empty(), |d| {
-                    d.child(div().flex().px(px(10.)).child(button("acc-username", G_PENCIL, "choose a username", t, self.mode == Mode::Username).on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::Username, window, cx)))))
-                })
-                .child(div().px(px(10.)).text_size(px(t.size - 2.5)).text_color(t.muted).child(format!("Jami ID {}", self.model.me)))
+                // Who you are: the picture (a click changes it), the name, the username.
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(S3))
+                        .child(
+                            div()
+                                .id("acc-avatar")
+                                .cursor_pointer()
+                                .hover(|d| d.opacity(0.8))
+                                .child(avatar(t, self.model.avatars.get(&self.model.me).cloned(), &self.model.me, &self.model.my_name, 56., None))
+                                .on_click(cx.listener(|this, _, _, cx| this.open_profile(cx))),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .min_w(px(0.))
+                                .child(div().truncate().text_size(px(t.size + 2.)).text_color(t.bright).font_weight(FontWeight::BOLD).child(self.model.my_name.clone()))
+                                .child(div().truncate().text_color(t.muted).child(format!("{handle} · {state}"))),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap(px(6.))
+                        .child(button("acc-picture", G_IMAGE, "change avatar", t, false).on_click(cx.listener(|this, _, _, cx| this.open_profile(cx))))
+                        .child(button("acc-rename", G_PENCIL, "rename", t, self.mode == Mode::Rename).on_click(cx.listener(|this, _, window, cx| {
+                            let name = this.model.my_name.clone();
+                            this.set_mode(Mode::Rename, window, cx);
+                            this.input.update(cx, |c, cx| c.set_text_selected(&name, cx));
+                        })))
+                        .when(self.model.username.is_empty(), |d| {
+                            d.child(button("acc-username", G_USER_PLUS, "choose a username", t, self.mode == Mode::Username).on_click(cx.listener(|this, _, window, cx| this.set_mode(Mode::Username, window, cx))))
+                        })
+                        .when(reg == "REGISTERED", |d| {
+                            d.child(button("acc-invisible", if invisible { G_EYE } else { G_EYE_OFF }, if invisible { "become visible" } else { "become invisible" }, t, invisible).on_click(cx.listener(|this, _, _, cx| this.toggle_invisible(cx))))
+                        }),
+                )
+                .child(Self::heading(t, "GitHub and backup"))
+                .child(self.account_extras(t, cx).mx(px(-10.)))
+                .child(Self::heading(t, "this account"))
+                .child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child(format!("Jami ID {}", self.model.me)))
+                .child(
+                    div().flex().child(
+                        button("account-remove", G_TRASH, if armed { "remove? click again" } else { "remove from this machine" }, t, armed)
+                            .text_color(if armed { t.red } else { t.muted })
+                            .on_click(cx.listener(|this, _, window, cx| this.remove_account(window, cx))),
+                    ),
+                )
         } else {
             let name = self.accounts.iter().find(|(id, _)| *id == pick).map(|(_, n)| n.clone()).unwrap_or_default();
             let p = pick.clone();
@@ -163,7 +220,7 @@ impl Joma {
                 self.pick_row(t, SharedString::from(format!("set-dev-{id}")), id.clone(), pick == *id, cx)
                     .child(div().flex_none().text_color(t.muted).child(G_LAPTOP))
                     .child(div().flex_none().size(px(7.)).rounded_full().when(dot != Dot::None, |d| d.bg(if dot == Dot::Active { t.green } else { t.green.opacity(0.3) })))
-                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(if pick == *id { t.bright } else { t.text }).child(self.device_label(id)))
+                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(if pick == *id { t.accent } else { t.text }).child(self.device_label(id)))
                     .when(*id == this_one, |d| d.child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child("this one")))
                     .when(new, |d| d.child(div().text_size(px(t.size - 2.5)).text_color(t.yellow).child("new"))),
             );
@@ -171,7 +228,7 @@ impl Joma {
         list = list.child(
             self.pick_row(t, SharedString::from("set-dev-add"), "add".into(), pick == "add", cx)
                 .child(div().flex_none().text_color(t.muted).child(G_PLUS))
-                .child(div().flex_1().text_color(if pick == "add" { t.bright } else { t.text }).child("add a device")),
+                .child(div().flex_1().text_color(if pick == "add" { t.accent } else { t.text }).child("add a device")),
         );
         let details = if pick == "add" {
             div().children(self.section_input(t, cx)).child(self.link_steps(t, cx).mx(px(0.)).my(px(0.)))
@@ -246,7 +303,7 @@ impl Joma {
             list = list.child(
                 self.pick_row(t, SharedString::from(format!("set-agent-{key}")), key.into(), pick == key, cx)
                     .child(div().flex_none().text_color(t.muted).child(G_ROBOT))
-                    .child(div().flex_1().text_color(if pick == key { t.bright } else { t.text }).child(name))
+                    .child(div().flex_1().text_color(if pick == key { t.accent } else { t.text }).child(name))
                     .child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child("planned")),
             );
         }
