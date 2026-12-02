@@ -1,6 +1,7 @@
 //! A conversation: header, messages, cards, composer, watching together.
 
 use super::*;
+use crate::model::Ticks;
 
 impl Joma {
     /// Folders offered in this conversation (its members' files, or a folder the contact
@@ -677,7 +678,24 @@ impl Joma {
                     )
                 }
             };
-            let bubble = bubble.child(div().flex().justify_end().text_size(px(t.size - 3.5)).text_color(t.muted).child(if m.edited { format!("edited · {hm}") } else { hm }));
+            // Ours carry ticks after the time: ✓ sent, ✓✓ on their devices, ✓✓ in the
+            // accent once read.
+            let ticks = self.model.ticks(m).map(|k| match k {
+                Ticks::Sent => ("✓", t.muted),
+                Ticks::Delivered => ("✓✓", t.muted),
+                Ticks::Read => ("✓✓", t.accent),
+                Ticks::Failed => ("!", t.red),
+            });
+            let bubble = bubble.child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(4.))
+                    .text_size(px(t.size - 3.5))
+                    .text_color(t.muted)
+                    .child(if m.edited { format!("edited · {hm}") } else { hm })
+                    .when_some(ticks, |d, (mark, color)| d.child(div().text_size(px(t.size - 2.)).text_color(color).child(mark))),
+            );
             // Reactions under it, one chip per emoji; ours in the accent, a click toggles ours.
             let mut chips: Vec<(String, usize, bool)> = Vec::new();
             for r in &m.reactions {

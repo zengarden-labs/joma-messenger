@@ -265,6 +265,12 @@ Jami username or ID (Ctrl+N). History, typing indicator, unread counts, desktop
 notifications when the window is not active. Names come from peers' profiles and the
 name server.
 
+Ticks after the time of your messages, as in WhatsApp: ✓ sent from here, ✓✓ on the others'
+devices, ✓✓ in the accent colour once read (in a group, when everyone has); `!` in red if it
+failed. Reading is what Jami calls "displayed": Joma sends it when you open the chat, when a
+message comes into the open chat, and when you come back to the window with it open. The
+Jami apps show the same states. `joma chat <who>` gives them as `ticks`.
+
 ## Replies, reactions, edits
 Click a message (right click a file or picture) for what can be done with it:
 - **reply**: the message field shows what you answer (✕ or Esc stops); your message
@@ -503,6 +509,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.5.5.dev1 (2026-12-02): read receipts: ✓ sent, ✓✓ delivered, ✓✓ in the accent once
+  read, after the time of your messages (`ticks` in `joma chat`); coming back to the window
+  with a chat open marks it read.
 - 0.5.4 (2026-12-02): video messages record: the camera starts first with a square preview
   above the message box ("starting the camera…"), the recording begins on its first
   pictures (started cold, the recorder never wrote a file), send and cancel; a camera that

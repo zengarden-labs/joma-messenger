@@ -1051,6 +1051,15 @@ impl Joma {
         let composer = cx.new(Composer::new);
         let input = cx.new(Composer::new);
         cx.subscribe(&composer, |this, _, _: &Submit, cx| this.send_composed(cx)).detach();
+        // Coming back to the window with a conversation open reads what came meanwhile
+        // (and tells the others: their ticks turn).
+        cx.observe_window_activation(window, |this, window, cx| {
+            if let Some(id) = this.selected.clone().filter(|_| window.is_window_active()) {
+                this.mark_read(&id);
+                cx.notify();
+            }
+        })
+        .detach();
         cx.subscribe(&composer, |this, _, _: &Edited, cx| this.typing(cx)).detach();
         cx.subscribe(&composer, |this, _, a: &Attach, cx| match a {
             Attach::Files(paths) => this.attach(paths.clone(), cx),
@@ -7801,6 +7810,7 @@ impl Joma {
                     text: m.text.clone(),
                     ts: m.ts,
                     event: m.kind == crate::model::MsgKind::Event,
+                    ticks: self.model.ticks(m).map(|k| k.name().to_owned()),
                 })
                 .collect(),
         }

@@ -1,7 +1,7 @@
 //! What Joma knows about the account: conversations, messages, names and calls. It is
 //! fed daemon events and has no UI, so it is tested on its own.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use joma_jami::{Details, Event, SwarmMessage};
@@ -22,6 +22,31 @@ pub struct Msg {
     pub edited: bool,
     /// Its author took it back: the place stays, the text is gone.
     pub deleted: bool,
+    /// How far it got with each member (libjami's `MessageStates`: 1 sending, 2 sent,
+    /// i.e. on their device, 3 displayed, i.e. read, 4 failed), the author included.
+    pub status: BTreeMap<String, i32>,
+}
+
+/// The ticks under a message of ours, as WhatsApp shows them: one when it is sent from
+/// here, two when it is on the others' devices, two in colour when they have read it.
+/// In a group, the member who got least far decides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ticks {
+    Sent,
+    Delivered,
+    Read,
+    Failed,
+}
+
+impl Ticks {
+    pub fn name(self) -> &'static str {
+        match self {
+            Ticks::Sent => "sent",
+            Ticks::Delivered => "delivered",
+            Ticks::Read => "read",
+            Ticks::Failed => "failed",
+        }
+    }
 }
 
 /// An emoji someone put on a message; `id` is what takes it back.
@@ -135,6 +160,7 @@ impl Msg {
             reactions,
             edited: !m.editions.is_empty() && !deleted,
             deleted,
+            status: m.status.iter().map(|(k, v)| (bare_uri(k).to_owned(), *v)).collect(),
         })
     }
 }
@@ -363,6 +389,23 @@ impl Model {
 }
 
 impl Model {
+    /// The ticks under `m`: `None` for someone else's message, an event, or a
+    /// conversation with nobody else in it.
+    pub fn ticks(&self, m: &Msg) -> Option<Ticks> {
+        if bare_uri(&m.author) != self.me || m.kind == MsgKind::Event && m.file.is_none() {
+            return None;
+        }
+        let others: Vec<i32> = m.status.iter().filter(|(k, _)| k.as_str() != self.me).map(|(_, v)| *v).collect();
+        if others.iter().any(|s| *s == 4) {
+            return Some(Ticks::Failed);
+        }
+        Some(match others.iter().min()? {
+            3.. => Ticks::Read,
+            2 => Ticks::Delivered,
+            _ => Ticks::Sent,
+        })
+    }
+
     pub fn name_of(&self, uri: &str) -> String {
         let bare = bare_uri(uri);
         if bare == self.me {
@@ -545,6 +588,17 @@ impl Model {
                     ch.reload.push(conversation.clone());
                 }
             }
+            Event::MessageStatus { account, conversation, peer, message, state } if *account == self.account => {
+                if let Some(m) = self.conversations.get_mut(conversation).and_then(|c| c.messages.iter_mut().find(|m| m.id == *message)) {
+                    let old = m.status.entry(bare_uri(peer).to_owned()).or_insert(0);
+                    // It only goes forward; a failure does not undo a delivery.
+                    let new = if *state == 4 && *old >= 2 { *old } else { (*state as i32).max(*old) };
+                    if new != *old {
+                        *old = new;
+                        ch.any = true;
+                    }
+                }
+            }
             Event::ConversationReady { account, conversation } if *account == self.account => {
                 ch.reload.push(conversation.clone());
             }
@@ -693,6 +747,28 @@ mod tests {
     }
 
     #[test]
+    fn ticks_follow_the_others() {
+        let mut m = model();
+        let mut mine = swarm("1", "me", "hi", 5);
+        mine.status = [("me".to_string(), 3), ("bob".to_string(), 1)].into();
+        m.apply(&Event::MessageReceived { account: "acc".into(), conversation: "c1".into(), message: mine });
+        m.apply(&Event::MessageReceived { account: "acc".into(), conversation: "c1".into(), message: swarm("2", "bob", "yo", 6) });
+        let tick = |m: &Model, id: &str| {
+            let msg = m.conversations["c1"].messages.iter().find(|x| x.id == id).unwrap().clone();
+            m.ticks(&msg)
+        };
+        assert_eq!(tick(&m, "1"), Some(Ticks::Sent));
+        assert_eq!(tick(&m, "2"), None, "theirs have no ticks");
+        let status = |state| Event::MessageStatus { account: "acc".into(), conversation: "c1".into(), peer: "bob".into(), message: "1".into(), state };
+        m.apply(&status(2));
+        assert_eq!(tick(&m, "1"), Some(Ticks::Delivered));
+        m.apply(&status(3));
+        assert_eq!(tick(&m, "1"), Some(Ticks::Read));
+        m.apply(&status(2));
+        assert_eq!(tick(&m, "1"), Some(Ticks::Read), "it never goes back");
+    }
+
+    #[test]
     fn incoming_messages_count_as_unread_once() {
         let mut m = model();
         let ev = Event::MessageReceived { account: "acc".into(), conversation: "c1".into(), message: swarm("1", "bob", "hi", 5) };
@@ -725,7 +801,7 @@ mod tests {
         m.apply(&Event::MessageReceived { account: "acc".into(), conversation: "c1".into(), message: swarm("1", "bob", "hi", 5) });
         // Unblocking made a new, empty one-to-one with bob, newer than c1's message.
         m.set_conversation("c2", &Details::new(), &[[("uri".to_string(), "bob".to_string())].into()], false);
-        m.conversations.get_mut("c2").unwrap().messages.push(Msg { id: "e".into(), author: "me".into(), text: "joined".into(), ts: 9, kind: MsgKind::Event, file: None, reply_to: None, reactions: Vec::new(), edited: false, deleted: false });
+        m.conversations.get_mut("c2").unwrap().messages.push(Msg { id: "e".into(), author: "me".into(), text: "joined".into(), ts: 9, kind: MsgKind::Event, file: None, reply_to: None, reactions: Vec::new(), edited: false, deleted: false, status: Default::default() });
         assert_eq!(m.conversation_with("bob").unwrap().id, "c1");
         assert!(m.is_duplicate(&m.conversations["c2"]) && !m.is_duplicate(&m.conversations["c1"]));
         assert_eq!(m.resolve("bob").unwrap().id, "c1");

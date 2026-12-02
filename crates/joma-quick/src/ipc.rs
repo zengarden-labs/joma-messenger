@@ -190,6 +190,10 @@ pub struct ChatLine {
     pub ts: i64,
     /// A call, a file or a member change rather than a text.
     pub event: bool,
+    /// Ours only: "sent" (one tick), "delivered" (on the others' devices), "read" or
+    /// "failed".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ticks: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
