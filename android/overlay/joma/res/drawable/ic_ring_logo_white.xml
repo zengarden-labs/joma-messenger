@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- joma: the notification icon, the logo in white (Jami's ring logo PNGs are per density,
-     so this sits in drawable-anydpi to win over them). Made by scripts/icon.py. -->
+<!-- joma: the notification icon, the logo in white (android/build.sh removes Jami's PNGs
+     of it, which phones took over a drawable-anydpi vector). Made by scripts/icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="512" android:viewportHeight="512">

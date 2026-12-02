@@ -83,6 +83,9 @@ prepare() {
         "$SRC/jami-android/" "$WORK/jami-android/"
     rm -rf "$WORK/jami-android/joma"
     rsync -a "$HERE/overlay/" "$WORK/jami-android/"
+    # Jami's notification icon is a PNG per density, and a phone takes those over joma's
+    # vector (drawable/ic_ring_logo_white.xml): the notifications showed Jami's logo.
+    rm -f "$WORK"/jami-android/app/src/main/res/drawable-*dpi/ic_ring_logo_white.png
     python3 -I "$HERE/tools/svg2vd.py" "$REPO/assets/icons" "$WORK/jami-android/joma/res/drawable" >/dev/null
     # The phone takes the desktop's current Omarchy theme (JOMA_ANDROID_THEME=<colors.toml>
     # picks another, JOMA_ANDROID_THEME=default the fallback).
@@ -94,6 +97,7 @@ prepare() {
     python3 -I "$HERE/tools/themes.py" "$WORK/jami-android" "$HERE/themes" "$HERE/tools/brand.py" "$theme" "$theme_name"
     python3 -I "$HERE/tools/restore.py" "$WORK/jami-android" "$REPO/crates/joma/github-app.json"
     python3 -I "$HERE/tools/look.py" "$WORK/jami-android"
+    python3 -I "$HERE/tools/wake.py" "$WORK/jami-android"
     for p in "$HERE"/patches/*.patch; do
         [ -e "$p" ] || continue
         patch -s -p1 --forward --no-backup-if-mismatch -d "$WORK/jami-android" < "$p"

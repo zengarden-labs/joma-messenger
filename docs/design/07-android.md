@@ -141,6 +141,19 @@ desktop pushes `joma-backup` with the user's own `gh` sign-in, so the app was ne
 it. A 404 on `index.json` now shows **Give Joma the joma-backup repository** (the app's
 installation page) and **try again**.
 
+0.1.0.dev8 (2026-12-02): the phone stopped receiving overnight until the app was
+restarted. joma has no push, so it receives while its background service runs; Jami's
+`DaemonNetworkMonitor` turns the accounts off when the network looks gone, Doze blocks
+the network of apps it has not exempted, and on leaving Doze the monitor looked again only
+at once and 100 ms later. `tools/wake.py`: it looks again for a minute after Doze (1, 5,
+15, 60 s) and when the network comes or is unblocked; the app asks once to be left out of
+battery optimisation (`JomaWake.kt`). Notifications showed Jami's logo: its PNGs per
+density won over joma's vector, so `build.sh` removes them. Video messages (`video_…`,
+`video-…`) are squares, the picture filling them and centred, and play in the chat
+(`JomaVideo.kt`): a tap on play plays it there, a tap while it plays opens Jami's full
+screen viewer, at the end it is back on its first picture. The bar follows the desktop's
+order: chats, contacts, files, settings.
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its

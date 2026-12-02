@@ -78,10 +78,10 @@ def main():
          "        // joma: the bar at the bottom, like the desktop's compact panel.\n"
          "        cx.ring.joma.JomaBar.install(jomaBar, fragmentContainer, listOf(\n"
          "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_chat, \"chats\", true) { cx.ring.joma.JomaRows.contacts = false; conversationFilterBar.conversationFilters.check(R.id.filter_all); mSmartListFragment?.getRecyclerView()?.adapter?.notifyDataSetChanged() },\n"
-         "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_folder, \"files\", false) { startActivity(Intent(requireContext(), cx.ring.joma.JomaFilesActivity::class.java)) },\n"
          "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_users, \"contacts\", true) { cx.ring.joma.JomaRows.contacts = true; conversationFilterBar.conversationFilters.check(R.id.filter_contacts); mSmartListFragment?.getRecyclerView()?.adapter?.notifyDataSetChanged() },\n"
+         "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_folder, \"files\", false) { startActivity(Intent(requireContext(), cx.ring.joma.JomaFilesActivity::class.java)) },\n"
          "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_settings, \"settings\", false) { (activity as? HomeActivity)?.goToAdvancedSettings() },\n"
-         "        ), if (conversationFilter.value == ConversationFilter.Contacts) 2 else 0) { cx.ring.joma.JomaBar.clickNavigation(searchBar) }\n"
+         "        ), if (conversationFilter.value == ConversationFilter.Contacts) 1 else 0) { cx.ring.joma.JomaBar.clickNavigation(searchBar) }\n"
          "        cx.ring.joma.JomaRows.contacts = conversationFilter.value == ConversationFilter.Contacts\n")
     edit(work / "app/src/main/java/cx/ring/viewholders/SmartListViewHolder.kt",
          "                    else DateUtils.getRelativeTimeSpanString(lastInteraction, System.currentTimeMillis(), 0L, DateUtils.FORMAT_ABBREV_ALL)\n",
@@ -242,6 +242,35 @@ def main():
          "                    .setData(ConversationPath.fromBundle(arguments)?.toUri()))\n")
     print("look: home in the compact panel's look")
 
+
+    # Video messages: a square that plays in the chat (cx.ring.joma.JomaVideo).
+    adapter = work / "app/src/main/java/cx/ring/adapters/ConversationAdapter.kt"
+    edit(adapter,
+         "        imageView.setOnClickListener {\n"
+         "            if (!path.exists()) {\n"
+         "                Toast.makeText(context, R.string.video_not_found, Toast.LENGTH_SHORT).show()\n"
+         "                return@setOnClickListener\n",
+         "        val jomaFull = View.OnClickListener {\n"
+         "            if (!path.exists()) {\n"
+         "                Toast.makeText(context, R.string.video_not_found, Toast.LENGTH_SHORT).show()\n"
+         "                return@OnClickListener\n")
+    edit(adapter,
+         "                Log.e(TAG, \"Failed to open video in MediaViewerActivity\", e)\n"
+         "            }\n"
+         "        }\n"
+         "    }\n",
+         "                Log.e(TAG, \"Failed to open video in MediaViewerActivity\", e)\n"
+         "            }\n"
+         "        }\n"
+         "        imageView.setOnClickListener(jomaFull)\n"
+         "        cx.ring.joma.JomaVideo.bind(imageView, cardLayout, path, displayName, thumbnail, mPictureMaxSize, cardLayout.foreground, jomaFull)\n"
+         "    }\n")
+    edit(adapter,
+         "        holder.video?.let { video ->\n"
+         "            video.setOnClickListener(null)\n",
+         "        holder.video?.let { video ->\n"
+         "            cx.ring.joma.JomaVideo.release(video)\n"
+         "            video.setOnClickListener(null)\n")
 
 if __name__ == "__main__":
     main()

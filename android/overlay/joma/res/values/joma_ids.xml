@@ -5,4 +5,6 @@
     <item name="joma_transcript" type="id" />
     <!-- joma: an event row showing a folder notice keeps its text colour here. -->
     <item name="joma_notice" type="id" />
+    <!-- joma: a video message playing in its row (JomaVideo). -->
+    <item name="joma_video" type="id" />
 </resources>
