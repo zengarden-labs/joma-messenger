@@ -8,8 +8,13 @@ Discussion: [2026-12-03-feed](../discussions/2026-12-03-feed.qmd). Built in 0.6.
   profile name, "joma · <owner's name>" (it follows the owner's renames), so two people's
   @joma differ; nothing is registered anywhere. Comments call it with "@joma". Joma hides it from the
   account lists (`feed::user_accounts`); the Jami app still lists it. It adds its owner as
-  a contact: their conversation is the @joma chat, pinned on top of Chats. Joma accepts
-  what @joma sends its owner without asking.
+  a contact: their conversation is the channel chat, shown in the Feed tab's right panel
+  (not in Chats). Joma accepts what @joma sends its owner without asking.
+- **The live chat** (`State::live`, description `joma live · <owner>`, title "joma") is a
+  conversation @joma starts, pinned on top of Chats: a thread is a message of the owner's
+  with no reply-to, and everything in it answers that message (the composer sends into the
+  open thread). @joma answers in the thread with the chat model and web tools: text with
+  sources, or a story card. The thread list is drawn from the messages (`live_threads`).
 - **A channel** is a conversation @joma starts, the owner a member, its description
   `joma channel · <owner uri> · <prompt>` (followers see whose it is). Channels are not in
   Chats; Feed lists them. Invite = @joma adds a contact to it (they follow it).

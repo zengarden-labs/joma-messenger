@@ -422,9 +422,14 @@ pub struct State {
     /// The name @joma's profile has now.
     #[serde(default)]
     pub shown_as: String,
-    /// The @joma chat: the conversation between the owner and the agent.
+    /// The @joma chat: the conversation between the owner and the agent, where channels
+    /// are made and changed (shown in the Feed tab).
     #[serde(default)]
     pub chat: String,
+    /// The live chat: questions and stories in threads (pinned in Chats), a conversation
+    /// @joma started with its owner (user, 2026-12-03).
+    #[serde(default)]
+    pub live: String,
     #[serde(default)]
     pub channels: Vec<Channel>,
     /// Models by role.

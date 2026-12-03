@@ -333,6 +333,8 @@ pub enum Mode {
     Rename,
     /// The input comments on a card of the feed (`feed_ui.thread`).
     Comment,
+    /// The input writes to @joma in the Feed tab's panel (channels).
+    JomaChat,
 }
 
 /// A backup or restore waiting for its password in the window.
@@ -815,6 +817,8 @@ pub struct Joma {
     pub bubble_max: f32,
     pub focus: FocusHandle,
     pub messages_scroll: ScrollHandle,
+    /// The @joma panel's messages (Feed tab).
+    pub joma_scroll: ScrollHandle,
     pub pinned_bottom: bool,
     /// Move the keyboard focus to the composer at the next frame.
     pub focus_composer: bool,
@@ -1201,6 +1205,7 @@ impl Joma {
             bubble_max: 480.,
             focus: cx.focus_handle(),
             messages_scroll: ScrollHandle::new(),
+            joma_scroll: ScrollHandle::new(),
             pinned_bottom: true,
             focus_composer: false,
             adding: None,
@@ -3050,6 +3055,7 @@ impl Joma {
             (_, Mode::Turtle) => ("turtle", "A number or an expression (i, j, n, x, y, sin…), then Enter"),
             (_, Mode::NewFolder) => ("new-folder", "The folder's name, then Enter"),
             (_, Mode::Comment) => ("comment", "Comment, or @joma …, then Enter"),
+            (_, Mode::JomaChat) => ("joma-chat", "Tell @joma what to follow, or what to change, then Enter"),
             _ => ("idle", ""),
         };
         self.input.update(cx, |c, _| {
@@ -5629,7 +5635,13 @@ impl Joma {
                     self.configure_inputs(cx);
                 }
                 let arg = s.strip_prefix("feed:").unwrap_or("");
-                if !arg.is_empty() {
+                self.feed_ui.joma_open = false;
+                if arg == "@joma" {
+                    self.feed_ui.joma_open = true;
+                    self.feed_ui.joma_seen = 0;
+                    self.mode = Mode::JomaChat;
+                    self.configure_inputs(cx);
+                } else if !arg.is_empty() {
                     let n = arg.to_lowercase();
                     if let Some(c) = self.feed_channels().into_iter().find(|c| c.conv == arg || c.name.to_lowercase() == n) {
                         self.feed_ui.channel = Some(c.conv);
@@ -5642,6 +5654,18 @@ impl Joma {
                     }
                 }
                 self.feed_mark_read();
+            }
+            // @joma's live chat on a thread (`live:` alone: a new one).
+            s if s.starts_with("live:") => {
+                let Some(live) = self.feed.as_ref().map(|a| a.state.live.clone()).filter(|l| self.model.conversations.contains_key(l)) else {
+                    return Reply::Error { message: "no live chat".into() };
+                };
+                self.settings = None;
+                self.tab = Tab::Chats;
+                let id = s[5..].to_owned();
+                self.feed_ui.live_thread = (!id.is_empty()).then_some(id);
+                self.select(live, cx);
+                self.pinned_bottom = true;
             }
             "profile" => self.open_profile(cx),
             // The drawing tool, Turtle!, and Turtle! running an example by name.
@@ -6281,11 +6305,12 @@ impl Joma {
     /// first; without the removed ones and those with blocked contacts.
     pub fn listed(&self) -> Vec<&crate::model::Conversation> {
         let mut v: Vec<&crate::model::Conversation> =
-            self.model.ordered().into_iter().filter(|c| !self.is_removed(&c.id) && !self.model.with_banned(c) && !self.model.is_duplicate(c) && !c.is_channel())
+            self.model.ordered().into_iter().filter(|c| !self.is_removed(&c.id) && !self.model.with_banned(c) && !self.model.is_duplicate(c) && !c.is_channel() && !self.is_joma_chat(&c.id))
             .collect();
         let star = |id: &str| self.quick.favorites.iter().position(|f| f == id);
-        // @joma's chat stays on top (discussion 2026-12-03-feed, question 2).
-        let joma = self.feed.as_ref().map(|a| a.state.chat.clone()).unwrap_or_default();
+        // @joma's live chat stays on top; its channel chat lives in the Feed tab (user,
+        // 2026-12-03).
+        let joma = self.feed.as_ref().map(|a| a.state.live.clone()).unwrap_or_default();
         // A stable sort keeps the newest-first order among the unstarred.
         v.sort_by_key(|c| (c.id != joma || joma.is_empty(), !c.request, star(&c.id).is_none(), star(&c.id)));
         v
@@ -6368,7 +6393,12 @@ impl Joma {
             cx.notify();
             return;
         }
-        let reply = self.replying.take().unwrap_or_default();
+        // In the live chat, a message goes into the open thread (none: a new one).
+        let live_root = self.live_root();
+        let reply = self.replying.take().or_else(|| live_root.filter(|_| self.is_joma_live(&conv))).unwrap_or_default();
+        if self.is_joma_live(&conv) && reply.is_empty() {
+            self.feed_ui.live_thread = Some(String::new());
+        }
         match joma_jami::send_message(&self.model.account, &conv, text.trim_end(), &reply) {
             Ok(()) => {
                 self.model.sent(&conv, text.trim_end(), Instant::now());
@@ -7003,6 +7033,14 @@ impl Joma {
             Mode::LinkDevice => self.link_device(&text, window, cx),
             Mode::NewFolder => self.conv_folder_submit(window, cx),
             Mode::Comment => self.feed_comment_submit(text, cx),
+            Mode::JomaChat => {
+                if !text.is_empty() {
+                    let reply = self.feed_ui.joma_reply.take().unwrap_or_default();
+                    if self.joma_say(&text, &reply, cx) {
+                        self.input.update(cx, |c, cx| c.clear(cx));
+                    }
+                }
+            }
             Mode::ShareWith => {
                 let Some(folder) = self.files.share_for.clone() else { return self.set_mode(Mode::Chat, window, cx) };
                 if text.is_empty() {

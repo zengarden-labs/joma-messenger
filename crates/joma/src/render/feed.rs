@@ -105,11 +105,9 @@ impl Joma {
             .child(div().absolute().top(px(2.)).left(px(if on { 14. } else { 2. })).size(px(8.)).bg(if on { t.accent } else { t.muted }))
     }
 
-    /// Open the @joma chat and ask for a new channel.
+    /// Open the @joma panel and ask for a new channel.
     pub fn joma_new_channel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(chat) = self.feed.as_ref().map(|a| a.state.chat.clone()).filter(|c| !c.is_empty()) else { return };
-        self.set_tab(Tab::Chats, window, cx);
-        self.select(chat, cx);
+        self.joma_panel("", window, cx);
         self.joma_say("new channel", "", cx);
     }
 
@@ -127,7 +125,7 @@ impl Joma {
         let recipe = channel.as_ref().and_then(|c| self.feed_recipe(c));
         let own = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.state.channel(c).is_some()));
         let busy = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.busy.contains(c)));
-        let side_panel = self.feed_ui.thread.is_some() || recipe.is_some();
+        let side_panel = self.feed_ui.joma_open || self.feed_ui.thread.is_some() || recipe.is_some();
 
         let mut head = div().flex().flex_none().items_center().gap(px(8.)).h(px(44.)).pl(px(S3)).pr(px(if side_panel { S3 } else { CLOSE_W })).border_b_1().border_color(t.hair).child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(title));
         let sub = match (&channel, &recipe) {
@@ -142,8 +140,19 @@ impl Joma {
                 this.feed_ui.inviting = !this.feed_ui.inviting;
                 cx.notify()
             })));
+            let name = rows.iter().find(|r| Some(&r.conv) == channel.as_ref()).map(|r| r.name.clone()).unwrap_or_default();
+            head = head.child(button("feed-change", G_PENCIL, "change", t, false).on_click(cx.listener(move |this, _, window, cx| this.joma_panel(&format!("About “{name}”: "), window, cx))));
         }
-        if channel.is_none() && ready {
+        if ready {
+            head = head.child(button("feed-joma", G_COMMENT, "@joma", t, self.feed_ui.joma_open).on_click(cx.listener(|this, _, window, cx| {
+                if this.feed_ui.joma_open {
+                    this.joma_panel_close(window, cx)
+                } else {
+                    this.joma_panel("", window, cx)
+                }
+            })));
+        }
+        if channel.is_none() && ready && !side_panel {
             head = head.child(button("feed-run-all", G_REFRESH, "run mine now", t, false).on_click(cx.listener(|this, _, _, cx| { this.joma_say("run all now", "", cx); })));
         }
 
@@ -191,13 +200,23 @@ impl Joma {
             }));
         }
         let thread = self.feed_ui.thread.clone();
-        let side = thread.is_some() || channel.is_some() && recipe.is_some();
+        let side = side_panel;
         for it in &items {
             let sel = thread.as_ref().is_some_and(|(c, m)| *c == it.conv && *m == it.msg);
             list = list.child(self.feed_card_as(t, it, false, side, sel, cx));
         }
 
-        let right: Option<AnyElement> = if let Some((c, m)) = thread {
+        // The panel follows its newest message.
+        if self.feed_ui.joma_open {
+            let n = self.feed.as_ref().and_then(|a| self.model.conversations.get(&a.state.chat)).map_or(0, |c| c.messages.len());
+            if n != self.feed_ui.joma_seen {
+                self.feed_ui.joma_seen = n;
+                self.joma_scroll.scroll_to_bottom();
+            }
+        }
+        let right: Option<AnyElement> = if self.feed_ui.joma_open && ready {
+            Some(self.joma_panel_view(t, cx))
+        } else if let Some((c, m)) = thread {
             Some(self.feed_thread_panel(t, &c, &m, cx))
         } else if let (Some(c), Some((r, own))) = (channel, recipe) {
             Some(self.recipe_panel(t, &c, &r, own, cx))
@@ -508,7 +527,7 @@ impl Joma {
                     .border_b_1()
                     .border_color(t.hair)
                     .child(div().flex_1().text_color(t.bright).font_weight(FontWeight::BOLD).child("Comments"))
-                    .child(button("thread-close", G_TIMES, "", t, false).on_click(cx.listener(move |this, _, window, cx| this.feed_thread(&c2, &m2, window, cx)))),
+                    .child(button("thread-close", Mark::None, "hide", t, false).on_click(cx.listener(move |this, _, window, cx| this.feed_thread(&c2, &m2, window, cx)))),
             )
             .child(list)
             .child(div().flex_none().p(px(S2)).border_t_1().border_color(t.hair).child(self.input.clone()))
@@ -583,48 +602,9 @@ impl Joma {
         p.into_any_element()
     }
 
-    /// The buttons on top of the @joma chat.
-    pub(super) fn joma_board(&self, t: &Theme, conv: &crate::model::Conversation, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if !self.is_joma_chat(&conv.id) {
-            return None;
-        }
-        let a = self.feed.as_ref()?;
-        let n = a.state.channels.len();
-        let thinking = a.thinking || !a.busy.is_empty();
-        let model = a.state.roles.chat.clone();
-        let today = crate::feed::usage_since(&a.owner, crate::feed::today_start());
-        let (calls, _, _, cost) = crate::feed::totals(&today);
-        Some(
-            div()
-                .flex()
-                .flex_none()
-                .flex_wrap()
-                .items_center()
-                .gap(px(6.))
-                .px(px(S3))
-                .py(px(6.))
-                .bg(t.bar)
-                .border_b_1()
-                .border_color(t.hair)
-                .child(button("jb-new", G_PLUS, "new channel", t, true).on_click(cx.listener(|this, _, _, cx| { this.joma_say("new channel", "", cx); })))
-                .child(button("jb-ch", G_FEED, &format!("channels · {n}"), t, false).on_click(cx.listener(|this, _, window, cx| {
-                    this.feed_ui.channel = None;
-                    this.set_tab(Tab::Feed, window, cx)
-                })))
-                .child(button("jb-run", G_REFRESH, "run all now", t, false).on_click(cx.listener(|this, _, _, cx| { this.joma_say("run all now", "", cx); })))
-                .child(button("jb-usage", Mark::None, "usage", t, false).on_click(cx.listener(|this, _, _, cx| { this.joma_say("usage", "", cx); })))
-                .child(button("jb-model", G_ROBOT, &model, t, false).on_click(cx.listener(|this, _, _, cx| this.open_settings_at(7, cx))))
-                .child(div().flex_1())
-                .when(thinking, |d| d.child(div().text_size(px(t.size - 2.)).text_color(t.magenta).child("working…")))
-                .child(div().text_size(px(t.size - 3.)).text_color(t.muted).child(format!("today: {calls} calls · ≈ ${cost:.2}")))
-                .into_any_element(),
-        )
-    }
-
     /// A card inside a chat: drafts with their buttons, changes, posts sent to a chat.
-    pub(super) fn chat_card(&self, t: &Theme, conv: &str, m: &crate::model::Msg, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(super) fn chat_card(&self, t: &Theme, conv: &str, m: &crate::model::Msg, width: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
         let card: Card = self.feed_ui.card(&m.id, &m.text)?;
-        let width = self.bubble_max.max(260.);
         let el = match card.kind {
             Kind::Draft => {
                 let r = card.recipe.clone().unwrap_or_default();
@@ -656,7 +636,10 @@ impl Joma {
                                 .gap(px(6.))
                                 .pt(px(6.))
                                 .child(button(SharedString::from(format!("d-create-{}", m.id)), G_CHECK, "create", t, true).on_click(cx.listener(move |this, _, _, cx| { this.joma_say("create", &m1, cx); })))
-                                .child(button(SharedString::from(format!("d-edit-{}", m.id)), G_PENCIL, "change it", t, false).on_click(cx.listener(move |this, _, _, cx| this.reply_to(&m2, cx))))
+                                .child(button(SharedString::from(format!("d-edit-{}", m.id)), G_PENCIL, "change it", t, false).on_click(cx.listener(move |this, _, window, cx| {
+                                    this.feed_ui.joma_reply = Some(m2.clone());
+                                    this.joma_panel("", window, cx)
+                                })))
                                 .child(button(SharedString::from(format!("d-try-{}", m.id)), G_REFRESH, "try once, don't post", t, false).on_click(cx.listener(move |this, _, _, cx| { this.joma_say("try", &m3, cx); }))),
                         )
                     })
@@ -738,5 +721,185 @@ impl Joma {
             page = page.child(line(format!("model {m}"), &move |u| u.model.contains(m)));
         }
         page.child(div().text_size(px(t.size - 2.)).text_color(t.muted).child("Costs are at list prices; on a Claude subscription they count against its limits instead."))
+    }
+}
+
+impl Joma {
+    /// The @joma panel on the right of the Feed tab: the channel chat, its buttons, the
+    /// field to write in.
+    fn joma_panel_view(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let Some(a) = self.feed.as_ref() else { return div().into_any_element() };
+        let thinking = a.thinking || !a.busy.is_empty();
+        let model = a.state.roles.chat.clone();
+        let agent = a.state.agent_uri.clone();
+        let today = crate::feed::usage_since(&a.owner, crate::feed::today_start());
+        let (calls, _, _, cost) = crate::feed::totals(&today);
+        let conv = self.model.conversations.get(&a.state.chat).cloned();
+        let mut list = div().id("joma-panel-msgs").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().gap(px(8.)).p(px(S3)).track_scroll(&self.joma_scroll);
+        let width = 300.;
+        if let Some(c) = conv.as_ref() {
+            let skip = c.messages.len().saturating_sub(60);
+            for m in c.messages.iter().skip(skip) {
+                if m.kind == MsgKind::Event {
+                    continue;
+                }
+                let mine = crate::model::bare_uri(&m.author) == self.model.me;
+                let is_joma = !mine && crate::model::bare_uri(&m.author) == agent;
+                let head = div().text_size(px(t.size - 3.)).text_color(if is_joma { t.magenta } else { t.muted }).child(format!("{} · {}", if mine { "you" } else { "@joma" }, when(m.ts)));
+                let body: AnyElement = match self.chat_card(t, &c.id, m, width, cx) {
+                    Some(card) => card,
+                    None => div().max_w(px(width)).p(px(8.)).bg(if mine { t.sent } else { t.raised }).text_color(t.text).text_size(px(t.size - 1.)).child(crate::feed::Card::words(&m.text).to_owned()).into_any_element(),
+                };
+                list = list.child(div().flex().flex_col().gap(px(2.)).when(mine, |d| d.items_end()).child(head).child(body));
+            }
+        }
+        if thinking {
+            list = list.child(div().text_color(t.magenta).text_size(px(t.size - 2.)).child("@joma is working…"));
+        }
+        let reply = self.feed_ui.joma_reply.as_ref().map(|_| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .px(px(S2))
+                .text_size(px(t.size - 2.))
+                .text_color(t.magenta)
+                .child(div().flex_1().child("changing the draft: say what to change"))
+                .child(button("joma-reply-x", G_TIMES, "", t, false).on_click(cx.listener(|this, _, _, cx| {
+                    this.feed_ui.joma_reply = None;
+                    cx.notify()
+                })))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(340.))
+            .border_l_1()
+            .border_color(t.hair)
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .gap(px(6.))
+                    .h(px(44.))
+                    .pl(px(S3))
+                    .pr(px(CLOSE_W))
+                    .border_b_1()
+                    .border_color(t.hair)
+                    .child(div().text_color(t.magenta).child(G_FEED))
+                    .child(div().flex_1().text_color(t.bright).font_weight(FontWeight::BOLD).child("@joma · channels"))
+                    .child(button("joma-close", Mark::None, "hide", t, false).on_click(cx.listener(|this, _, window, cx| this.joma_panel_close(window, cx)))),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(6.))
+                    .px(px(S3))
+                    .py(px(6.))
+                    .border_b_1()
+                    .border_color(t.hair)
+                    .child(button("jp-new", G_PLUS, "new channel", t, true).on_click(cx.listener(|this, _, _, cx| {
+                        this.joma_say("new channel", "", cx);
+                    })))
+                    .child(button("jp-run", G_REFRESH, "run all", t, false).on_click(cx.listener(|this, _, _, cx| {
+                        this.joma_say("run all now", "", cx);
+                    })))
+                    .child(button("jp-usage", Mark::None, "usage", t, false).on_click(cx.listener(|this, _, _, cx| {
+                        this.joma_say("usage", "", cx);
+                    })))
+                    .child(button("jp-model", G_ROBOT, &model, t, false).on_click(cx.listener(|this, _, _, cx| this.open_settings_at(7, cx))))
+                    .child(div().text_size(px(t.size - 3.)).text_color(t.muted).child(format!("today {calls} calls · ${cost:.2}"))),
+            )
+            .child(list)
+            .children(reply)
+            .child(div().flex_none().p(px(S2)).border_t_1().border_color(t.hair).child(self.input.clone()))
+            .into_any_element()
+    }
+
+    /// The live chat in Chats: its threads on the left, the open one on the right.
+    pub(super) fn live_body(&mut self, t: &Theme, conv: &crate::model::Conversation, cx: &mut Context<Self>) -> AnyElement {
+        let threads = self.live_threads();
+        let root = self.live_root();
+        let thinking = self.feed.as_ref().is_some_and(|a| a.thinking);
+        let mut side = div().id("live-threads").flex().flex_col().flex_none().w(px(220.)).border_r_1().border_color(t.hair).overflow_y_scroll().py(px(S1));
+        side = side.child(
+            div()
+                .id("live-new")
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .px(px(S3))
+                .h(px(34.))
+                .cursor_pointer()
+                .text_color(if root.is_none() { t.accent } else { t.bright })
+                .when(root.is_none(), |d| d.bg(t.raised))
+                .hover(|d| d.bg(t.raised))
+                .child(G_PLUS)
+                .child("new thread")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.feed_ui.live_thread = None;
+                    this.focus_composer = true;
+                    cx.notify()
+                })),
+        );
+        for (id, title, ts) in &threads {
+            let on = root.as_deref() == Some(id.as_str());
+            let id2 = id.clone();
+            side = side.child(
+                div()
+                    .id(SharedString::from(format!("live-t-{id}")))
+                    .flex()
+                    .flex_col()
+                    .px(px(S3))
+                    .py(px(5.))
+                    .cursor_pointer()
+                    .when(on, |d| d.bg(t.raised))
+                    .hover(|d| d.bg(t.raised))
+                    .child(div().truncate().text_color(if on { t.accent } else { t.bright }).child(title.clone()))
+                    .child(div().text_size(px(t.size - 3.)).text_color(t.muted).child(when(*ts)))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.feed_ui.live_thread = Some(id2.clone());
+                        this.pinned_bottom = true;
+                        this.focus_composer = true;
+                        cx.notify()
+                    })),
+            );
+        }
+        let main: AnyElement = match root.as_ref() {
+            Some(r) => {
+                let mut shown = conv.clone();
+                shown.messages.retain(|m| m.id == *r || m.reply_to.as_deref() == Some(r.as_str()));
+                let msgs = self.messages(t, &shown, cx);
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_w(px(0.))
+                    .min_h(px(0.))
+                    .child(msgs)
+                    .when(thinking, |d| d.child(div().px(px(S3)).py(px(4.)).text_size(px(t.size - 2.)).text_color(t.magenta).child("@joma is thinking…")))
+                    .into_any_element()
+            }
+            None => div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .items_center()
+                .justify_center()
+                .gap(px(S2))
+                .p(px(24.))
+                .child(div().text_color(t.magenta).child(G_FEED.sized(32.)))
+                .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child("Ask @joma"))
+                .child(div().max_w(px(440.)).text_color(t.muted).text_size(px(t.size - 1.)).child(
+                    "A question, a topic, “tell me the story of…”: it searches and reads the web, answers with its sources, and tells a story with links and Wikipedia terms when there is one. Each question starts a thread; follow-ups stay in it.",
+                ))
+                .into_any_element(),
+        };
+        div().flex().flex_1().min_w(px(0.)).min_h(px(0.)).child(side).child(main).into_any_element()
     }
 }

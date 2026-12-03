@@ -294,28 +294,4 @@ impl Joma {
         };
         self.two_columns(t, list, details)
     }
-
-    pub(super) fn settings_agents(&self, t: &Theme, v: &SettingsView, cx: &mut Context<Self>) -> gpui::Div {
-        let agents = [("claude", "Claude", "Claude Code through ACP"), ("codex", "Codex", "Codex through ACP")];
-        let pick = v.pick.clone().filter(|p| agents.iter().any(|a| a.0 == p)).unwrap_or_else(|| "claude".into());
-        let mut list = div().child(div().px(px(S2)).child(Self::heading(t, "agents")));
-        for (key, name, _) in agents {
-            list = list.child(
-                self.pick_row(t, SharedString::from(format!("set-agent-{key}")), key.into(), pick == key, cx)
-                    .child(div().flex_none().text_color(t.muted).child(G_ROBOT))
-                    .child(div().flex_1().text_color(if pick == key { t.accent } else { t.text }).child(name))
-                    .child(div().text_size(px(t.size - 2.5)).text_color(t.muted).child("planned")),
-            );
-        }
-        list = list.child(div().flex().px(px(S2)).py(px(S1)).child(button("agent-new", G_PLUS, "new agent", t, false).on_click(cx.listener(|this, _, _, cx| {
-            this.show_flash("agents are not built yet: the discussion document says how they could work", cx);
-        }))));
-        let (_, name, what) = agents.iter().find(|a| a.0 == pick).copied().unwrap_or(agents[0]);
-        let details = div()
-            .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(name))
-            .child(div().text_size(px(t.size - 2.)).text_color(t.muted).child(format!("{what} · its own Jami account · not built yet")))
-            .child(div().text_color(t.text).child("An agent gets a Jami account of its own: you chat with it like with a contact, and Joma runs it on this machine through ACP. Its settings (what it may read and run, which folders, who may talk to it) will be here."))
-            .child(div().text_size(px(t.size - 2.)).text_color(t.muted).child("See docs/discussions/2026-10-31-agents.qmd."));
-        self.two_columns(t, list, details)
-    }
 }

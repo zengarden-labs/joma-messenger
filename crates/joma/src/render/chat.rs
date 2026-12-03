@@ -509,6 +509,7 @@ impl Joma {
     /// The conversation as bubbles: ours on the right on the accent's tint, the others'
     /// on the left; what happened (joined, a call) as a quiet centred line.
     pub(super) fn messages(&self, t: &Theme, conv: &Conversation, cx: &mut Context<Self>) -> AnyElement {
+        let live = self.is_joma_live(&conv.id);
         let mut list = div().id("messages").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().track_scroll(&self.messages_scroll).px(px(14.)).py(px(S2));
         let group = conv.peers.len() > 1;
         let mut last_day = None;
@@ -583,7 +584,7 @@ impl Joma {
             }
             // A card of the feed (@joma's drafts and reports, a post someone sent).
             if m.kind == MsgKind::Card {
-                if let Some(card) = self.chat_card(t, &conv.id, m, cx) {
+                if let Some(card) = self.chat_card(t, &conv.id, m, self.bubble_max.max(260.), cx) {
                     let who_line = div().text_size(px(t.size - 3.)).text_color(t.muted).child(format!("{who} · {hm}"));
                     list = list.child(div().flex().flex_col().gap(px(2.)).py(px(4.)).when(me, |d| d.items_end()).child(who_line).child(card));
                     continue;
@@ -612,7 +613,8 @@ impl Joma {
                 .when(is_text && !m.deleted, |d| d.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.toggle_msg_actions(&id_click, cx))))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| this.toggle_msg_actions(&id_right, cx)))
                 // What it answers, quoted.
-                .when_some(m.reply_to.clone(), |d, parent| {
+                // In the live chat every message answers its thread's first: no quote.
+                .when_some(m.reply_to.clone().filter(|_| !live), |d, parent| {
                     let quoted = conv.messages.iter().find(|o| o.id == parent);
                     let (whom, what) = match quoted {
                         Some(o) => (
@@ -902,6 +904,8 @@ impl Joma {
             }
             if self.conv_files_open(&conv.id) {
                 self.conv_files_panel(t, &conv, cx)
+            } else if self.is_joma_live(&conv.id) {
+                self.live_body(t, &conv, cx)
             } else {
                 self.messages(t, &conv, cx)
             }
@@ -931,7 +935,6 @@ impl Joma {
                 d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(accent_bg)).on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| this.attach(paths.paths().to_vec(), cx)))
             })
             .child(header)
-            .children(self.joma_board(t, &conv, cx))
             .children(self.github_moved(t, &conv, cx))
             .children(self.share_offer_card(t, &conv, cx))
             .when_some(call_panel, |d, p| d.child(p))

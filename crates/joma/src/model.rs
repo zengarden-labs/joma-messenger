@@ -210,6 +210,11 @@ impl Conversation {
         self.description.starts_with(crate::feed::agent::CHANNEL_DESC)
     }
 
+    /// @joma's own conversations (a channel, the live chat): not a one-to-one chat with it.
+    pub fn is_joma(&self) -> bool {
+        self.is_channel() || self.description.starts_with(crate::feed::agent::LIVE_DESC)
+    }
+
     /// A channel's owner, as its description names them.
     pub fn channel_owner(&self) -> Option<&str> {
         self.description.split(" · ").nth(1).filter(|u| u.len() == 40 && u.chars().all(|c| c.is_ascii_hexdigit()))
@@ -526,7 +531,7 @@ impl Model {
     pub fn conversation_with(&self, peer: &str) -> Option<&Conversation> {
         let peer = bare_uri(peer);
         // A feed channel has one other member too (@joma), but it is not a chat with it.
-        self.conversations.values().filter(|c| c.peers.len() == 1 && c.peers[0] == peer && !c.is_channel()).max_by_key(|c| {
+        self.conversations.values().filter(|c| c.peers.len() == 1 && c.peers[0] == peer && !c.is_joma()).max_by_key(|c| {
             let said = c.messages.iter().rev().find(|m| m.kind == MsgKind::Text).map_or(0, |m| m.ts);
             (!c.request, said, c.last_ts(), c.id.clone())
         })
@@ -534,7 +539,7 @@ impl Model {
 
     /// A one-to-one conversation shadowed by another with the same peer.
     pub fn is_duplicate(&self, c: &Conversation) -> bool {
-        c.peers.len() == 1 && !c.is_channel() && self.conversation_with(&c.peers[0]).is_some_and(|b| b.id != c.id)
+        c.peers.len() == 1 && !c.is_joma() && self.conversation_with(&c.peers[0]).is_some_and(|b| b.id != c.id)
     }
 
     /// Find a conversation by id, title or a member's name or URI.
@@ -546,7 +551,7 @@ impl Model {
         self.conversations.values().find(|c| {
             !self.is_duplicate(c)
                 && (c.title.to_lowercase() == q
-                    || !c.is_channel() && c.peers.iter().any(|p| p == bare_uri(query) || self.name_of(p).to_lowercase() == q))
+                    || !c.is_joma() && c.peers.iter().any(|p| p == bare_uri(query) || self.name_of(p).to_lowercase() == q))
         })
     }
 

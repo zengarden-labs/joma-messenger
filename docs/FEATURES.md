@@ -351,8 +351,9 @@ goes on. `joma watch-together <to> <url>` starts one from the command line.
 ## Feed and @joma
 A second tab, under Chats (Ctrl+2): channels run by **@joma**, an agent on this computer.
 Set it up once (the Feed tab or Settings › @joma): it gets a Jami account of its own (no
-username; others see it as "joma · <your name>") and its chat is pinned on top of Chats. Tell it what to follow, or press
-**new channel**: it answers with a draft (what it looks for, what it skips, the sources,
+username; others see it as "joma · <your name>"). Channels are made in the Feed tab: **new
+channel**, a channel's **change**, or **@joma** in the header open its chat in the right
+panel. Tell it what to follow: it answers with a draft (what it looks for, what it skips, the sources,
 the times) and three buttons: **create**, **change it**, **try once, don't post**.
 
 A channel looks through Hacker News, Reddit, YouTube channels, blogs (RSS), GitHub
@@ -363,10 +364,15 @@ brings several sources together, with Wikipedia links for terms. 👍 and 👎 t
 right; write **@joma** there to ask why, to find more, or to say what to show less of:
 recipe changes show as a line with **undo**. **send to…** puts a card in a chat.
 
+**joma**, pinned on top of Chats, is @joma's live chat: ask about anything and it answers
+with its sources, or with a story card (links, Wikipedia terms) when there is one. Each
+question starts a thread (the list on the left, **new thread** on top); follow-ups stay in
+it. `joma feed ask` and `joma feed threads` do the same from the command line.
+
 The Feed tab lists All channels, yours (a switch turns one off: it stops running) and
 those you follow. A channel's page shows its posts and its recipe (**edit** opens it as a
-file; saving it changes the channel); **invite** lets a contact follow it. The @joma chat's
-board: new channel, channels, run all now, usage, the model. Settings › @joma: the model
+file; saving it changes the channel); **invite** lets a contact follow it. The panel's buttons:
+new channel, run all, usage, the model. Settings › @joma: the model
 for each role (scout, writer, chat: haiku, sonnet, opus) and the usage per channel and
 model. @joma thinks with Claude Code, installed and signed in here: runs count against that
 account. `joma feed` drives all of it.
@@ -532,6 +538,9 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.6.0.dev3 (2026-12-03): @joma's channel chat moved into the Feed tab's right panel
+  (new channel, change, @joma); Chats has its live chat instead, with threads: ask about
+  a topic, get an answer with sources or a story card; `joma feed ask`, `joma feed threads`.
 - 0.6.0.dev2 (2026-12-03): @joma is named after its owner ("joma · Dario"), so two people's
   @joma differ; comments still call it with @joma.
 - 0.6.0.dev1 (2026-12-03): the Feed tab and @joma (discussion 2026-12-03-feed): channels

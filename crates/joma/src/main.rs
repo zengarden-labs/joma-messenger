@@ -123,7 +123,11 @@ const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); -
        joma feed setup           set up @joma, the agent that runs your channels
        joma feed posts [channel] [-n N] [--json]
                                  the newest posts (all channels that are on, or one)
-       joma feed say <text>      write to @joma (\"new channel\", \"run all now\", anything)
+       joma feed say <text>      write to @joma about channels (\"new channel\", \"run all now\", …)
+       joma feed ask [--in <thread>] <text>
+                                 ask @joma in its live chat: a new thread, or in one
+       joma feed threads [--json]
+                                 the live chat's threads
        joma feed run <channel|all>
                                  run a channel now
        joma feed on|off <channel>
@@ -348,6 +352,9 @@ fn cli(args: &[String]) -> Option<i32> {
                     Request::Feed { what: "posts".into(), arg: (!ch.is_empty()).then(|| ch.join(" ")), text: n, json }
                 }
                 Some("say") if rest.len() >= 2 => Request::Feed { what: "say".into(), arg: None, text: joined(1), json },
+                Some("threads") => Request::Feed { what: "threads".into(), arg: None, text: None, json },
+                Some("ask") if rest.len() >= 4 && rest[1] == "--in" => Request::Feed { what: "ask".into(), arg: Some(rest[2].clone()), text: joined(3), json },
+                Some("ask") if rest.len() >= 2 => Request::Feed { what: "ask".into(), arg: None, text: joined(1), json },
                 Some(w @ ("run" | "on" | "off")) if rest.len() >= 2 => Request::Feed { what: w.into(), arg: joined(1), text: None, json },
                 Some(w @ ("comment" | "react")) if rest.len() >= 3 => Request::Feed { what: w.into(), arg: Some(rest[1].clone()), text: joined(2), json },
                 Some("model") if rest.len() == 3 => Request::Feed { what: "model".into(), arg: Some(rest[1].clone()), text: Some(rest[2].clone()), json },

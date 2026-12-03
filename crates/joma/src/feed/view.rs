@@ -16,6 +16,15 @@ pub struct FeedUi {
     pub channel: Option<String>,
     /// "invite" is open on the channel's page.
     pub inviting: bool,
+    /// The @joma panel (its channel chat) is open on the right.
+    pub joma_open: bool,
+    /// The next message in the panel answers this one (a draft to change).
+    pub joma_reply: Option<String>,
+    /// The live chat's open thread (its first message); `Some("")`: the newest, just
+    /// asked; `None`: a new thread.
+    pub live_thread: Option<String>,
+    /// Messages the @joma panel showed last (it follows the newest).
+    pub joma_seen: usize,
     /// Only what we liked.
     pub liked: bool,
     /// The comments shown on the right: (conversation, card message).
@@ -171,7 +180,7 @@ impl Joma {
     pub fn feed_select(&mut self, channel: Option<String>, cx: &mut Context<Self>) {
         self.feed_ui.channel = channel;
         self.feed_ui.thread = None;
-        if self.mode == Mode::Comment {
+        if self.mode == Mode::Comment && !self.feed_ui.joma_open {
             self.mode = Mode::Chat;
             self.configure_inputs(cx);
         }
@@ -194,6 +203,7 @@ impl Joma {
     pub fn feed_thread(&mut self, conv: &str, msg: &str, window: &mut Window, cx: &mut Context<Self>) {
         let same = self.feed_ui.thread.as_ref().is_some_and(|(c, m)| c == conv && m == msg);
         self.feed_ui.thread = if same { None } else { Some((conv.to_owned(), msg.to_owned())) };
+        self.feed_ui.joma_open = false;
         if self.feed_ui.thread.is_some() {
             self.set_mode(Mode::Comment, window, cx);
         } else if self.mode == Mode::Comment {
@@ -375,9 +385,68 @@ impl Joma {
         ok
     }
 
-    /// Is this the @joma chat?
+    /// Is this the @joma chat (channels)?
     pub fn is_joma_chat(&self, conv: &str) -> bool {
         self.feed.as_ref().is_some_and(|a| !a.state.chat.is_empty() && a.state.chat == conv)
+    }
+
+    /// Is this @joma's live chat?
+    pub fn is_joma_live(&self, conv: &str) -> bool {
+        self.feed.as_ref().is_some_and(|a| !a.state.live.is_empty() && a.state.live == conv)
+    }
+
+    /// The live chat's threads: (first message id, its title, newest activity), newest first.
+    pub fn live_threads(&self) -> Vec<(String, String, i64)> {
+        let Some(c) = self.feed.as_ref().and_then(|a| self.model.conversations.get(&a.state.live)) else { return vec![] };
+        let mut v: Vec<(String, String, i64)> = c
+            .messages
+            .iter()
+            .filter(|m| m.reply_to.is_none() && crate::model::bare_uri(&m.author) == self.model.me && m.kind == MsgKind::Text && !m.deleted)
+            .map(|m| {
+                let last = c.messages.iter().filter(|r| r.reply_to.as_deref() == Some(m.id.as_str())).map(|r| r.ts).max().unwrap_or(m.ts);
+                let title: String = m.text.lines().next().unwrap_or("").chars().take(48).collect();
+                (m.id.clone(), title, last)
+            })
+            .collect();
+        v.sort_by(|a, b| b.2.cmp(&a.2));
+        v
+    }
+
+    /// The open thread's first message (`Some("")` resolves to the newest thread).
+    pub fn live_root(&self) -> Option<String> {
+        match self.feed_ui.live_thread.as_deref() {
+            None => None,
+            Some("") => self.live_threads().into_iter().max_by_key(|t| t.2).map(|t| t.0),
+            Some(id) => Some(id.to_owned()),
+        }
+    }
+
+    /// Open the @joma panel in the Feed tab; `prefill` starts the message.
+    pub fn joma_panel(&mut self, prefill: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tab != crate::app::Tab::Feed {
+            self.set_tab(crate::app::Tab::Feed, window, cx);
+        }
+        self.feed_ui.joma_open = true;
+        self.feed_ui.joma_seen = 0;
+        self.feed_ui.thread = None;
+        self.set_mode(Mode::JomaChat, window, cx);
+        if !prefill.is_empty() {
+            let p = prefill.to_owned();
+            self.input.update(cx, |c, cx| c.set_text(&p, cx));
+        }
+        if let Some(chat) = self.feed.as_ref().map(|a| a.state.chat.clone()) {
+            self.mark_read_pub(&chat);
+        }
+        cx.notify();
+    }
+
+    pub fn joma_panel_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.feed_ui.joma_open = false;
+        self.feed_ui.joma_reply = None;
+        if self.mode == Mode::JomaChat {
+            self.set_mode(Mode::Chat, window, cx);
+        }
+        cx.notify();
     }
 }
 
@@ -496,6 +565,24 @@ impl Joma {
                     return Reply::Text { text: serde_json::to_string(&week).unwrap_or_default() };
                 }
                 Reply::Text { text: a.usage_text() }
+            }
+            "ask" => {
+                // `arg`: the thread to ask in (its first message), or none for a new one.
+                let Some(live) = self.feed.as_ref().map(|a| a.state.live.clone()).filter(|l| self.model.conversations.get(l).is_some_and(|c| !c.request)) else {
+                    return err("@joma's live chat is not ready");
+                };
+                match joma_jami::send_message(&self.model.account, &live, text, arg) {
+                    Ok(()) => Reply::Text { text: "asked @joma".into() },
+                    Err(e) => err(&e.to_string()),
+                }
+            }
+            "threads" => {
+                let v = self.live_threads();
+                if json {
+                    let rows: Vec<_> = v.iter().map(|(id, title, ts)| json!({"id": id, "title": title, "ts": ts})).collect();
+                    return Reply::Text { text: serde_json::to_string(&rows).unwrap_or_default() };
+                }
+                Reply::Text { text: if v.is_empty() { "no threads".into() } else { v.iter().map(|(id, t, _)| format!("{id}  {t}")).collect::<Vec<_>>().join("\n") } }
             }
             "invite" => {
                 let Some(id) = self.feed.as_ref().and_then(|a| a.state.find(arg)).map(|c| c.id.clone()) else { return err("no such channel of yours") };

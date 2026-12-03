@@ -158,7 +158,8 @@ pub enum Request {
     /// (`arg`: a channel), `run` (`arg`: a channel or `all`), `on` / `off` (`arg`),
     /// `say` (`text` to @joma), `comment` (`arg`: a post id, `text`), `react` (`arg`: a
     /// post id, `text`: the emoji), `usage`, `model` (`arg`: role, `text`: model),
-    /// `invite` (`arg`: a channel, `text`: a contact).
+    /// `invite` (`arg`: a channel, `text`: a contact), `ask` (`text` in the live chat,
+    /// `arg`: a thread), `threads`.
     Feed {
         what: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]

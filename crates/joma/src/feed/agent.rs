@@ -26,6 +26,8 @@ pub enum Done {
     Run { channel: String, out: RunOut, dry: Option<String> },
     /// The chat model answered the owner's message `to`.
     Chat { to: String, value: Result<Value>, usage: Option<Usage> },
+    /// The live chat's model answered in thread `root`.
+    Live { root: String, value: Result<Value>, usage: Option<Usage> },
     /// The chat model answered a comment (`to`) on card `card` of `channel`.
     Comment { channel: String, card: String, to: String, value: Result<Value>, usage: Option<Usage> },
     /// Lines learned from reactions.
@@ -48,6 +50,9 @@ pub struct Agent {
     cards: HashMap<String, (String, Card)>,
     /// The chat's latest messages, oldest first: (from the owner, text).
     chat_log: Vec<(bool, String)>,
+    /// The live chat's threads: root message → its messages, oldest first.
+    threads: HashMap<String, Vec<(bool, String)>>,
+    live_asked: bool,
     /// Messages already handled (a message can arrive twice).
     handled: HashSet<String>,
     contact_asked: bool,
@@ -61,6 +66,8 @@ pub struct Agent {
 
 /// A channel conversation says so in its description.
 pub const CHANNEL_DESC: &str = "joma channel";
+/// So does the live chat.
+pub const LIVE_DESC: &str = "joma live";
 
 impl Agent {
     /// @joma for `owner` if it was set up here.
@@ -77,6 +84,8 @@ impl Agent {
             thinking: false,
             cards: HashMap::new(),
             chat_log: vec![],
+            threads: HashMap::new(),
+            live_asked: false,
             handled: HashSet::new(),
             contact_asked: false,
             loaded: false,
@@ -153,9 +162,29 @@ impl Agent {
             }
             return;
         }
+        // The live chat (also for @joma set up before it existed).
+        if self.state.live.is_empty() && !self.live_asked {
+            self.live_asked = true;
+            match joma_jami::start_conversation(&agent) {
+                Ok(conv) => {
+                    let mut infos = joma_jami::Details::new();
+                    infos.insert("title".into(), "joma".into());
+                    infos.insert("description".into(), format!("{LIVE_DESC} · {}", self.state.owner_uri));
+                    let _ = joma_jami::update_conversation_infos(&agent, &conv, &infos);
+                    let _ = joma_jami::add_member(&agent, &conv, &self.state.owner_uri);
+                    self.state.live = conv.clone();
+                    self.save();
+                    let _ = joma_jami::send_message(&agent, &conv, "Ask me anything: a question, a topic, “tell me the story of…”. Each question starts a thread; I answer with sources, and with a story when there is one to tell.", "");
+                }
+                Err(e) => self.error = Some(format!("@joma could not start its live chat: {e:#}")),
+            }
+        }
         if !self.loaded {
             self.loaded = true;
             let _ = joma_jami::load_conversation(&agent, &self.state.chat, "", 30);
+            if !self.state.live.is_empty() {
+                let _ = joma_jami::load_conversation(&agent, &self.state.live, "", 300);
+            }
             for c in self.state.channels.clone() {
                 let _ = joma_jami::load_conversation(&agent, &c.id, "", 200);
             }
@@ -237,6 +266,16 @@ impl Agent {
                 self.chat_log.remove(0);
             }
         }
+        if conversation == self.state.live && m.kind == "text/plain" && !text.is_empty() {
+            let reply = m.body.get("reply-to").cloned().unwrap_or_default();
+            let root = if reply.is_empty() { m.id.clone() } else { reply };
+            let line = Card::decode(text).map(|c| format!("[story: {}] {}", c.title, c.summary)).unwrap_or_else(|| text.to_owned());
+            let t = self.threads.entry(root).or_default();
+            t.push((author == self.state.owner_uri, line));
+            if t.len() > 30 {
+                t.remove(0);
+            }
+        }
         if author == self.state.agent_uri {
             if let Some(c) = Card::decode(text) {
                 if let (Kind::Draft, Some(r)) = (c.kind, c.recipe.clone()) {
@@ -262,6 +301,13 @@ impl Agent {
         if conversation == self.state.chat {
             if author == self.state.owner_uri {
                 self.chat(&m.id, &text, &reply_to);
+            }
+            return;
+        }
+        if conversation == self.state.live {
+            if author == self.state.owner_uri {
+                let root = if reply_to.is_empty() { m.id.clone() } else { reply_to };
+                self.live(&root);
             }
             return;
         }
@@ -625,6 +671,93 @@ impl Agent {
         self.post(id, &change.encode(), to);
     }
 
+    // ---- The live chat --------------------------------------------------------------
+
+    /// A question in thread `root` of the live chat: answered there, with a story card
+    /// when several sources tell one.
+    fn live(&mut self, root: &str) {
+        let live = self.state.live.clone();
+        if !llm::available() {
+            return self.post(&live, "I need Claude Code on this computer to think (installed and signed in).", root);
+        }
+        let thread = self.threads.get(root).cloned().unwrap_or_default();
+        let mut prompt = String::from(
+            "You are @joma in the Joma messenger, the owner's live chat: they ask about a topic and you answer like a \
+             knowledgeable friend who reads the web: search and read pages when the question needs facts or news. Give \
+             the substance in a few short paragraphs, then the pages you used in `sources`. When the question is about \
+             a topic with a story (what happened, why, how it developed) and you used two or more sources, set `story` \
+             with a title, and add `wiki`: terms a reader may not know with their Wikipedia URL. Answer in the language \
+             of the question.\n\nThe thread so far:\n",
+        );
+        for (mine, line) in &thread {
+            prompt += &format!("{}: {}\n", if *mine { "owner" } else { "@joma" }, line);
+        }
+        let model = self.state.roles.chat.clone();
+        let (tx, root) = (self.tx.clone(), root.to_owned());
+        self.thinking = true;
+        std::thread::spawn(move || {
+            let r = llm::call(Role::Chat, &model, &prompt, &live_schema(), true);
+            let (value, usage) = match r {
+                Ok(a) => (Ok(a.value), Some(a.usage)),
+                Err(e) => (Err(e), None),
+            };
+            tx(Done::Live { root, value, usage });
+        });
+    }
+
+    fn live_done(&mut self, root: &str, value: Result<Value>, usage: Option<Usage>) {
+        self.thinking = false;
+        if let Some(mut u) = usage {
+            u.channel = "live".into();
+            super::log_usage(&self.owner, &u);
+        }
+        let live = self.state.live.clone();
+        let v = match value {
+            Ok(v) => v,
+            Err(e) => return self.post(&live, &format!("I could not answer: {e:#}"), root),
+        };
+        let answer = v["answer"].as_str().unwrap_or("").trim().to_owned();
+        let links: Vec<super::Link> = v["sources"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|s| {
+                let url = s["url"].as_str()?.to_owned();
+                url.starts_with("http").then(|| super::Link { title: s["title"].as_str().unwrap_or(&url).to_owned(), url, kind: String::new() })
+            })
+            .collect();
+        let title = v["story"].as_str().unwrap_or("").trim().to_owned();
+        if !title.is_empty() && links.len() >= 2 {
+            let wiki: Vec<super::Link> = v["wiki"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|s| {
+                    let url = s["url"].as_str()?.to_owned();
+                    url.contains("wikipedia.org").then(|| super::Link { title: s["title"].as_str().unwrap_or(&url).to_owned(), url, kind: String::new() })
+                })
+                .collect();
+            let image = links.first().and_then(|l| super::sources::page_image(&l.url)).unwrap_or_default();
+            let card = Card {
+                kind: Kind::Story,
+                title,
+                url: links[0].url.clone(),
+                source: super::Source { kind: "story".into(), name: "@joma".into() },
+                image,
+                summary: answer,
+                links,
+                wiki,
+                ..Default::default()
+            };
+            return self.post(&live, &card.encode(), root);
+        }
+        let mut text = answer;
+        for l in links.iter().take(6) {
+            text += &format!("\n· {} {}", l.title, l.url);
+        }
+        self.post(&live, if text.is_empty() { "…" } else { &text }, root);
+    }
+
     // ---- Comments -----------------------------------------------------------------
 
     fn comment(&mut self, channel: &str, to: &str, card_id: &str, text: &str, card: Option<Card>) {
@@ -705,6 +838,7 @@ impl Agent {
         match d {
             Done::Run { channel, out, dry } => self.run_done(&channel, out, dry),
             Done::Chat { to, value, usage } => self.chat_done(&to, value, usage),
+            Done::Live { root, value, usage } => self.live_done(&root, value, usage),
             Done::Comment { channel, card, to, value, usage } => self.comment_done(&channel, &card, &to, value, usage),
             Done::Learned { channel, lines, usage } => {
                 for mut u in usage {
@@ -771,6 +905,14 @@ fn recipe_schema() -> Value {
         "times":{"type":"array","items":{"type":"string"}},
         "max_posts":{"type":"integer"},"include_old":{"type":"boolean"}},
         "required":["name","prompt","looks_for","skips","sources","times","max_posts"]})
+}
+
+fn live_schema() -> Value {
+    let link = json!({"type":"object","properties":{"title":{"type":"string"},"url":{"type":"string"}},"required":["url"]});
+    json!({"type":"object","properties":{
+        "answer":{"type":"string"},"sources":{"type":"array","items":link},
+        "story":{"type":"string"},"wiki":{"type":"array","items":link}},
+        "required":["answer"]})
 }
 
 fn comment_schema() -> Value {
