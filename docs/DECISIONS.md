@@ -83,6 +83,12 @@
 - D-28 Reddit without its API key is refused from some places: those sources become web
   searches; Joma does not pose as a browser. (2026-12-03.)
 
+- D-29 One phone app (discussion 2026-12-04-mobile-flutter, proposed): Flutter screens for
+  Android and iOS on Joma's Rust crates (shared with the desktop, through
+  flutter_rust_bridge); calls, video, push and background as small native plugins; iOS
+  built on Linux with omarchy-apple-dev's Flutter route. (User, 2026-12-04: same crates,
+  one interface.)
+
 ## Decided
 
 - D-1 Joma is a Jami client: libjami in process, same data as the Jami app, one at a time.

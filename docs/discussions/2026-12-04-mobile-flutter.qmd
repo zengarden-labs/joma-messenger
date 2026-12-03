@@ -1,0 +1,125 @@
+---
+title: "One phone app: Flutter screens on a shared Rust core"
+date: 2026-12-04
+lang: en
+---
+
+# How to read
+
+Under each question there is a `- [ ] A:` line: tick it to agree, add a detail, or leave
+it unticked and write to change the proposal.
+
+**The request** (user, 2026-12-03/04, in chat): Diego is building the iOS app from scratch
+(SwiftUI on libjami, branch `ios-app`); Android is Jami Android reskinned. The user wants
+the same crates everywhere (no feature written twice) and **one interface** for both
+phones: the screens in Flutter, so features and interface move together on Android and
+iOS, with what Flutter cannot do written natively in Kotlin or Swift.
+
+**What changed since one-joma (2026-11-27)**: question 4 there kept native screens per
+platform and shared Rust through UniFFI; question 6 put iOS after Android because it
+needed a Mac. Diego's work showed that libjami and an app build for the iPhone from Linux
+(xtool, omarchy-apple-dev), and omarchy-apple-dev also builds **Flutter apps for iOS on
+Linux** (its `flutter/` folder, PR #7, merged 2026-10-08).
+
+What that Flutter route gives, from its README: Dart's iOS compiler (`gen_snapshot`) built
+from source on Linux at the Dart revision Flutter pins (`flutter/setup.sh`, about 7 GB and
+12 minutes once per Flutter version); the Runner and the plugins built as one SwiftPM
+package; tested with Flutter 3.47.6. Limits: **release builds only** on iOS (no debug, no
+hot reload on the iPhone), no simulator, app extensions not supported yet, entitlements
+beyond the defaults untested. Swift plugins with a `Package.swift` work; linking our own
+static C++ library (libjami) into a plugin is not described there and is the first thing to
+prove.
+
+**The architecture**
+
+# 1. Flutter for the screens of both phones
+
+One Flutter app (`mobile/`) draws every screen on Android and iOS: chats, conversation,
+cards and feed, contacts, files, settings, the call screen. It uses Joma's own widgets in
+the desktop's look and Omarchy's themes, not Material on one phone and Cupertino on the
+other. A feature's screen is written once, in Dart. It replaces the reskinned Jami Android
+and the SwiftUI screens once it passes the daily bar (question 6).
+
+- [ ] A:
+
+# 2. Joma's logic in Rust crates, shared with the desktop
+
+What is Joma's and not a screen moves into crates the desktop already uses or splits out:
+`joma-jami` (libjami through the same shim, which the iOS bridge already compiles), a
+`joma-core` with the conversation model's rules (message kinds, titles, names, unread),
+cards, recipes and channels, themes, the GitHub backup and identity. The Flutter app calls
+them through **flutter_rust_bridge** (Dart has no official UniFFI). The phone runs the same
+code as the desktop: a card, a recipe or a message rule is written once in Rust and tested
+with `cargo test`. Today the card format exists three times (Rust, `JomaCards.kt`, and
+next Swift); it would exist once.
+
+- [ ] A:
+
+# 3. What stays native
+
+Written once per platform, as Flutter plugins in `mobile/plugins/`, each small:
+
+- **calls**: CallKit (iOS) and ConnectionService (Android), the audio session (earpiece,
+  headset, loudspeaker), ringing;
+- **video**: libjami's frames into a Flutter texture, the camera into libjami;
+- **push and background**: Apple's push (a paid account, one-joma question 5) and
+  UnifiedPush or Android's service with the reconnect watchdog of dev10;
+- **libjami's phone hooks**: the app's folders and the device name (`jami_bridge.cpp`).
+
+Diego's `Calls.swift`, `Camera.swift`, `audio.cpp` and `video.cpp` become the iOS side of
+these plugins; Android's side comes from what Jami Android does today. Pickers, sharing,
+notifications use existing Flutter plugins where they fit.
+
+- [ ] A:
+
+# 4. The desktop stays as it is
+
+The desktop keeps its Rust interface (GPUI, the bar panel, screen sharing, Hyprland). It
+shares the crates of question 2 with the phones, not the screens. Flutter on the Linux
+desktop is not proposed.
+
+- [ ] A:
+
+**Building and working**
+
+# 5. How it is built and tested
+
+- **Android**: Flutter's own tooling on Linux, hot reload on the emulator
+  (`android/tools/emulator.sh`) and on the Pixel; libjami for Android built by a script like
+  `ios/build.sh` from the same daemon pin (`android/jami.env`).
+- **iOS**: omarchy-apple-dev's Flutter route, pinned to one Flutter version for both
+  phones; release builds installed with xtool. Day to day, features are made with hot
+  reload on Android and checked on the iPhone with a release build.
+- The Rust crates: `cargo-ndk` for Android, `aarch64-apple-ios` for iOS, built outside the
+  repository like everything else.
+
+- [ ] A:
+
+# 6. The move, without breaking the phones in use
+
+Android 0.1.x (Jami Android reskinned) stays the phone app in daily use, with fixes only,
+until the Flutter app reaches the daily bar: restore, chats, messages, files, voice
+messages, cards and feed, notifications that arrive, calls. Diego's SwiftUI app stops
+growing new screens; its native parts move into the plugins of question 3. The app id stays
+`io.github.dzanaga.joma` on both.
+
+- [ ] A:
+
+# 7. First step: prove the risky parts
+
+Before any screen: a Flutter app that starts libjami **through the Rust crates** on the
+Android emulator and on the iPhone, restores an account from the GitHub backup and shows
+the chat list with one text message sent and received. It answers the two open questions:
+whether libjami (static, with all its contribs) links into the iOS app through a plugin on the
+Linux route, and whether flutter_rust_bridge builds there. If iOS fails, the fallback is
+keeping SwiftUI on iOS over the same Rust crates (UniFFI) until it works.
+
+- [ ] A:
+
+# 8. Who does what
+
+Proposal: Diego leads the iOS build and the native plugins on iOS (he knows that stack
+now); the Rust crates and the Android side here; the screens shared, each feature's
+screen written once in `mobile/`. To agree with Diego.
+
+- [ ] A:
