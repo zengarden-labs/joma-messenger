@@ -25,7 +25,7 @@ struct RootView: View {
             case .failed:
                 Text("libjami did not start.").foregroundStyle(Theme.red)
             case .running:
-                if model.account == nil { RestoreView() } else { ChatsView() }
+                if model.account == nil { RestoreView() } else { MainView() }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -33,6 +33,8 @@ struct RootView: View {
         .foregroundStyle(Theme.foreground)
         .tint(Theme.accent)
         .fontDesign(.monospaced)
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(Theme.palette.dark ? .dark : .light)
+        // A new theme: draw everything again with its colours.
+        .id(model.themeName)
     }
 }

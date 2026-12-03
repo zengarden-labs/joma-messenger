@@ -86,6 +86,7 @@ struct Signal {
     func s(_ i: Int) -> String { i < args.count ? (args[i] as? String ?? "") : "" }
     func n(_ i: Int) -> Int { i < args.count ? (args[i] as? NSNumber)?.intValue ?? 0 : 0 }
     func object(_ i: Int) -> [String: Any] { i < args.count ? (args[i] as? [String: Any] ?? [:]) : [:] }
+    func stringMap(_ i: Int) -> [String: String] { i < args.count ? (args[i] as? [String: String] ?? [:]) : [:] }
     func list(_ i: Int) -> [[String: Any]] { i < args.count ? (args[i] as? [[String: Any]] ?? []) : [] }
 }
 

@@ -87,6 +87,36 @@ final class Model {
     var names: [String: String] = [:]
     #if DEBUG
     var selfCheck = ""
+    /// Your username on the name server ("" without one), this device's id and name.
+    var username = ""
+    var deviceID = ""
+    /// Your devices on this account: id → name (getKnownRingDevices).
+    var devices: [String: String] = [:]
+    /// Your contacts (not the banned ones), and who is online (presence).
+    var contacts: [Contact] = []
+    var online: Set<String> = []
+    /// Peers whose presence we follow.
+    private var followed: Set<String> = []
+    /// The theme in use (its name): views are drawn again when it changes.
+    var themeName = Palette.fallback
+    /// "desktop" (follow your desktop Joma, the default) or a theme's name.
+    var themeChoice = UserDefaults.standard.string(forKey: "theme") ?? "desktop" {
+        didSet { UserDefaults.standard.set(themeChoice, forKey: "theme"); applyTheme() }
+    }
+    /// The last theme your desktop sent.
+    var desktopTheme = UserDefaults.standard.string(forKey: "desktopTheme") ?? "" {
+        didSet { UserDefaults.standard.set(desktopTheme, forKey: "desktopTheme"); applyTheme() }
+    }
+
+    /// The account message your desktop Joma sends its devices (crates/joma: THEME_MIME).
+    static let themeMIME = "application/x-joma-theme+json"
+
+    func applyTheme() {
+        let wanted = themeChoice == "desktop" ? desktopTheme : themeChoice
+        let p = Palette.named(wanted) ?? Palette.named(Palette.fallback)!
+        Theme.palette = p
+        themeName = p.name
+    }
     #endif
 
     private var asked = Set<String>()
@@ -98,6 +128,7 @@ final class Model {
     }
 
     func start() async {
+        applyTheme()
         Jami.onSignal = { [weak self] line in self?.signal(line) }
         let device = UIDevice.current.name
         let ok = await Task.detached { Jami.start(device: device) }.value
@@ -119,7 +150,11 @@ final class Model {
         accountName = [details["Account.displayName"], volatile["Account.registeredName"]]
             .compactMap { $0 }.first { !$0.isEmpty } ?? String(me.prefix(8))
         registration = volatile["Account.registrationStatus"] ?? ""
+        username = volatile["Account.registeredName"] ?? ""
+        deviceID = details["Account.deviceID"] ?? ""
+        devices = Jami.details("getKnownRingDevices", [account])
         loadProfiles(account)
+        reloadContacts()
         reloadConversations()
     }
 
@@ -159,6 +194,16 @@ final class Model {
         c.title = title(infos["title"], peers)
         conversations[id] = c
         peers.forEach(lookup)
+        if peers.count == 1 { follow(peers[0]) }
+    }
+
+    /// A contact (getContacts).
+    struct Contact: Identifiable, Hashable {
+        let uri: String
+        let conversation: String
+        /// They accepted (false: our request is still waiting).
+        let confirmed: Bool
+        var id: String { uri }
     }
 
     /// Contacts' profiles the daemon keeps (`<account>/profiles/<base64 uri>.vcf`), as
@@ -194,6 +239,28 @@ final class Model {
     }
 
     /// Ask the name server for a username, once per id.
+    func reloadContacts() {
+        guard let account else { return }
+        contacts = Jami.detailsList("getContacts", [account])
+            .filter { $0["banned"] != "true" }
+            .map { Contact(uri: bareURI($0["id"] ?? ""), conversation: $0["conversationId"] ?? "",
+                           confirmed: $0["confirmed"] == "true") }
+            .filter { !$0.uri.isEmpty }
+        contacts.forEach { follow($0.uri); lookup($0.uri) }
+    }
+
+    /// Follow a peer's presence (once).
+    func follow(_ uri: String) {
+        guard let account, !uri.isEmpty, uri != me, followed.insert(uri).inserted else { return }
+        _ = try? Jami.call("subscribeBuddy", [account, uri, true])
+    }
+
+    /// The one-to-one conversation with a contact, if it is here.
+    func conversation(with uri: String) -> String? {
+        if let c = contacts.first(where: { $0.uri == uri }), conversations[c.conversation] != nil { return c.conversation }
+        return conversations.values.first { $0.peers == [uri] }?.id
+    }
+
     func lookup(_ uri: String) {
         guard let account, !uri.isEmpty, uri != me, names[uri] == nil, asked.insert(uri).inserted else { return }
         _ = try? Jami.call("lookupAddress", [account, "", uri])
@@ -224,6 +291,19 @@ final class Model {
     func signal(_ line: String) {
         guard let s = Signal(line) else { return }
         switch s.name {
+        case "IncomingAccountMessage" where s.s(0) == account && bareURI(s.s(1)) == me:
+            // From another of our own devices: the desktop's theme.
+            if let json = s.stringMap(3)[Model.themeMIME],
+               let o = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+               let name = o["name"] as? String, Palette.named(name) != nil, name != desktopTheme {
+                desktopTheme = name
+            }
+        case "NewBuddyNotification" where s.s(0) == account:
+            if s.n(2) > 0 { online.insert(bareURI(s.s(1))) } else { online.remove(bareURI(s.s(1))) }
+        case "ContactAdded" where s.s(0) == account, "ContactRemoved" where s.s(0) == account:
+            reloadContacts()
+        case "KnownDevicesChanged" where s.s(0) == account:
+            devices = s.stringMap(1)
         case "AccountsChanged":
             reloadAccount()
         case "RegistrationStateChanged" where s.s(0) == account:

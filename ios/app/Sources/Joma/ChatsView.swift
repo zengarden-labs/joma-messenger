@@ -4,9 +4,10 @@ import SwiftUI
 /// panel and Android's home screen show it.
 struct ChatsView: View {
     @Environment(Model.self) private var model
+    @Binding var path: NavigationPath
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List(model.ordered) { c in
                 NavigationLink(value: c.id) { row(c) }
                     .listRowBackground(Theme.background)
@@ -29,9 +30,7 @@ struct ChatsView: View {
                     }
                 }
             }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(Theme.panel, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .jomaBar("")
         }
     }
 

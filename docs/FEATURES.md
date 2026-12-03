@@ -548,9 +548,16 @@ USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanag
   joins the account as a new device (your desktop shows it under new devices).
 - **Chats:** one line per conversation, newest first (name, last message, 24-hour time),
   your account's state at the top; a conversation shows its text messages (yours on the
-  right), calls, files and members as quiet lines; send text. Names come from Jami's
-  name server. Colours: the desktop's default (Tokyo Night); following your Omarchy
-  theme, calls, files and voice messages come later. With a free Apple account the app opens for 7 days
+  right), calls, files and members as quiet lines; send text. Names come from the
+  contacts' profiles and Jami's name server. A chat that has not arrived from your other
+  devices yet (right after a restore) says so and takes no message until it is here.
+- **The bar along the bottom** (as on Android): **chats**, **contacts** (online first,
+  then by name; online / offline / request sent; a tap opens your chat) and
+  **settings**: your account (name, username, Jami ID, state), your devices (this one
+  first) and **Theme**: Omarchy's 23 themes, or **Same as my Omarchy desktop** (the
+  default: your desktop Joma sends its theme when it starts, when it changes and every
+  half hour; the phone takes it while joma is open). Light themes make the app light.
+  Pictures and files, voice messages and calls come next. With a free Apple account the app opens for 7 days
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 

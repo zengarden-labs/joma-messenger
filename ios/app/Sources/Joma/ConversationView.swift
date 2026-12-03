@@ -49,10 +49,7 @@ struct ConversationView: View {
             }
         }
         .background(Theme.background)
-        .navigationTitle(conversation?.title ?? "")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbarBackground(Theme.panel, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
+        .jomaBar(conversation?.title ?? "")
         .onAppear { model.load(id, count: 50) }
     }
 

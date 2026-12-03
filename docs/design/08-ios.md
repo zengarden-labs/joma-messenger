@@ -49,7 +49,12 @@ iPhone's name. It also adds Argon2id for the backup's key.
 names, fed by the signals (the desktop's `model.rs` rules: message kinds, titles, names);
 `RestoreView` is Android's restore (device flow, `index.json`, Argon2id + CryptoKit's
 ChaCha20-Poly1305 in `Backup`, then `addAccount` with `Account.archivePath`);
-`ChatsView` and `ConversationView` the list and a conversation. Names as on the desktop:
+`MainView` the bar along the bottom over `ChatsView` (and `ConversationView`),
+`ContactsView` (presence through `subscribeBuddy`) and `SettingsView` (account, devices,
+theme). Themes: `ios/tools/themes.py` turns `android/themes/*.toml` (Android's copies of
+Omarchy's) into `Themes.swift`; `Theme` reads the chosen palette, the root view is drawn
+again when it changes, and "same as my Omarchy desktop" takes the theme the desktop sends
+its devices (`IncomingAccountMessage` from our own URI, `application/x-joma-theme+json`). Names as on the desktop:
 the profiles the daemon keeps (`<account>/profiles/<base64 uri>.vcf`), `ProfileReceived`,
 then the name server (`lookupAddress`), asked again once the account is online. Debug builds check the
 decoder once against `crates/joma-backup/testdata/sample.jomabk` (a line on the restore
