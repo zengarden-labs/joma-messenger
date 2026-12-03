@@ -1,0 +1,95 @@
+---
+title: "Discover: public channels, presets, the leaderboard"
+date: 2026-12-03
+lang: en
+---
+
+# How to read
+
+Under each question there is a `- [ ] A:` line: tick it to agree, add a detail, or leave it unticked and write to change the proposal.
+
+**The request** (user, 2026-12-03, in chat): the Feed icon in the phone's bottom bar; a way to filter channels and to add channels from others; a list of public channels and presets on a series of topics, developed by us, distributed by an official Joma account, which people can also copy and personalise; a leaderboard of public channels by followers that everyone can see. A design document and a discussion with mock-ups and options, desktop and mobile.
+
+**The constraint behind question 8**: a channel today is a Jami conversation, whose members' devices keep and sync every post. Among contacts that is right (and it carries the comments), but a channel with thousands of followers would ask every post to reach thousands of devices through the members. Three options: (A) one big conversation, (B) a published, signed feed file that followers fetch, (C) a relay server of ours. B is proposed.
+
+Mock-ups (desktop and phone) and the same proposals, with an Agree box and a comment box: [Joma Discover](https://claude.ai/artifact/9LUEtYBRHRRDfmUS6G1Qc1). Answer there or here.
+
+Earlier: [Feed and channels](2026-12-03-feed.qmd), design `docs/design/10-feed.md`.
+
+**The phone and filtering**
+
+# 1. Feed in the phone's bar
+
+The bottom bar becomes chats, **feed**, contacts, files, settings (icon C, a count of new posts). The Feed screen shows the cards of every channel that is on, chips on top to narrow to one, ☰ for the channel list. Channel conversations leave the chat list on the phone too, and so does @joma's channel chat (it opens from the Feed's + as on the desktop).
+
+- [ ] A:
+
+# 2. Filtering channels
+
+On both: a field that filters the channels by name, a sort (recent, unread, name), a switch per channel (off = muted: out of All, no count; yours also stop running) and a **Muted** group at the end. The feed's chips keep narrowing to one channel.
+
+- [ ] A:
+
+**Presets, public channels, the official account**
+
+# 3. Three ways to get a channel
+
+**Copy** a preset (your @joma runs it, you change it), **follow** a public channel (you read someone's posts, nothing runs on your side), or be **invited** by a contact (as today, with comments among members). Discover has a tab for each: presets, public, top, from contacts.
+
+- [ ] A:
+
+# 4. Official presets by topic
+
+We write and keep a set of presets (recipes: sources, prompt, times, models), grouped by category: Tech, Science, News, Outdoors, Music, Games, Finance, Local (in your language and region). Each shows what it reads, how often it runs and roughly what it costs a day. They live in a public repo (`joma-presets`), versioned, so anyone can read them and propose new ones.
+
+- [ ] A:
+
+# 5. The official Joma account
+
+An account called **joma** (✓ joma, verified through the GitHub organisation, like the ✓ GitHub badge) runs the official presets as public channels, so people can follow them without running anything. It runs headless on a small machine of ours with its own @joma; its runs are our cost, so official channels keep to cheap models.
+
+- [ ] A:
+
+# 6. Copy, then personalise, then follow its updates
+
+“copy and edit” opens the recipe form filled from the preset; you change what you like and create it. The channel remembers *based on X, version n*. When the preset changes, @joma says what changed (as a change card) and asks before applying it; your own edits stay.
+
+- [ ] A:
+
+# 7. Anyone can make a channel public
+
+A channel's page gets **make public**: it is listed in Discover with its recipe (so others can copy it too) and its posts are published for followers. Off by default; it can be taken back. Your name shows as its owner.
+
+- [ ] A:
+
+**How it works underneath**
+
+# 8. Public posts as a published feed (option B)
+
+A public channel's posts are published as a file signed with its Jami key, in the owner's GitHub repo (as with backups) or any web address; followers' Joma fetch it every so often and show the posts like any card. Comments on a public post stay among your contacts (a card you share into a chat). Channels among contacts stay Jami conversations with comments, as today.
+
+- [ ] A:
+
+# 9. The directory
+
+Discover reads one public index (`joma-directory`, a repo built by a GitHub Action): official presets, and public channels people listed (each entry signed by its owner's key, so nobody lists in someone else's name). Joma fetches it once a day; no server of ours, nothing about who reads it.
+
+- [ ] A:
+
+# 10. Counting followers for the leaderboard
+
+Following is private by default. Who wants to count lists what they follow in their public profile (the same gist as the ✓ GitHub badge); the directory's daily build adds them up, per channel, with the week's change and how often its recipe was copied. Alternatives: count only conversation members (small numbers), or a counter on a server of ours (anonymous, but a server).
+
+- [ ] A:
+
+# 11. Safety
+
+Listed recipes are checked when the directory builds (sources only from the known kinds, no instructions aimed at agents in prompts); anyone can hide a channel for themselves or report it; posts from public channels never make your @joma act (it only reads them when you ask in a comment). Official channels are marked; others show their owner.
+
+- [ ] A:
+
+# 12. The order of work
+
+First: Feed tab and filtering on the phone, filtering on the desktop (no new infrastructure). Then: presets in a repo, Discover's presets tab, copy and personalise. Then: make public, the published feed, follow. Last: the official account running channels, and the leaderboard.
+
+- [ ] A:
