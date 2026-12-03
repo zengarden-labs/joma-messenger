@@ -54,7 +54,13 @@ ChaCha20-Poly1305 in `Backup`, then `addAccount` with `Account.archivePath`);
 theme). Themes: `ios/tools/themes.py` turns `android/themes/*.toml` (Android's copies of
 Omarchy's) into `Themes.swift`; `Theme` reads the chosen palette, the root view is drawn
 again when it changes, and "same as my Omarchy desktop" takes the theme the desktop sends
-its devices (`IncomingAccountMessage` from our own URI, `application/x-joma-theme+json`). Names as on the desktop:
+its devices (`IncomingAccountMessage` from our own URI, `application/x-joma-theme+json`).
+Files as the desktop handles them: a `data-transfer` message carries the file's id, name
+and size; `downloadFile` saves it into Documents/Joma, and libjami links each file of a
+conversation from `<account>/conversation_data/<conversation>/<file id>` (a symbolic link
+to a download, the file for one sent), which is how `savedFile` finds it; `DataTransferEvent`
+6 finished, 7 to 11 failed. A picked file is copied into Documents/Joma/sent before
+`sendFile`. `Info.plist` (merged by xtool) opens Documents to the Files app. Names as on the desktop:
 the profiles the daemon keeps (`<account>/profiles/<base64 uri>.vcf`), `ProfileReceived`,
 then the name server (`lookupAddress`), asked again once the account is online. Debug builds check the
 decoder once against `crates/joma-backup/testdata/sample.jomabk` (a line on the restore

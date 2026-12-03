@@ -3,13 +3,24 @@ import Observation
 import UIKit
 
 /// A message as the chat shows it (the desktop's `Msg::from_swarm`, crates/joma/src/model.rs).
+/// The file a data-transfer message offers.
+struct FileRef: Equatable {
+    let id: String
+    let name: String
+    let size: Int64
+
+    static let pictureTypes: Set<String> = ["jpg", "jpeg", "png", "gif", "heic", "heif", "webp", "bmp", "tiff"]
+    var picture: Bool { FileRef.pictureTypes.contains((name as NSString).pathExtension.lowercased()) }
+}
+
 struct Message: Identifiable, Equatable {
-    enum Kind { case text, event, notice }
+    enum Kind { case text, event, notice, file }
     let id: String
     let author: String
     let text: String
     let time: Date
     let kind: Kind
+    var file: FileRef?
 
     /// A folder notice from the desktop (`📁 added …`).
     static let notice = "📁 added "
@@ -34,8 +45,15 @@ struct Message: Identifiable, Equatable {
             text = secs > 0 ? String(format: "call · %d:%02d", secs / 60, secs % 60) : "missed call"
             kind = .event
         case "application/data-transfer+json":
-            text = "file · \(body["displayName"] ?? "")"
-            kind = .event
+            let name = body["displayName"] ?? ""
+            text = name
+            // A withdrawn file keeps its commit with an empty id.
+            if let f = body["fileId"], !f.isEmpty {
+                file = FileRef(id: f, name: name, size: Int64(body["totalSize"] ?? "") ?? 0)
+                kind = .file
+            } else {
+                kind = .event
+            }
         case "member":
             switch body["action"] {
             case "add": text = "was invited"
@@ -87,6 +105,11 @@ final class Model {
     var names: [String: String] = [:]
     #if DEBUG
     var selfCheck = ""
+    /// Files on their way here (file id), and those that failed.
+    var downloading: Set<String> = []
+    var failedFiles: Set<String> = []
+    /// Bumped when a transfer ends, so files are looked for again.
+    var filesTick = 0
     /// Your username on the name server ("" without one), this device's id and name.
     var username = ""
     var deviceID = ""
@@ -261,6 +284,70 @@ final class Model {
         return conversations.values.first { $0.peers == [uri] }?.id
     }
 
+    // ---- Files ----------------------------------------------------------------------
+
+    /// Where joma keeps the files it receives and sends: Documents/Joma (the Files app
+    /// shows them under "On My iPhone → Joma").
+    static let documents: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+
+    /// A file of a conversation on this phone, once received or sent: libjami links each
+    /// one from its conversation folder (a symbolic link to a download, the file itself for
+    /// one sent from here), as the desktop's `saved_file` reads it.
+    func savedFile(_ conv: String, _ file: FileRef) -> URL? {
+        _ = filesTick
+        guard let account else { return nil }
+        let link = Jami.files.appendingPathComponent(account).appendingPathComponent("conversation_data")
+            .appendingPathComponent(conv).appendingPathComponent(file.id)
+        let fm = FileManager.default
+        if let target = try? fm.destinationOfSymbolicLink(atPath: link.path) {
+            let url = target.hasPrefix("/") ? URL(fileURLWithPath: target)
+                : link.deletingLastPathComponent().appendingPathComponent(target)
+            return fm.fileExists(atPath: url.path) ? url : nil
+        }
+        return fm.fileExists(atPath: link.path) ? link : nil
+    }
+
+    /// A name in `dir` that is not taken: `name`, then `name (2)`, …
+    static func free(_ name: String, in dir: URL) -> URL {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        let clean = name.replacingOccurrences(of: "/", with: "_")
+        let base = (clean as NSString).deletingPathExtension, ext = (clean as NSString).pathExtension
+        var url = dir.appendingPathComponent(clean.isEmpty ? "file" : clean)
+        var n = 2
+        while fm.fileExists(atPath: url.path) {
+            url = dir.appendingPathComponent(ext.isEmpty ? "\(base) (\(n))" : "\(base) (\(n)).\(ext)")
+            n += 1
+        }
+        return url
+    }
+
+    func download(_ conv: String, _ m: Message) {
+        guard let account, let f = m.file, savedFile(conv, f) == nil, downloading.insert(f.id).inserted else { return }
+        failedFiles.remove(f.id)
+        let to = Model.free(f.name, in: Model.documents.appendingPathComponent("Joma"))
+        if ((try? Jami.call("downloadFile", [account, conv, m.id, f.id, to.path])) as? Bool) == false {
+            downloading.remove(f.id)
+            failedFiles.insert(f.id)
+        }
+    }
+
+    /// Pictures up to this size come by themselves when shown, as on the desktop (50 MB).
+    static let autoDownload: Int64 = 50 * 1024 * 1024
+
+    /// Send a file that is in joma's folder (a copy of what was picked).
+    func sendFile(_ url: URL, name: String, to conv: String) {
+        guard let account else { return }
+        _ = try? Jami.call("sendFile", [account, conv, url.path, name, ""])
+    }
+
+    /// Copy a picked file into Documents/Joma/sent (libjami keeps a link to it) and send it.
+    func sendCopy(of data: Data, name: String, to conv: String) {
+        let to = Model.free(name, in: Model.documents.appendingPathComponent("Joma/sent"))
+        guard (try? data.write(to: to)) != nil else { return }
+        sendFile(to, name: to.lastPathComponent, to: conv)
+    }
+
     func lookup(_ uri: String) {
         guard let account, !uri.isEmpty, uri != me, names[uri] == nil, asked.insert(uri).inserted else { return }
         _ = try? Jami.call("lookupAddress", [account, "", uri])
@@ -297,6 +384,16 @@ final class Model {
                let o = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
                let name = o["name"] as? String, Palette.named(name) != nil, name != desktopTheme {
                 desktopTheme = name
+            }
+        case "DataTransferEvent" where s.s(0) == account:
+            // libjami's DataTransferEventCode: 6 finished, 7 to 11 failed.
+            let file = s.s(3), code = s.n(4)
+            if code == 6 {
+                downloading.remove(file)
+                filesTick += 1
+            } else if (7...11).contains(code) {
+                downloading.remove(file)
+                failedFiles.insert(file)
             }
         case "NewBuddyNotification" where s.s(0) == account:
             if s.n(2) > 0 { online.insert(bareURI(s.s(1))) } else { online.remove(bareURI(s.s(1))) }

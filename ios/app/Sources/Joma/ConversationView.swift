@@ -1,3 +1,5 @@
+import PhotosUI
+import QuickLook
 import SwiftUI
 
 /// A conversation with text messages: yours on the right in the desktop's `sent`, theirs
@@ -6,6 +8,11 @@ struct ConversationView: View {
     @Environment(Model.self) private var model
     let id: String
     @State private var draft = ""
+    /// The file Quick Look shows.
+    @State private var showing: URL?
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var pickingPhotos = false
+    @State private var pickingFiles = false
 
     private var conversation: Conversation? { model.conversations[id] }
 
@@ -35,6 +42,13 @@ struct ConversationView: View {
                     .background(Theme.panel)
             } else {
             HStack(spacing: 8) {
+                Menu {
+                    Button { pickingPhotos = true } label: { Label("Photos", systemImage: "photo") }
+                    Button { pickingFiles = true } label: { Label("Files", systemImage: "folder") }
+                } label: {
+                    Image(systemName: "plus").foregroundStyle(Theme.quiet)
+                }
+                .accessibilityLabel("Attach")
                 TextField("Message", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .foregroundStyle(Theme.bright)
@@ -51,6 +65,22 @@ struct ConversationView: View {
         .background(Theme.background)
         .jomaBar(conversation?.title ?? "")
         .onAppear { model.load(id, count: 50) }
+        .quickLookPreview($showing)
+        .photosPicker(isPresented: $pickingPhotos, selection: $photos, maxSelectionCount: 10, matching: .any(of: [.images, .videos]))
+        .onChange(of: photos) { _, items in
+            guard !items.isEmpty else { return }
+            photos = []
+            Task { await sendPhotos(items) }
+        }
+        .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            for url in (try? result.get()) ?? [] {
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                if let data = try? Data(contentsOf: url) {
+                    model.sendCopy(of: data, name: url.lastPathComponent, to: id)
+                }
+            }
+        }
     }
 
     @ViewBuilder private func line(_ m: Message) -> some View {
@@ -60,6 +90,15 @@ struct ConversationView: View {
             Text(m.author.isEmpty || m.kind == .notice ? m.text : "\(model.name(m.author)) \(m.text)")
                 .font(.caption).foregroundStyle(m.kind == .notice ? Theme.accent : Theme.quiet)
                 .frame(maxWidth: .infinity)
+        case .file:
+            if let f = m.file {
+                HStack {
+                    if mine { Spacer(minLength: 48) }
+                    FileBubble(conversation: id, message: m, file: f, mine: mine,
+                               group: conversation?.group ?? false, open: { showing = $0 })
+                    if !mine { Spacer(minLength: 48) }
+                }
+            }
         case .text:
             HStack {
                 if mine { Spacer(minLength: 48) }
@@ -79,10 +118,96 @@ struct ConversationView: View {
         }
     }
 
+    /// Photos as files, named by their date and kind, as the Photos app gives them.
+    private func sendPhotos(_ items: [PhotosPickerItem]) async {
+        for item in items {
+            guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
+            let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+            let f = DateFormatter()
+            f.dateFormat = "yyyy-MM-dd HH.mm.ss"
+            model.sendCopy(of: data, name: "\(f.string(from: Date())).\(ext)", to: id)
+        }
+    }
+
     private func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         model.send(text, to: id)
         draft = ""
+    }
+}
+
+/// A file in a conversation: a picture shows itself (it comes by itself up to 50 MB),
+/// another file its name and size; a tap opens it in Quick Look, or fetches it first.
+struct FileBubble: View {
+    @Environment(Model.self) private var model
+    let conversation: String
+    let message: Message
+    let file: FileRef
+    let mine: Bool
+    let group: Bool
+    let open: (URL) -> Void
+
+    var body: some View {
+        let saved = model.savedFile(conversation, file)
+        VStack(alignment: .leading, spacing: 4) {
+            if !mine && group {
+                Text(model.name(message.author)).font(.caption).foregroundStyle(Theme.accent)
+            }
+            if file.picture, let saved, let image = Thumbnail.image(saved) {
+                Image(uiImage: image).resizable().scaledToFit()
+                    .frame(maxWidth: 260, maxHeight: 320)
+            } else {
+                HStack(spacing: 8) {
+                    Image(systemName: icon(saved)).foregroundStyle(Theme.accent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(file.name).foregroundStyle(Theme.bright).lineLimit(2)
+                        Text(state(saved)).font(.caption2).foregroundStyle(Theme.quiet)
+                    }
+                }
+            }
+            Text(shortTime(message.time)).font(.caption2).foregroundStyle(Theme.quiet)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(10)
+        .background(mine ? Theme.mine : Theme.panel)
+        .fixedSize(horizontal: false, vertical: true)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if let saved { open(saved) } else { model.download(conversation, message) }
+        }
+        .onAppear {
+            if saved == nil && file.picture && file.size > 0 && file.size <= Model.autoDownload
+                && !model.failedFiles.contains(file.id) {
+                model.download(conversation, message)
+            }
+        }
+    }
+
+    private func icon(_ saved: URL?) -> String {
+        if saved != nil { return file.picture ? "photo" : "doc" }
+        return model.failedFiles.contains(file.id) ? "exclamationmark.triangle" : "arrow.down.circle"
+    }
+
+    private func state(_ saved: URL?) -> String {
+        let size = ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file)
+        if saved != nil { return size }
+        if model.downloading.contains(file.id) { return "\(size) · coming…" }
+        if model.failedFiles.contains(file.id) { return "\(size) · not received, tap to try again" }
+        return "\(size) · tap to download"
+    }
+}
+
+/// Pictures drawn small, kept while joma runs.
+@MainActor enum Thumbnail {
+    private static var cache: [URL: UIImage] = [:]
+
+    static func image(_ url: URL) -> UIImage? {
+        if let i = cache[url] { return i }
+        guard let full = UIImage(contentsOfFile: url.path) else { return nil }
+        let scale = min(1, 640 / max(full.size.width, full.size.height))
+        let small = full.preparingThumbnail(of: CGSize(width: full.size.width * scale, height: full.size.height * scale)) ?? full
+        cache[url] = small
+        return small
     }
 }

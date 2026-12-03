@@ -557,7 +557,12 @@ USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanag
   first) and **Theme**: Omarchy's 23 themes, or **Same as my Omarchy desktop** (the
   default: your desktop Joma sends its theme when it starts, when it changes and every
   half hour; the phone takes it while joma is open). Light themes make the app light.
-  Pictures and files, voice messages and calls come next. With a free Apple account the app opens for 7 days
+- **Pictures and files** in a conversation: pictures show in the chat (they come by
+  themselves up to 50 MB, as on the desktop), other files show name and size and come
+  on a tap; a tap on one that is here opens it (Quick Look: share, save, open in another
+  app). **+** beside the message box sends photos and videos (up to 10 at once) or any
+  file. Received and sent files are in the Files app under On My iPhone → joma → Joma.
+  Voice messages and calls come next. With a free Apple account the app opens for 7 days
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 
