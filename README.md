@@ -109,6 +109,9 @@ approvals are never taken on the command line: Joma asks in its window.
 Joma's look, Omarchy's themes (or the desktop's theme, followed live) and restore from the
 GitHub backup. It is built and tried in an emulator; it is not released yet.
 
+**iOS (started).** `ios/` builds libjami for the iPhone on Linux (no Mac) and Joma's own
+SwiftUI app, installed with xtool. It starts libjami on an iPhone; the screens come next.
+
 ## How it works
 
 - **libjami in the process.** Joma does not talk to a separate daemon: it links libjami (the
@@ -171,7 +174,8 @@ Optional: `gh` (backups and the GitHub badge with your own login), Superwhisper
 Needs Arch's `jami-daemon` (libjami and its headers), `jsoncpp`, `ffmpeg`, and what gliff
 needs (Vulkan loader, libva, mesa). Then `cargo build --release`; the binary is
 `target/release/joma`. `scripts/install.sh` builds and installs it in `~/.local/bin`.
-The Android build is described in [docs/design/07-android.md](docs/design/07-android.md).
+The Android build is described in [docs/design/07-android.md](docs/design/07-android.md),
+the iOS build in [docs/design/08-ios.md](docs/design/08-ios.md).
 
 ## Keys
 
@@ -194,7 +198,7 @@ The Android build is described in [docs/design/07-android.md](docs/design/07-and
 - Agents with their own Jami account, run on your machine through ACP (Claude Code, Codex).
 - Android: Joma's own screens instead of Jami's, notifications through your always-on
   machine instead of a push service, watching a desktop share, folder sync.
-- iOS.
+- iOS: restore from GitHub, the chat list and text messages first (D-27).
 - Packages: release builds on GitHub Actions and an AUR package.
 
 ## Licence

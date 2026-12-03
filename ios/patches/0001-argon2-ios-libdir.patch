@@ -1,0 +1,13 @@
+--- a/contrib/src/argon2/rules.mak
++++ b/contrib/src/argon2/rules.mak
+@@ -28,6 +28,11 @@ ifdef HAVE_ANDROID
+ 	ARGON2_CONF += LIBRARY_REL="lib" PC_EXTRA_LIBS=""
+ endif
++# argon2's Makefile picks its library folder from uname: on a Linux machine building
++# for iOS it installed into lib/x86_64-linux-gnu, where nothing finds it.
++ifdef HAVE_IOS
++	ARGON2_CONF += LIBRARY_REL="lib"
++endif
+ ifdef HAVE_LINUX
+ 	ARGON2_CONF += LIBRARY_REL="lib"
+ endif

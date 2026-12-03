@@ -537,6 +537,16 @@ notifications); calls, voice messages and files not yet tried. Design:
   cut, "more" shows the rest), voice messages download by themselves, 24-hour times,
   online / reachable / offline under the name, the send arrow instead of 👍.
 
+## On the iPhone (started)
+`ios/` builds **joma for iOS** on Linux, without a Mac: `ios/build.sh` (or
+`scripts/remote-build.sh ios` on another machine) builds libjami for the iPhone, then
+`xtool dev` in `ios/app` builds the app, signs it with your Apple ID and installs it over
+USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanaga.joma`.
+For now it shows libjami's version and starts the daemon; restore from GitHub, the chat
+list and text messages come next. With a free Apple account the app opens for 7 days
+after installing, and messages arrive only while it is open (no Apple push). Design:
+`docs/design/08-ios.md`.
+
 ## Log
 - 0.6.0.dev3 (2026-12-03): @joma's channel chat moved into the Feed tab's right panel
   (new channel, change, @joma); Chats has its live chat instead, with threads: ask about

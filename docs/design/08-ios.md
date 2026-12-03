@@ -1,0 +1,69 @@
+# joma for iOS
+
+Joma's own SwiftUI app on libjami (D-27), built and installed from Linux: no Mac, no
+Xcode. Same id as Android (`io.github.dzanaga.joma`), same daemon revision, the look
+Android and the desktop share.
+
+## Architecture
+
+```
+ios/build.sh        libjami for arm64 iPhoneOS: tools, fetch, contrib, daemon, libs
+ios/tools/xcrun     Xcode's xcrun on Linux: clang, LLVM's tools, xtool's SDK and linker
+ios/patches/        small diffs to Jami's daemon tree (contrib recipes)
+ios/app/            the app: a Swift package for xtool (xtool.yml, Package.swift)
+  Sources/JamiBridge  C interface to libjami (C++) for Swift
+  Sources/Joma        the SwiftUI screens
+```
+
+**libjami** is built by Jami's own iOS recipe (`contrib/bootstrap
+--host=aarch64-apple-darwin_ios`, then CMake with `CMAKE_SYSTEM_NAME=iOS`), as
+jami-client-ios's `compile-ios.sh` does it on a Mac. On Linux:
+
+- the compilers are Ubuntu's (or Arch's) clang with `-target arm64-apple-ios15.0` and
+  xtool's iPhoneOS SDK; the linker is xtool's `ld64.lld` (statically linked; the
+  distribution's LLVM 21 linker cannot read the SDK's `.tbd` files, `arm64e.x1`);
+- `xcrun`, `xcode-select`, `sw_vers`, `lipo` and Apple's `libtool` are small stand-ins in
+  `$OUT/bin`, so the recipes run unchanged;
+- fixes: argon2 installs into `lib/` (patch 0001); C++ module scanning off in the
+  contribs' CMake toolchain (`clang-scan-deps` cannot run `xcrun clang++`); yffi (Rust)
+  links through the iOS clang (`rustup target add aarch64-apple-ios`).
+
+`ios/build.sh libs` leaves `$OUT/jami/{lib,include}`: debug info stripped, and three
+duplicate objects dropped, because SwiftPM links the app with `-all_load` and LLVM's
+linker refuses a symbol defined twice (Apple's does not): Rust's C copies of compiler-rt
+in `libyrs.a`, libavformat's `srtp.o` (libjami has its own), libswscale's
+`framepool.o` (libavfilter's).
+
+**The app** is a Swift package: `xtool dev` in `ios/app` builds it (seconds), signs it with
+the Apple ID of `xtool auth` and installs it on the iPhone over USB. `Package.swift` finds
+libjami in `~/builds/joma-ios/jami` (or `JOMA_IOS_JAMI`) and links every library there.
+Joma's own parts shared with Android go into Rust crates through UniFFI (one-joma
+question 4), when the first one is needed.
+
+## Building
+
+Needs xtool (`xtool setup`: Apple ID, the Darwin SDK; on Omarchy `omarchy-apple-dev`),
+and for libjami: clang, lld, llvm, cmake, ninja, autotools, pkg-config, nasm/yasm and Rust
+(`ios/build.sh tools` names what is missing). `ios/build.sh` builds libjami on this
+machine (first build about 20 minutes on 28 threads); `scripts/remote-build.sh ios` runs
+it on another Linux machine (`JOMA_BUILD_HOST`), sends that machine the SDK and linker
+once, and copies `jami/` back. Then `cd ios/app && xtool dev`.
+
+An iPhone plugged into a Linux machine also offers USB tethering: NetworkManager takes it
+as a wired connection and routes the internet through the phone. To keep it out:
+`unmanaged-devices=driver:ipheth` in a `[keyfile]` section of a file in
+`/etc/NetworkManager/conf.d/`.
+
+## Limits
+
+- No simulator: everything runs on a real iPhone.
+- A free Apple account: the app opens for 7 days after `xtool dev`; no Apple push, so
+  messages arrive only while Joma is open (push with a paid account, PLAN P5). On the
+  phone the app's id carries the team (`XTL-<team>.io.github.dzanaga.joma`).
+- libjami's log goes to the console (`LIBJAMI_FLAG_CONSOLE_LOG`), which `idevicesyslog`
+  does not show.
+
+## Verified (2026-12-03)
+
+A test app with the bridge showed libjami's version and "daemon started" on an iPhone
+(iOS 27). Not tried yet: an account, the network, a message, a call.

@@ -73,6 +73,12 @@
   transcript spread over the speech stretches the engine reports (no per-word times);
   transcription automatic, superwhisper when it works offline. (User, 2026-11-27:
   "stile dell'app Android … play embedded … stile telegram … sottotitoli".)
+- D-27 joma for iOS is Joma's own SwiftUI app on libjami (not Jami iOS), built on Linux:
+  libjami with clang, xtool's SDK and stand-ins for Xcode's tools (`ios/`), the app
+  installed with xtool; same id as Android (`io.github.dzanaga.joma`, for now); free Apple
+  account until the app is good for daily use; first milestone: restore from GitHub, the
+  chat list, text messages. Starts now, in step with Android. (User, 2026-12-03,
+  `docs/discussions/2026-12-03-ios.qmd`.)
 
 - D-27 The feed (discussion 2026-12-03-feed): one agent, @joma, with its own Jami account
   per owner on the desktop, pinned in Chats with a board of buttons; channels are

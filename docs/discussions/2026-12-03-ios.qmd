@@ -38,7 +38,7 @@ own SwiftUI app on libjami, in the look Android and the desktop share (bottom ba
 chats, files, contacts, settings). Joma's own parts go into Rust crates called from Swift
 and Kotlin through UniFFI (one-joma question 4).
 
-- [ ] A:
+- [x] A:
 
 # 2. The build in the repository
 
@@ -49,7 +49,7 @@ the stand-in tools, the contrib and daemon scripts and the recipe fixes;
 back); the app (Swift) builds and installs with `xtool dev` on the computer the iPhone is
 plugged into, in seconds.
 
-- [ ] A:
+- [x] A:
 
 # 3. Apple account
 
@@ -59,7 +59,7 @@ there is no Apple push, so messages arrive only while Joma is open. A paid accou
 TestFlight. Proposal: stay free while building; pay when the app is good enough to use
 every day.
 
-- [ ] A:
+- [x] A:
 
 # 4. First milestone
 
@@ -67,7 +67,7 @@ Proposal: restore an account from the GitHub backup (as Android does), the chat 
 conversation with text messages, in the desktop's look. Calls, files and voice messages
 after that.
 
-- [ ] A:
+- [x] A:
 
 # 5. App identity
 
@@ -75,4 +75,4 @@ Android is `io.github.dzanaga.joma`. The repository moved to the zengarden-labs
 organisation: keep `io.github.dzanaga.joma` on iOS too (the same on both phones), or move
 both to an organisation id before anything is released?
 
-- [ ] A:
+- [x] A: keep for now
