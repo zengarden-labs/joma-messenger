@@ -839,6 +839,9 @@ pub struct Joma {
     share_on_connect: HashSet<String>,
     /// Files being or already downloaded this session: file id to where.
     pub downloads: HashMap<String, std::path::PathBuf>,
+    /// Files sent from this device, (conversation, name), until their message comes back:
+    /// your own files from your other devices are fetched, these are here already.
+    sent_here: HashSet<(String, String)>,
     /// Files pasted or dropped, waiting for Enter, by conversation.
     pub attachments: HashMap<String, Vec<std::path::PathBuf>>,
     /// Joma presence: ours and our contacts'.
@@ -1217,6 +1220,7 @@ impl Joma {
             subscribed: HashSet::new(),
             share_on_connect: HashSet::new(),
             downloads: HashMap::new(),
+            sent_here: HashSet::new(),
             attachments: HashMap::new(),
             presence: Presence::start(),
             tray: Tray::start(tray_tx, Look { status: crate::tray::Status::Offline, fg: joma_theme::current().foreground, unread: 0, invisible: false, start_at_login: false }),
@@ -3890,6 +3894,16 @@ impl Joma {
         let changed = self.model.apply(&ev);
         for (conv, interaction, file) in &changed.files {
             if file.size > 0 && file.size <= AUTO_DOWNLOAD {
+                self.download(conv, interaction, file, cx);
+            }
+        }
+        // What you sent from your phone or another computer comes here too.
+        for (conv, interaction, file) in &changed.own_files {
+            if !self.sent_here.remove(&(conv.clone(), file.name.clone()))
+                && file.size > 0
+                && file.size <= AUTO_DOWNLOAD
+                && self.saved_file(conv, &file.id).is_none()
+            {
                 self.download(conv, interaction, file, cx);
             }
         }
@@ -8003,6 +8017,9 @@ impl Joma {
         }
         if let Err(e) = self.share_conv_file(conv, &abs, message) {
             tracing::warn!(error = %e, "the file did not go into the conversation's folder");
+        }
+        if let Some(n) = abs.file_name() {
+            self.sent_here.insert((conv.to_owned(), n.to_string_lossy().into_owned()));
         }
         match joma_jami::send_file(&self.model.account, conv, &abs.to_string_lossy()) {
             Ok(()) => Reply::Done,

@@ -385,6 +385,9 @@ pub struct Changed {
     pub incoming_call: Option<String>,
     /// Files someone else just sent: (conversation, message id, file).
     pub files: Vec<(String, String, FileRef)>,
+    /// Files you just sent, from this device or another of yours (the app tells them
+    /// apart: it fetches those from your phone or another computer).
+    pub own_files: Vec<(String, String, FileRef)>,
     /// Names to resolve.
     pub lookup: Vec<String>,
     /// Conversations to (re)load.
@@ -604,6 +607,9 @@ impl Model {
                 }
                 if let Some(c) = self.conversations.get_mut(conversation) {
                     let added = c.merge([msg.clone()]);
+                    if let Some(f) = msg.file.as_ref().filter(|_| added > 0 && received && mine) {
+                        ch.own_files.push((conversation.clone(), msg.id.clone(), f.clone()));
+                    }
                     if added > 0 && received && !mine && (msg.kind == MsgKind::Text || msg.file.is_some()) {
                         c.unread += 1;
                         c.composing = false;
@@ -880,12 +886,17 @@ mod tests {
         assert_eq!(ch.files, vec![("c1".into(), "f1".into(), FileRef { id: "f1_abc.txt".into(), name: "notes.txt".into(), size: 12 })]);
         assert!(m.apply(&ev).files.is_empty());
         assert_eq!(m.conversations["c1"].unread, 1);
-        // Our own files are not downloaded back.
+        // Our own files are not counted as new: they are offered apart (the app fetches
+        // those sent from our other devices), once.
         let mut mine = file;
         mine.id = "f2".into();
         mine.body.insert("author".into(), "me".into());
         let ev = Event::MessageReceived { account: "acc".into(), conversation: "c1".into(), message: mine };
-        assert!(m.apply(&ev).files.is_empty());
+        let ch = m.apply(&ev);
+        assert!(ch.files.is_empty());
+        assert_eq!(ch.own_files, vec![("c1".into(), "f2".into(), FileRef { id: "f1_abc.txt".into(), name: "notes.txt".into(), size: 12 })]);
+        assert!(m.apply(&ev).own_files.is_empty());
+        assert_eq!(m.conversations["c1"].unread, 1);
     }
 
     #[test]

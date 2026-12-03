@@ -386,7 +386,9 @@ pictures, **open outside** (the system's viewer) and Esc to close. Pasted pictur
 from where they are).
 Send with the clip button in a conversation or `joma send-file`. Received files up to 50 MB download by
 themselves into `~/Downloads/joma/` (a desktop notification says when); larger ones show
-their size in the chat: click to download. Click a received file to open it.
+their size in the chat: click to download. Click a received file to open it. Files you
+send from your phone or another computer come by themselves too (they showed as a file
+until clicked).
 
 ## In the bar
 Joma lives in the system tray, which the Omarchy bar shows: the j in the theme's
