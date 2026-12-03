@@ -895,6 +895,8 @@ pub struct Joma {
     pub feed: Option<crate::feed::agent::Agent>,
     /// What the Feed tab shows.
     pub feed_ui: crate::feed::view::FeedUi,
+    /// A channel's recipe being edited as a form.
+    pub recipe_form: Option<crate::feed::view::RecipeForm>,
     feed_tick: Option<Instant>,
     /// A restore brought back this account's sync state: offered in the files view.
     pub restored_sync: Option<crate::sync::Saved>,
@@ -1051,12 +1053,18 @@ fn raise(window: &mut Window) {
 }
 
 fn notify_desktop(title: &str, body: &str) {
+    notify_with(title, body, crate::notify::joma_icon().as_deref());
+}
+
+/// A desktop notification with this picture (Joma's logo when none).
+fn notify_with(title: &str, body: &str, icon: Option<&std::path::Path>) {
     // Test profiles stay off the user's real notification daemon.
     if own_profile() && std::env::var_os("JOMA_NOTIFY").is_none() {
         return;
     }
+    let icon = icon.map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|| "internet-chat".into());
     let _ = std::process::Command::new("notify-send")
-        .args(["-a", "Joma", "-i", "internet-chat", title, body])
+        .args(["-a", "Joma", "-i", &icon, title, body])
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn();
@@ -1247,6 +1255,7 @@ impl Joma {
             conv_files: None,
             feed: None,
             feed_ui: Default::default(),
+            recipe_form: None,
             feed_tick: None,
             restored_sync: None,
             restored_sync_go: false,
@@ -1396,6 +1405,30 @@ impl Joma {
         if crate::sync::is_on(&self.model.account) {
             self.start_sync();
         }
+    }
+
+    /// A message arrived: its author's picture with Joma's logo in a corner; @joma's
+    /// own with the logo. A channel's posts stay quiet (the Feed tab counts them).
+    fn notify_message(&self, conv: &str, text: &str, author: &str) {
+        let Some(c) = self.model.conversations.get(conv) else { return };
+        let joma = self.feed.as_ref().is_some_and(|a| !a.state.agent_uri.is_empty() && a.state.agent_uri == author);
+        if c.is_channel() && crate::feed::is_card(text) {
+            return;
+        }
+        // A card in words: its title; a message: its text.
+        let body = match crate::feed::Card::decode(text) {
+            Some(card) if !card.title.is_empty() => card.title,
+            _ => crate::feed::Card::words(text).to_owned(),
+        };
+        let body: String = body.chars().take(240).collect();
+        if joma {
+            let title = if self.is_joma_chat(conv) { "@joma · channels".to_owned() } else if c.is_channel() { format!("@joma in {}", c.title) } else { "@joma".to_owned() };
+            return notify_with(&title, body.trim_start_matches("@joma: "), crate::notify::joma_icon().as_deref());
+        }
+        let who = self.model.name_of(author);
+        let title = if c.peers.len() > 1 || c.is_channel() { format!("{who} in {}", c.title) } else { c.title.clone() };
+        let icon = crate::notify::person_icon(author, self.model.avatars.get(author).map(|p| p.as_path()), &who);
+        notify_with(&title, &body, icon.as_deref());
     }
 
     /// How @joma's threads report back.
@@ -3191,7 +3224,7 @@ impl Joma {
         }
         self.auto_tick();
         self.transcriber_tick(cx);
-        self.feed_poll(cx);
+        self.feed_poll();
         if self.feed.is_some() && self.feed_tick.is_none_or(|t| t.elapsed() > Duration::from_secs(30)) {
             self.feed_tick = Some(Instant::now());
             let me = self.model.my_name.clone();
@@ -4036,8 +4069,7 @@ impl Joma {
             } else if self.selected.as_deref() == Some(conv) && active {
                 self.mark_read(conv);
             } else {
-                let title = self.model.conversations.get(conv).map(|c| c.title.clone()).unwrap_or_default();
-                notify_desktop(&title, text);
+                self.notify_message(conv, text, &changed.incoming_author);
             }
             self.pinned_bottom = true;
         }
@@ -7378,6 +7410,17 @@ impl Joma {
             Request::Toggle => {
                 self.toggle_window(window, cx);
                 Reply::Done
+            }
+            // The recipe form of a channel of ours (`recipe:<channel>`).
+            Request::Ui { what } if what.starts_with("recipe:") => {
+                let r = self.ui(&format!("feed:{}", &what[7..]), cx);
+                match self.feed_ui.channel.clone() {
+                    Some(c) => {
+                        self.recipe_form_open(&c, window, cx);
+                        Reply::Done
+                    }
+                    None => r,
+                }
             }
             Request::Ui { what } => self.ui(&what, cx),
             Request::Draw { what } => {

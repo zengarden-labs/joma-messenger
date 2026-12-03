@@ -20,6 +20,7 @@ mod hypr;
 mod ipc;
 mod keyring;
 mod media;
+mod notify;
 mod model;
 mod player;
 mod presence;

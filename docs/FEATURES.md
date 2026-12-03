@@ -262,7 +262,9 @@ empty chat with them. The removed list is `removed` in `~/.config/joma/quick.tom
 Requests on top (accept with Ctrl+Enter), then starred chats (the star in the header,
 Ctrl+Shift+F) in the order you drag them to, then the others newest first. Add a contact by
 Jami username or ID (Ctrl+N). History, typing indicator, unread counts, desktop
-notifications when the window is not active. Names come from peers' profiles and the
+notifications when the window is not active: the sender's picture with Joma's logo in a
+corner (their colour when they have none); @joma's messages with Joma's logo; a channel's
+new posts do not notify (the Feed tab counts them). Names come from peers' profiles and the
 name server.
 
 Ticks after the time of your messages, as in WhatsApp: ✓ sent from here, ✓✓ on the others'
@@ -370,8 +372,11 @@ question starts a thread (the list on the left, **new thread** on top); follow-u
 it. `joma feed ask` and `joma feed threads` do the same from the command line.
 
 The Feed tab lists All channels, yours (a switch turns one off: it stops running) and
-those you follow. A channel's page shows its posts and its recipe (**edit** opens it as a
-file; saving it changes the channel); **invite** lets a contact follow it. The panel's buttons:
+those you follow. A channel's page shows its posts and its recipe (**recipe** shows or hides it); the
+header's **edit** opens the chat with @joma about it, the recipe's **edit** a form: name,
+what it is about, what it looks for and skips, sources (pick the kind, type the target),
+the times, posts a run, old posts, who may call @joma, the models; **save** keeps it.
+**invite** lets a contact follow it. The panel's buttons:
 new channel, run all, usage, the model. Settings › @joma: the model
 for each role (scout, writer, chat: haiku, sonnet, opus) and the usage per channel and
 model. @joma thinks with Claude Code, installed and signed in here: runs count against that
@@ -538,6 +543,10 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.6.0.dev4 (2026-12-03): a channel's recipe opens and closes, and is edited in a form
+  (no more JSON file); the header's edit talks to @joma; notifications show the sender's
+  picture with Joma's logo, @joma's show the logo; channel posts count as unread and do not
+  notify.
 - 0.6.0.dev3 (2026-12-03): @joma's channel chat moved into the Feed tab's right panel
   (new channel, change, @joma); Chats has its live chat instead, with threads: ask about
   a topic, get an answer with sources or a story card; `joma feed ask`, `joma feed threads`.

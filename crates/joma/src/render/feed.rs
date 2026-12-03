@@ -125,9 +125,9 @@ impl Joma {
         let recipe = channel.as_ref().and_then(|c| self.feed_recipe(c));
         let own = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.state.channel(c).is_some()));
         let busy = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.busy.contains(c)));
-        let side_panel = self.feed_ui.joma_open || self.feed_ui.thread.is_some() || recipe.is_some();
+        let side_panel = self.feed_ui.joma_open || self.feed_ui.thread.is_some() || recipe.is_some() && !self.feed_ui.recipe_hidden;
 
-        let mut head = div().flex().flex_none().items_center().gap(px(8.)).h(px(44.)).pl(px(S3)).pr(px(if side_panel { S3 } else { CLOSE_W })).border_b_1().border_color(t.hair).child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(title));
+        let mut head = div().flex().flex_none().overflow_hidden().items_center().gap(px(8.)).h(px(44.)).pl(px(S3)).pr(px(if side_panel { S3 } else { CLOSE_W })).border_b_1().border_color(t.hair).child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(title));
         let sub = match (&channel, &recipe) {
             (Some(_), Some((r, own))) => format!("{} · runs at {}", if *own { "yours" } else { "followed" }, r.times.join(", ")),
             (None, _) => format!("{} posts", items.len()),
@@ -135,16 +135,25 @@ impl Joma {
         };
         head = head.child(div().flex_1().min_w(px(0.)).truncate().text_size(px(t.size - 2.)).text_color(t.muted).child(sub));
         if let (Some(c), true) = (channel.clone(), own) {
-            head = head.child(button("feed-run", G_REFRESH, if busy { "running…" } else { "run now" }, t, busy).on_click(cx.listener(move |this, _, _, cx| this.feed_run(&c, cx))));
-            head = head.child(button("feed-invite", G_USER_PLUS, "invite", t, self.feed_ui.inviting).on_click(cx.listener(|this, _, _, cx| {
+            // Beside a panel the column is narrow: icons, their names in tooltips.
+            let l = |s: &'static str| if side_panel { "" } else { s };
+            head = head.child(button("feed-run", G_REFRESH, if busy { l("running…") } else { l("run now") }, t, busy).tooltip(tip(t, "run now")).on_click(cx.listener(move |this, _, _, cx| this.feed_run(&c, cx))));
+            head = head.child(button("feed-invite", G_USER_PLUS, l("invite"), t, self.feed_ui.inviting).tooltip(tip(t, "let a contact follow it")).on_click(cx.listener(|this, _, _, cx| {
                 this.feed_ui.inviting = !this.feed_ui.inviting;
                 cx.notify()
             })));
             let name = rows.iter().find(|r| Some(&r.conv) == channel.as_ref()).map(|r| r.name.clone()).unwrap_or_default();
-            head = head.child(button("feed-change", G_PENCIL, "change", t, false).on_click(cx.listener(move |this, _, window, cx| this.joma_panel(&format!("About “{name}”: "), window, cx))));
+            head = head.child(button("feed-edit", G_PENCIL, l("edit"), t, false).tooltip(tip(t, "edit it with @joma")).on_click(cx.listener(move |this, _, window, cx| this.joma_panel(&format!("About “{name}”: "), window, cx))));
         }
-        if ready {
-            head = head.child(button("feed-joma", G_COMMENT, "@joma", t, self.feed_ui.joma_open).on_click(cx.listener(|this, _, window, cx| {
+        if channel.is_some() && recipe.is_some() {
+            let shown = !self.feed_ui.recipe_hidden;
+            head = head.child(button("feed-recipe", G_FILE, if side_panel { "" } else { "recipe" }, t, shown).tooltip(tip(t, if shown { "hide the recipe" } else { "show the recipe" })).on_click(cx.listener(|this, _, _, cx| {
+                this.feed_ui.recipe_hidden = !this.feed_ui.recipe_hidden;
+                cx.notify()
+            })));
+        }
+        if ready && (!side_panel || self.feed_ui.joma_open) {
+            head = head.child(button("feed-joma", G_COMMENT, if side_panel { "" } else { "@joma" }, t, self.feed_ui.joma_open).tooltip(tip(t, "talk to @joma about channels")).on_click(cx.listener(|this, _, window, cx| {
                 if this.feed_ui.joma_open {
                     this.joma_panel_close(window, cx)
                 } else {
@@ -218,7 +227,7 @@ impl Joma {
             Some(self.joma_panel_view(t, cx))
         } else if let Some((c, m)) = thread {
             Some(self.feed_thread_panel(t, &c, &m, cx))
-        } else if let (Some(c), Some((r, own))) = (channel, recipe) {
+        } else if let (Some(c), Some((r, own)), false) = (channel.clone(), recipe, self.feed_ui.recipe_hidden || self.recipe_form.is_some()) {
             Some(self.recipe_panel(t, &c, &r, own, cx))
         } else {
             None
@@ -228,7 +237,10 @@ impl Joma {
             .flex_1()
             .min_w(px(0.))
             .min_h(px(0.))
-            .child(div().flex().flex_col().flex_1().min_w(px(0.)).min_h(px(0.)).child(head).children(invite).child(chips).child(list))
+            .child(match self.recipe_form.as_ref().filter(|f| Some(&f.channel) == channel.as_ref()) {
+                Some(_) => self.recipe_form_view(t, cx),
+                None => div().flex().flex_col().flex_1().min_w(px(0.)).min_h(px(0.)).child(head).children(invite).child(chips).child(list).into_any_element(),
+            })
             .when_some(right, |d, r| d.child(r))
             .into_any_element()
     }
@@ -545,7 +557,7 @@ impl Joma {
                 .items_center()
                 .gap(px(6.))
                 .child(div().flex_1().text_color(t.bright).font_weight(FontWeight::BOLD).child("Recipe"))
-                .when(own, |d| d.child(button("recipe-edit", G_PENCIL, "edit", t, false).on_click(cx.listener(move |this, _, _, cx| this.feed_edit_recipe(&c, cx))))),
+                .when(own, |d| d.child(button("recipe-edit", G_PENCIL, "edit", t, false).tooltip(tip(t, "edit the recipe's fields")).on_click(cx.listener(move |this, _, window, cx| this.recipe_form_open(&c, window, cx))))),
         );
         if !r.prompt.is_empty() {
             p = p.child(h("about")).child(div().text_color(t.text).child(r.prompt.clone()));
@@ -901,5 +913,146 @@ impl Joma {
                 .into_any_element(),
         };
         div().flex().flex_1().min_w(px(0.)).min_h(px(0.)).child(side).child(main).into_any_element()
+    }
+}
+
+impl Joma {
+    /// A channel's recipe as a form: fields, lists, choices; Save keeps it.
+    fn recipe_form_view(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let Some(f) = self.recipe_form.as_ref() else { return div().into_any_element() };
+        let d = &f.draft;
+        let label = |text: &'static str| div().pt(px(S3)).pb(px(S1)).text_size(px(t.size - 3.)).text_color(t.muted).child(text.to_uppercase());
+        let item = |id: String, body: AnyElement, remove: Box<dyn Fn(&mut crate::feed::view::RecipeForm) + 'static>| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .py(px(2.))
+                .child(div().flex_1().min_w(px(0.)).child(body))
+                .child(button(SharedString::from(id), G_TIMES, "", t, false).on_click(cx.listener(move |this, _, _, cx| this.recipe_form_edit(cx, |f| remove(f)))))
+        };
+        let mut body = div().id("recipe-form").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().px(px(S3 * 2.)).pb(px(24.)).max_w(px(760.));
+        body = body.child(label("name")).child(f.name.clone());
+        body = body.child(label("about (what @joma reads first)")).child(f.prompt.clone());
+        for (k, (title, list)) in [("looks for", &d.looks_for), ("skips", &d.skips)].into_iter().enumerate() {
+            body = body.child(label(title));
+            for (i, l) in list.iter().enumerate() {
+                body = body.child(item(format!("rf-x-{k}-{i}"), div().text_color(t.bright).child(l.clone()).into_any_element(), Box::new(move |f| {
+                    let v = if k == 0 { &mut f.draft.looks_for } else { &mut f.draft.skips };
+                    if i < v.len() {
+                        v.remove(i);
+                    }
+                })));
+            }
+            body = body.child(f.add[k].clone());
+        }
+        body = body.child(label("sources"));
+        for (i, src) in d.sources.iter().enumerate() {
+            let row = div().flex().items_center().gap(px(6.)).child(tag(t, &src.kind)).child(div().flex_1().min_w(px(0.)).truncate().text_color(t.text).child(if src.label.is_empty() { src.target.clone() } else { format!("{} · {}", src.label, src.target) }));
+            body = body.child(item(format!("rf-xs-{i}"), row.into_any_element(), Box::new(move |f| {
+                if i < f.draft.sources.len() {
+                    f.draft.sources.remove(i);
+                }
+            })));
+        }
+        let mut kinds = div().flex().flex_wrap().items_center().gap(px(6.)).py(px(4.)).child(div().text_size(px(t.size - 2.)).text_color(t.muted).child("add:"));
+        for k in ["reddit", "youtube", "rss", "hn", "github", "web"] {
+            let on = f.source_kind == k;
+            kinds = kinds.child(button(SharedString::from(format!("rf-kind-{k}")), Mark::None, source_tag(t, k).0, t, on).on_click(cx.listener(move |this, _, _, cx| this.recipe_form_edit(cx, |f| f.source_kind = k.into()))));
+        }
+        body = body.child(kinds).child(f.add[2].clone());
+        if !d.learned.is_empty() {
+            body = body.child(label("learned from your reactions"));
+            for (i, l) in d.learned.iter().enumerate() {
+                let row = div().flex().gap(px(6.)).child(div().text_color(if l.plus { t.green } else { t.red }).child(if l.plus { "more of" } else { "less of" })).child(div().text_color(t.text).child(l.text.clone()));
+                body = body.child(item(format!("rf-xl-{i}"), row.into_any_element(), Box::new(move |f| {
+                    if i < f.draft.learned.len() {
+                        f.draft.learned.remove(i);
+                    }
+                })));
+            }
+        }
+        body = body.child(label("runs at"));
+        let mut times = div().flex().flex_wrap().items_center().gap(px(6.));
+        for (i, tm) in d.times.iter().enumerate() {
+            times = times.child(button(SharedString::from(format!("rf-xt-{i}")), G_TIMES, tm, t, false).on_click(cx.listener(move |this, _, _, cx| {
+                this.recipe_form_edit(cx, |f| {
+                    if i < f.draft.times.len() {
+                        f.draft.times.remove(i);
+                    }
+                })
+            })));
+        }
+        body = body.child(times).child(div().pt(px(4.)).child(f.add[3].clone()));
+        let n = d.max_posts;
+        body = body.child(label("posts a run, at most")).child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .child(button("rf-less", Mark::None, "−", t, false).on_click(cx.listener(|this, _, _, cx| this.recipe_form_edit(cx, |f| f.draft.max_posts = f.draft.max_posts.saturating_sub(1).max(1)))))
+                .child(div().w(px(28.)).text_color(t.bright).child(n.to_string()))
+                .child(button("rf-more", Mark::None, "+", t, false).on_click(cx.listener(|this, _, _, cx| this.recipe_form_edit(cx, |f| f.draft.max_posts = (f.draft.max_posts + 1).min(20))))),
+        );
+        let old = d.include_old;
+        body = body.child(label("older posts")).child(
+            div()
+                .flex()
+                .gap(px(6.))
+                .child(button("rf-new", Mark::None, "only new ones", t, !old).on_click(cx.listener(|this, _, _, cx| this.recipe_form_edit(cx, |f| f.draft.include_old = false))))
+                .child(button("rf-old", Mark::None, "old ones too (a blog's archive)", t, old).on_click(cx.listener(|this, _, _, cx| this.recipe_form_edit(cx, |f| f.draft.include_old = true)))),
+        );
+        let members = d.callers == "members";
+        body = body.child(label("who can call @joma in comments")).child(
+            div()
+                .flex()
+                .gap(px(6.))
+                .child(button("rf-me", Mark::None, "only me", t, !members).on_click(cx.listener(|this, _, _, cx| this.recipe_form_edit(cx, |f| f.draft.callers = "me".into()))))
+                .child(button("rf-members", Mark::None, "everyone in the channel", t, members).on_click(cx.listener(|this, _, _, cx| this.recipe_form_edit(cx, |f| f.draft.callers = "members".into())))),
+        );
+        body = body.child(label("models for this channel"));
+        let global = self.feed.as_ref().map(|a| a.state.roles.clone()).unwrap_or_default();
+        for role in crate::feed::Role::ALL {
+            let own = d.roles.as_ref().map(|r| r.get(role).to_owned()).filter(|m| *m != global.get(role));
+            let mut row = div().flex().flex_wrap().items_center().gap(px(6.)).py(px(2.)).child(div().w(px(70.)).text_color(t.bright).child(role.name()));
+            let g = global.get(role).to_owned();
+            row = row.child(button(SharedString::from(format!("rf-m-{}-global", role.name())), Mark::None, &format!("as in settings ({g})"), t, own.is_none()).on_click(cx.listener(move |this, _, _, cx| {
+                this.recipe_form_edit(cx, |f| {
+                    if let Some(r) = f.draft.roles.as_mut() {
+                        r.set(role, &g);
+                    }
+                })
+            })));
+            for m in crate::feed::MODELS {
+                let on = own.as_deref() == Some(m);
+                let base = global.clone();
+                row = row.child(button(SharedString::from(format!("rf-m-{}-{m}", role.name())), Mark::None, m, t, on).on_click(cx.listener(move |this, _, _, cx| {
+                    let base = base.clone();
+                    this.recipe_form_edit(cx, |f| f.draft.roles.get_or_insert(base).set(role, m))
+                })));
+            }
+            body = body.child(row);
+        }
+        let conv = f.channel.clone();
+        let head = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(8.))
+            .h(px(44.))
+            .pl(px(S3))
+            .pr(px(CLOSE_W))
+            .border_b_1()
+            .border_color(t.hair)
+            .child(div().flex_1().text_color(t.bright).font_weight(FontWeight::BOLD).child(format!("Recipe of {}", d.name)))
+            .child(button("rf-ask", G_COMMENT, "ask @joma instead", t, false).on_click(cx.listener(move |this, _, window, cx| {
+                let name = this.recipe_form.as_ref().map(|f| f.draft.name.clone()).unwrap_or_default();
+                this.recipe_form = None;
+                let _ = &conv;
+                this.joma_panel(&format!("About “{name}”: "), window, cx)
+            })))
+            .child(button("rf-cancel", Mark::None, "cancel", t, false).on_click(cx.listener(|this, _, _, cx| this.recipe_form_close(cx))))
+            .child(button("rf-save", G_CHECK, "save", t, true).on_click(cx.listener(|this, _, _, cx| this.recipe_form_save(cx))));
+        div().flex().flex_col().flex_1().min_w(px(0.)).min_h(px(0.)).child(head).child(body).into_any_element()
     }
 }

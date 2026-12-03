@@ -40,6 +40,10 @@ Discussion: [2026-12-03-feed](../discussions/2026-12-03-feed.qmd). Built in 0.6.
   delete). `@joma` in a comment: answer in the thread with sources, `find_more` posts
   marked "asked for", more/less/sources change the recipe (a change card with undo).
   Reactions (3 or more) teach `learned` lines after a run.
+- **Editing**: the recipe's form (`feed::view::RecipeForm`) edits a copy; save goes
+  through `Agent::edit` (history, change card) and renames the conversation.
+- **Notifications** (`notify.rs`): the sender's picture with the logo in a corner, made
+  once into `$XDG_CACHE_HOME/joma/notify/`; @joma's with the logo; channel cards quiet.
 - **Tests**: a test profile never runs the real Claude Code (`JOMA_TEST_AGENT=1` with a
   stand-in `claude`); `JOMA_FEED_FIXTURES=<dir>` reads sources from files.
 - Not yet: the phone shows cards as text with the JSON line; threads in any chat

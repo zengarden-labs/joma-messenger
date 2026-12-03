@@ -382,6 +382,8 @@ pub struct Changed {
     pub any: bool,
     /// A message arrived from someone else in this conversation.
     pub incoming: Option<(String, String)>,
+    /// Who wrote it (bare URI).
+    pub incoming_author: String,
     pub incoming_call: Option<String>,
     /// Files someone else just sent: (conversation, message id, file).
     pub files: Vec<(String, String, FileRef)>,
@@ -604,10 +606,11 @@ impl Model {
                 }
                 if let Some(c) = self.conversations.get_mut(conversation) {
                     let added = c.merge([msg.clone()]);
-                    if added > 0 && received && !mine && (msg.kind == MsgKind::Text || msg.file.is_some()) {
+                    if added > 0 && received && !mine && (matches!(msg.kind, MsgKind::Text | MsgKind::Card) || msg.file.is_some()) {
                         c.unread += 1;
                         c.composing = false;
                         ch.incoming = Some((conversation.clone(), msg.text.clone()));
+                        ch.incoming_author = bare_uri(&msg.author).to_owned();
                         if let Some(f) = &msg.file {
                             ch.files.push((conversation.clone(), msg.id.clone(), f.clone()));
                         }

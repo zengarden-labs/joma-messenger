@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
-use gpui::{Context, Window};
+use gpui::{AppContext, Context, Focusable, Window};
 
 use super::{Card, Kind, Recipe};
 use crate::app::{AppMsg, Joma, Mode};
@@ -25,6 +25,8 @@ pub struct FeedUi {
     pub live_thread: Option<String>,
     /// Messages the @joma panel showed last (it follows the newest).
     pub joma_seen: usize,
+    /// The recipe is hidden on a channel's page.
+    pub recipe_hidden: bool,
     /// Only what we liked.
     pub liked: bool,
     /// The comments shown on the right: (conversation, card message).
@@ -38,8 +40,6 @@ pub struct FeedUi {
     fetching: HashSet<String>,
     /// Cards read from messages, by message id.
     cards: RefCell<HashMap<String, Option<Card>>>,
-    /// Recipes opened in an editor: channel → (file, its time when written).
-    pub editing: HashMap<String, (PathBuf, std::time::SystemTime)>,
     /// Followed channels turned off here.
     pub hidden: HashSet<String>,
 }
@@ -180,6 +180,7 @@ impl Joma {
     pub fn feed_select(&mut self, channel: Option<String>, cx: &mut Context<Self>) {
         self.feed_ui.channel = channel;
         self.feed_ui.thread = None;
+        self.recipe_form = None;
         if self.mode == Mode::Comment && !self.feed_ui.joma_open {
             self.mode = Mode::Chat;
             self.configure_inputs(cx);
@@ -316,40 +317,8 @@ impl Joma {
         cx.notify();
     }
 
-    /// "edit": the recipe as JSON in the text editor; saving it changes the channel.
-    pub fn feed_edit_recipe(&mut self, conv: &str, cx: &mut Context<Self>) {
-        let Some(r) = self.feed.as_ref().and_then(|a| a.state.channel(conv)).map(|c| c.recipe.clone()) else { return };
-        let dir = super::dir().join("edit");
-        let _ = std::fs::create_dir_all(&dir);
-        let path = dir.join(format!("{}.json", r.name.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect::<String>()));
-        if std::fs::write(&path, serde_json::to_string_pretty(&r).unwrap_or_default()).is_err() {
-            return self.show_flash("could not write the recipe file", cx);
-        }
-        let mtime = std::fs::metadata(&path).and_then(|m| m.modified()).unwrap_or(std::time::SystemTime::UNIX_EPOCH);
-        self.feed_ui.editing.insert(conv.to_owned(), (path.clone(), mtime));
-        self.open_outside_checked(&path, cx);
-        self.show_flash(format!("editing {}: save the file and the channel follows", path.display()), cx);
-    }
-
-    /// Recipes saved in the editor since; pictures the feed is waiting for.
-    pub fn feed_poll(&mut self, cx: &mut Context<Self>) {
-        let edits: Vec<(String, PathBuf, std::time::SystemTime)> = self.feed_ui.editing.iter().map(|(c, (p, t))| (c.clone(), p.clone(), *t)).collect();
-        for (conv, path, was) in edits {
-            let Ok(now) = std::fs::metadata(&path).and_then(|m| m.modified()) else { continue };
-            if now <= was {
-                continue;
-            }
-            self.feed_ui.editing.insert(conv.clone(), (path.clone(), now));
-            match std::fs::read_to_string(&path).map_err(anyhow::Error::from).and_then(|s| Ok(serde_json::from_str::<Recipe>(&s)?)) {
-                Ok(r) => {
-                    if let Some(a) = self.feed.as_mut() {
-                        a.edit(&conv, |old| *old = r);
-                    }
-                    self.show_flash("recipe saved", cx);
-                }
-                Err(e) => self.show_flash(format!("the recipe file does not read: {e}"), cx),
-            }
-        }
+    /// Pictures the feed is waiting for.
+    pub fn feed_poll(&mut self) {
         let want: Vec<String> = self.feed_ui.want.borrow_mut().drain().collect();
         for url in want {
             if self.feed_ui.images.contains_key(&url) || !self.feed_ui.fetching.insert(url.clone()) {
@@ -602,5 +571,133 @@ impl Joma {
             }
             _ => err("unknown feed command"),
         }
+    }
+}
+
+/// The recipe as a form (user, 2026-12-03: fields and buttons, the JSON underneath).
+pub struct RecipeForm {
+    pub channel: String,
+    /// What Save keeps.
+    pub draft: Recipe,
+    pub name: gpui::Entity<crate::composer::Composer>,
+    pub prompt: gpui::Entity<crate::composer::Composer>,
+    /// The "add" fields: looks for, skips, a source's target, a time.
+    pub add: [gpui::Entity<crate::composer::Composer>; 4],
+    /// The kind of the source being added.
+    pub source_kind: String,
+}
+
+/// How a source's target is written, by kind.
+pub fn source_hint(kind: &str) -> &'static str {
+    match kind {
+        "hn" => "words to search Hacker News for (empty: the front page)",
+        "reddit" => "r/name, or search:words",
+        "youtube" => "@handle, or the channel's UC… id",
+        "rss" => "the feed's address (https://…/feed.xml)",
+        "github" => "owner/repo (its releases)",
+        _ => "words to search the web for",
+    }
+}
+
+impl Joma {
+    /// Open the form for one of our channels.
+    pub fn recipe_form_open(&mut self, conv: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(r) = self.feed.as_ref().and_then(|a| a.state.channel(conv)).map(|c| c.recipe.clone()) else { return };
+        let theme = self.theme.clone();
+        let field = |cx: &mut Context<Self>, key: &str, placeholder: &str, text: &str| {
+            let e = cx.new(crate::composer::Composer::new);
+            let (k, p, t, th) = (key.to_owned(), placeholder.to_owned(), text.to_owned(), theme.clone());
+            e.update(cx, |c, cx| {
+                c.configure(k, th, true);
+                c.set_placeholder(p);
+                c.set_text(&t, cx);
+            });
+            e
+        };
+        let name = field(cx, "rf-name", "The channel's name", &r.name);
+        let prompt = field(cx, "rf-prompt", "What it is about, in your words", &r.prompt);
+        let add = [
+            field(cx, "rf-add-0", "Add something it looks for, then Enter", ""),
+            field(cx, "rf-add-1", "Add something it skips, then Enter", ""),
+            field(cx, "rf-add-2", source_hint("reddit"), ""),
+            field(cx, "rf-add-3", "A time, like 18:30, then Enter", ""),
+        ];
+        for (i, e) in add.iter().enumerate() {
+            cx.subscribe(e, move |this, _, _: &crate::composer::Submit, cx| this.recipe_form_add(i, cx)).detach();
+        }
+        self.recipe_form = Some(RecipeForm { channel: conv.to_owned(), draft: r, name: name.clone(), prompt, add, source_kind: "reddit".into() });
+        self.feed_ui.joma_open = false;
+        window.focus(&name.focus_handle(cx));
+        cx.notify();
+    }
+
+    /// Enter in an "add" field.
+    pub fn recipe_form_add(&mut self, i: usize, cx: &mut Context<Self>) {
+        let Some(f) = self.recipe_form.as_mut() else { return };
+        let text = f.add[i].read(cx).text().trim().to_owned();
+        if text.is_empty() && !(i == 2 && f.source_kind == "hn") {
+            return;
+        }
+        match i {
+            0 => f.draft.looks_for.push(text),
+            1 => f.draft.skips.push(text),
+            2 => f.draft.sources.push(super::SourceSpec { kind: f.source_kind.clone(), target: text, label: String::new() }),
+            _ => {
+                let ok = text.split_once(':').is_some_and(|(h, m)| h.trim().parse::<u32>().is_ok_and(|h| h < 24) && m.trim().len() == 2 && m.trim().parse::<u32>().is_ok_and(|m| m < 60));
+                if !ok {
+                    return self.show_flash("a time is HH:MM, like 18:30", cx);
+                }
+                let (h, m) = text.split_once(':').unwrap_or_default();
+                let t = format!("{:02}:{}", h.trim().parse::<u32>().unwrap_or(0), m.trim());
+                if !f.draft.times.contains(&t) {
+                    f.draft.times.push(t);
+                    f.draft.times.sort();
+                }
+            }
+        }
+        f.add[i].update(cx, |c, cx| c.clear(cx));
+        cx.notify();
+    }
+
+    pub fn recipe_form_edit(&mut self, cx: &mut Context<Self>, change: impl FnOnce(&mut RecipeForm)) {
+        if let Some(f) = self.recipe_form.as_mut() {
+            change(f);
+            if f.add[2].read(cx).text().is_empty() {
+                let hint = source_hint(&f.source_kind);
+                f.add[2].update(cx, |c, _| c.set_placeholder(hint));
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn recipe_form_save(&mut self, cx: &mut Context<Self>) {
+        let Some(f) = self.recipe_form.as_ref() else { return };
+        let mut r = f.draft.clone();
+        r.name = f.name.read(cx).text().trim().to_owned();
+        r.prompt = f.prompt.read(cx).text().trim().to_owned();
+        if r.name.is_empty() {
+            return self.show_flash("the channel needs a name", cx);
+        }
+        if r.times.is_empty() {
+            return self.show_flash("give it at least one time to run", cx);
+        }
+        let conv = f.channel.clone();
+        let name = r.name.clone();
+        if let Some(a) = self.feed.as_mut() {
+            a.edit(&conv, |old| *old = r);
+        }
+        // The title follows the name.
+        if let Some(agent) = self.feed.as_ref().map(|a| a.state.agent.clone()) {
+            let mut infos = joma_jami::Details::new();
+            infos.insert("title".into(), name);
+            let _ = joma_jami::update_conversation_infos(&agent, &conv, &infos);
+        }
+        self.recipe_form = None;
+        self.show_flash("recipe saved", cx);
+    }
+
+    pub fn recipe_form_close(&mut self, cx: &mut Context<Self>) {
+        self.recipe_form = None;
+        cx.notify();
     }
 }
