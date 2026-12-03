@@ -18,9 +18,21 @@ enum Jami {
     /// Signals, delivered on the main actor as the raw JSON line.
     nonisolated(unsafe) static var onSignal: (@MainActor (String) -> Void)?
 
-    /// init, the signal handlers and start. Blocks while the daemon starts: call it off
-    /// the main thread.
-    static func start() -> Bool {
+    /// libjami's data: Application Support/jami (accounts, conversations, profiles), kept
+    /// and backed up with the app; its cache in Caches.
+    static let files: URL = {
+        let fm = FileManager.default
+        return fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("jami")
+    }()
+
+    /// The folders and device name, init, the signal handlers and start. Blocks while the
+    /// daemon starts: call it off the main thread.
+    static func start(device: String) -> Bool {
+        let fm = FileManager.default
+        let config = files.appendingPathComponent("config")
+        let cache = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("jami")
+        for d in [files, config, cache] { try? fm.createDirectory(at: d, withIntermediateDirectories: true) }
+        joma_ios_paths(files.path, config.path, cache.path, device)
         // The first milestone is text: no camera or microphone yet.
         let flags = consoleLog | noLocalAudio | noLocalVideo
         return joma_jami_init(flags, { json, _ in

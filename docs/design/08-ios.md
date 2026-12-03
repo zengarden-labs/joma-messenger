@@ -39,13 +39,19 @@ linked into `Sources/JamiBridge`): the same JSON calls and signals as the deskto
 method added there serves both. The phones' libjami is newer than Arch's (20260917): it
 calls exposed services "shared" (`JOMA_JAMI_SHARED_SERVICES` maps the names) and passes
 `long` where Linux's `int64_t` is `long` but Apple's is `long long` (the shim converts
-each C type). `jami_bridge.cpp` adds Argon2id for the backup's key.
+each C type). `jami_bridge.cpp` adds what only a phone needs: on iOS libjami asks the app
+for its folders (`GetAppDataPath`: files, config, cache) and the device's name
+(`GetDeviceName`); unanswered, its paths are empty and nothing is kept. Joma answers
+before `init` with Application Support/jami (and `config` in it), Caches/jami and the
+iPhone's name. It also adds Argon2id for the backup's key.
 
 **Screens** (`Sources/Joma`): `Model` holds the account, conversations, messages and
 names, fed by the signals (the desktop's `model.rs` rules: message kinds, titles, names);
 `RestoreView` is Android's restore (device flow, `index.json`, Argon2id + CryptoKit's
 ChaCha20-Poly1305 in `Backup`, then `addAccount` with `Account.archivePath`);
-`ChatsView` and `ConversationView` the list and a conversation. Debug builds check the
+`ChatsView` and `ConversationView` the list and a conversation. Names as on the desktop:
+the profiles the daemon keeps (`<account>/profiles/<base64 uri>.vcf`), `ProfileReceived`,
+then the name server (`lookupAddress`), asked again once the account is online. Debug builds check the
 decoder once against `crates/joma-backup/testdata/sample.jomabk` (a line on the restore
 screen).
 

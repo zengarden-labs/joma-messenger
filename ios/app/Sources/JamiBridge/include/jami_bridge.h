@@ -19,6 +19,10 @@ void joma_jami_fini(void);
 char *joma_jami_call(const char *request);
 void joma_jami_free(char *s);
 
+// libjami's folders on iOS (GetAppDataPath: files, config, cache) and this device's
+// name (GetDeviceName). Call before joma_jami_init.
+void joma_ios_paths(const char *files, const char *config, const char *cache, const char *device);
+
 // Argon2id (version 0x13) into out[out_len]; 0 on success (argon2's error code otherwise).
 int joma_argon2id(const char *password, size_t password_len, const uint8_t *salt, size_t salt_len,
                   uint32_t t_cost, uint32_t m_kib, uint32_t parallelism, uint8_t *out, size_t out_len);

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// A message as the chat shows it (the desktop's `Msg::from_swarm`, crates/joma/src/model.rs).
 struct Message: Identifiable, Equatable {
@@ -94,7 +95,8 @@ final class Model {
 
     func start() async {
         Jami.onSignal = { [weak self] line in self?.signal(line) }
-        let ok = await Task.detached { Jami.start() }.value
+        let device = UIDevice.current.name
+        let ok = await Task.detached { Jami.start(device: device) }.value
         daemon = ok ? .running : .failed
         if ok { reloadAccount() }
         #if DEBUG
@@ -113,6 +115,7 @@ final class Model {
         accountName = [details["Account.displayName"], volatile["Account.registeredName"]]
             .compactMap { $0 }.first { !$0.isEmpty } ?? String(me.prefix(8))
         registration = volatile["Account.registrationStatus"] ?? ""
+        loadProfiles(account)
         reloadConversations()
     }
 
@@ -152,6 +155,26 @@ final class Model {
         c.title = title(infos["title"], peers)
         conversations[id] = c
         peers.forEach(lookup)
+    }
+
+    /// Contacts' profiles the daemon keeps (`<account>/profiles/<base64 uri>.vcf`), as
+    /// the desktop reads them: their names.
+    func loadProfiles(_ account: String) {
+        let dir = Jami.files.appendingPathComponent(account).appendingPathComponent("profiles")
+        for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] {
+            var stem = f.deletingPathExtension().lastPathComponent
+            while stem.count % 4 != 0 { stem += "=" }
+            guard let raw = Data(base64Encoded: stem), let uri = String(data: raw, encoding: .utf8),
+                  let text = try? String(contentsOf: f, encoding: .utf8), let n = vcardName(text) else { continue }
+            names[bareURI(uri)] = n
+        }
+        retitle()
+    }
+
+    func retitle() {
+        for (id, c) in conversations where !c.ownTitle {
+            conversations[id]?.title = title(nil, c.peers)
+        }
     }
 
     func title(_ own: String?, _ peers: [String]) -> String {
@@ -200,7 +223,14 @@ final class Model {
         case "AccountsChanged":
             reloadAccount()
         case "RegistrationStateChanged" where s.s(0) == account:
+            let online = s.s(1) == "REGISTERED" && registration != "REGISTERED"
             registration = s.s(1)
+            if online {
+                // Lookups made while the account was still starting may have failed.
+                let missing = conversations.values.flatMap(\.peers).filter { names[$0] == nil }
+                missing.forEach { asked.remove($0) }
+                missing.forEach(lookup)
+            }
             if s.s(1) != "INITIALIZING", let f = importing {
                 try? FileManager.default.removeItem(at: f)
                 importing = nil
@@ -218,13 +248,39 @@ final class Model {
             conversations[s.s(2)]?.loaded = true
         case "SwarmMessageReceived" where s.s(0) == account, "SwarmMessageUpdated" where s.s(0) == account:
             merge(s.s(1), [s.object(2)])
-        case "RegisteredNameFound" where s.n(2) == 0:
-            names[bareURI(s.s(3))] = s.s(4)
-            for (id, c) in conversations where !c.ownTitle {
-                conversations[id]?.title = title(nil, c.peers)
+        case "RegisteredNameFound" where s.s(0) == account:
+            let uri = bareURI(s.s(3))
+            // 0 found; 2 no username (asking again is pointless); others failed: ask later.
+            switch s.n(2) {
+            case 0 where names[uri] == nil:
+                names[uri] = s.s(4)
+                retitle()
+            case 0, 2: break
+            default: asked.remove(uri)
+            }
+        case "ProfileReceived" where s.s(0) == account:
+            // The daemon passes the vCard's path (or the vCard).
+            let v = s.s(2)
+            let text = v.contains("\n") ? v : (try? String(contentsOfFile: v, encoding: .utf8)) ?? ""
+            if let n = vcardName(text) {
+                names[bareURI(s.s(1))] = n
+                retitle()
             }
         default:
             break
         }
     }
+}
+
+/// The display name in a vCard (`FN:` or `FN;…:`), as the desktop's `vcard_name`.
+func vcardName(_ vcard: String) -> String? {
+    for line in vcard.split(whereSeparator: \.isNewline) {
+        guard let colon = line.firstIndex(of: ":") else { continue }
+        let prop = line[..<colon].split(separator: ";").first ?? ""
+        if prop.caseInsensitiveCompare("FN") == .orderedSame {
+            let n = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            return n.isEmpty ? nil : n
+        }
+    }
+    return nil
 }
