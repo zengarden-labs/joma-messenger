@@ -515,6 +515,10 @@ instead. **Channel**: stable releases only (the default), or pre-releases too
 with `scripts/release.sh "notes" --pre`.
 
 ## On the phone (Android, first build)
+Cards (the feed's posts and stories, @joma's drafts, cards posted in chats) show like X
+posts: the author, the source, a picture, the text, 💬 👍 👎; 💬 opens the comments under
+the card and "Write a comment…" answers it (0.1.0.dev11).
+
 `android/build.sh` builds **joma for Android**: an APK (arm64) at
 `~/builds/joma-android/joma-<version>.apk` (for example `joma-0.1.0.dev2.apk`), installed by hand (open it on the phone and allow
 installing from that app; Play Protect warns about an unknown developer). It is the

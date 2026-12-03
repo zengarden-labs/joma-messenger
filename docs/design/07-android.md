@@ -171,6 +171,16 @@ did to `Android/data/io.github.dzanaga.joma/files/joma-watch.log` (last 500 line
 Without push or the exemption, Android still gives no network in deep sleep: messages
 arrive in Doze's maintenance windows and when the phone wakes.
 
+0.1.0.dev11 (2026-12-03): cards as the desktop sends them (the feed's posts and stories,
+@joma's drafts and recipe changes, cards people post in chats) are drawn like X posts
+(`JomaCards.kt`, hooked by `tools/cards.py`): they take the event row's whole width with
+the author's picture and name, the source's tag, the title, a 16:9 picture (▶ on videos),
+the text cut after five lines with "more", the why line, a story's links and Wikipedia
+terms, then 💬 👍 👎 and open. A reply to a card is a comment: its own row is hidden, 💬
+opens the comments under the card, "Write a comment…" uses Jami's reply bar. Drafts have
+create / try once / change it. The chat list and notifications show a card in words.
+Not yet: posting a card from the phone, a Feed tab, day separators above card rows.
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its

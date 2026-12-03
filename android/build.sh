@@ -98,6 +98,7 @@ prepare() {
     python3 -I "$HERE/tools/restore.py" "$WORK/jami-android" "$REPO/crates/joma/github-app.json"
     python3 -I "$HERE/tools/look.py" "$WORK/jami-android"
     python3 -I "$HERE/tools/wake.py" "$WORK/jami-android"
+    python3 -I "$HERE/tools/cards.py" "$WORK/jami-android"
     for p in "$HERE"/patches/*.patch; do
         [ -e "$p" ] || continue
         patch -s -p1 --forward --no-backup-if-mismatch -d "$WORK/jami-android" < "$p"

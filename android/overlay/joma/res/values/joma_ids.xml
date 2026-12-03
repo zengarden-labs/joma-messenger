@@ -7,4 +7,6 @@
     <item name="joma_notice" type="id" />
     <!-- joma: a video message playing in its row (JomaVideo). -->
     <item name="joma_video" type="id" />
+    <!-- joma: a comment row hidden because it shows under its card (JomaCards). -->
+    <item name="joma_card_hidden" type="id" />
 </resources>
