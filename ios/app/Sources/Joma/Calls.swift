@@ -74,12 +74,25 @@ extension Model {
         calls[id] = c
     }
 
-    /// The loudspeaker, or the earpiece (libjami opens the call on the earpiece).
+    /// The loudspeaker, or back to the headset or earpiece.
     func toggleSpeaker(_ id: String) {
         guard var c = calls[id] else { return }
         c.speaker.toggle()
+        // Off: back to the headset if one is on, else the earpiece.
         try? AVAudioSession.sharedInstance().overrideOutputAudioPort(c.speaker ? .speaker : .none)
         calls[id] = c
+    }
+
+    /// The speaker button shows where the sound goes (a headset coming or going, or
+    /// libjami opening its audio again, moves it).
+    func followRoute() {
+        Task {
+            for await _ in NotificationCenter.default.notifications(named: AVAudioSession.routeChangeNotification) {
+                let speaker = AVAudioSession.sharedInstance().currentRoute.outputs
+                    .contains { $0.portType == .builtInSpeaker }
+                for (id, c) in calls where c.speaker != speaker { calls[id]?.speaker = speaker }
+            }
+        }
     }
 
     private func microphone() async -> Bool {

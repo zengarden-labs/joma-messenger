@@ -167,7 +167,14 @@ final class Model {
         let device = UIDevice.current.name
         let ok = await Task.detached { Jami.start(device: device) }.value
         daemon = ok ? .running : .failed
-        if ok { reloadAccount() }
+        if ok {
+            // libjami's iOS audio layer forces the loudspeaker with its default output
+            // (0, "built_in_spk"); 3 ("receiver") leaves the route to iOS: a headset when
+            // one is on, else the earpiece. The speaker button overrides it in a call.
+            _ = try? Jami.call("setAudioOutputDevice", [3])
+            followRoute()
+            reloadAccount()
+        }
         #if DEBUG
         selfCheck = await Task.detached { Backup.selfCheck() }.value
         #endif

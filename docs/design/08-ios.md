@@ -73,7 +73,9 @@ libjami's own iOS audio layer (`coreaudio/ios/corelayer.mm`, VoiceProcessingIO) 
 and records them and sets up the audio session, so `LIBJAMI_FLAG_NO_LOCAL_AUDIO` is off
 (video stays off); `placeCallWithMedia`/`acceptWithMedia` with one audio MediaMap,
 `muteLocalMedia`, `IncomingCall` and `StateChange`; the speaker is the app's
-`overrideOutputAudioPort`. `UIBackgroundModes: audio` keeps a call going when locked.
+`overrideOutputAudioPort`. The layer's default output (0, `built_in_spk`) forces the
+loudspeaker, so joma sets output 3 (`receiver`, no override: a Bluetooth headset if one
+is on, else the earpiece) at start; the button follows `routeChangeNotification`. `UIBackgroundModes: audio` keeps a call going when locked.
 `Info.plist` (merged by xtool) opens Documents to the Files app. Names as on the desktop:
 the profiles the daemon keeps (`<account>/profiles/<base64 uri>.vcf`), `ProfileReceived`,
 then the name server (`lookupAddress`), asked again once the account is online. Debug builds check the
