@@ -1406,7 +1406,7 @@ impl Joma {
         if self.feed.is_some() {
             return;
         }
-        match crate::feed::agent::Agent::setup(&self.model.account, &self.model.me, self.feed_tx()) {
+        match crate::feed::agent::Agent::setup(&self.model.account, &self.model.me, &self.model.my_name, self.feed_tx()) {
             Ok(a) => {
                 self.feed = Some(a);
                 self.load_accounts();
@@ -3188,7 +3188,9 @@ impl Joma {
         self.feed_poll(cx);
         if self.feed.is_some() && self.feed_tick.is_none_or(|t| t.elapsed() > Duration::from_secs(30)) {
             self.feed_tick = Some(Instant::now());
+            let me = self.model.my_name.clone();
             if let Some(a) = self.feed.as_mut() {
+                a.set_owner_name(&me);
                 a.tick();
             }
             cx.notify();

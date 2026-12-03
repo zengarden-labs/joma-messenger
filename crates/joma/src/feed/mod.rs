@@ -415,6 +415,13 @@ pub struct State {
     /// The owner's URI.
     #[serde(default)]
     pub owner_uri: String,
+    /// The owner's name: @joma shows as "joma · <name>", so two people's @joma differ
+    /// (user, 2026-12-03).
+    #[serde(default)]
+    pub owner_name: String,
+    /// The name @joma's profile has now.
+    #[serde(default)]
+    pub shown_as: String,
     /// The @joma chat: the conversation between the owner and the agent.
     #[serde(default)]
     pub chat: String,

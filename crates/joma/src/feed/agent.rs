@@ -88,12 +88,13 @@ impl Agent {
 
     /// Make @joma for `owner` (whose URI is `owner_uri`): a new local account, no name
     /// on the name server.
-    pub fn setup(owner: &str, owner_uri: &str, tx: Tx) -> Result<Agent> {
+    pub fn setup(owner: &str, owner_uri: &str, owner_name: &str, tx: Tx) -> Result<Agent> {
         if owner_uri.is_empty() {
             bail!("the account is not ready yet");
         }
-        let id = joma_jami::create_account("joma")?;
-        let state = State { agent: id, owner_uri: owner_uri.to_owned(), ..Default::default() };
+        let name = display_name(owner_name);
+        let id = joma_jami::create_account(&name)?;
+        let state = State { agent: id, owner_uri: owner_uri.to_owned(), owner_name: owner_name.to_owned(), ..Default::default() };
         state.save(owner)?;
         let mut a = Agent::new(owner, state, tx);
         a.tick();
@@ -117,11 +118,17 @@ impl Agent {
             if let Ok(uri) = joma_jami::account_uri(&agent) {
                 if !uri.is_empty() {
                     self.state.agent_uri = bare_uri(&uri).to_owned();
-                    set_logo(&agent);
                     self.save();
                 }
             }
             return;
+        }
+        // Its name and picture: "joma · <owner>", the logo.
+        let name = display_name(&self.state.owner_name);
+        if self.state.shown_as != name {
+            set_logo(&agent, &name);
+            self.state.shown_as = name;
+            self.save();
         }
         if self.state.chat.is_empty() {
             let found = joma_jami::contacts(&agent)
@@ -777,7 +784,27 @@ fn comment_schema() -> Value {
 }
 
 /// @joma's picture: the logo on black.
-fn set_logo(agent: &str) {
+/// "joma · Dario"; "joma" while the owner has no name.
+pub fn display_name(owner_name: &str) -> String {
+    let n = owner_name.trim();
+    if n.is_empty() {
+        "joma".into()
+    } else {
+        format!("joma · {n}")
+    }
+}
+
+impl Agent {
+    /// The owner's name changed (or is known now): @joma's follows at the next tick.
+    pub fn set_owner_name(&mut self, name: &str) {
+        if !name.trim().is_empty() && self.state.owner_name != name.trim() {
+            self.state.owner_name = name.trim().to_owned();
+            self.save();
+        }
+    }
+}
+
+fn set_logo(agent: &str, name: &str) {
     let png: &[u8] = include_bytes!("../../../../assets/icon/joma-256.png");
     let Ok(img) = image::load_from_memory(png) else { return };
     let mut bg = image::RgbaImage::from_pixel(256, 256, image::Rgba([0, 0, 0, 255]));
@@ -785,6 +812,15 @@ fn set_logo(agent: &str) {
     let path = super::image_dir().join("joma-avatar.png");
     let _ = std::fs::create_dir_all(super::image_dir());
     if bg.save(&path).is_ok() {
-        let _ = joma_jami::set_avatar(agent, "joma", Some(&path.to_string_lossy()));
+        let _ = joma_jami::set_avatar(agent, name, Some(&path.to_string_lossy()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn named_after_its_owner() {
+        assert_eq!(super::display_name("Dario"), "joma · Dario");
+        assert_eq!(super::display_name("  "), "joma");
     }
 }

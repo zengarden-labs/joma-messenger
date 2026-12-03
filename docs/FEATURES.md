@@ -351,7 +351,7 @@ goes on. `joma watch-together <to> <url>` starts one from the command line.
 ## Feed and @joma
 A second tab, under Chats (Ctrl+2): channels run by **@joma**, an agent on this computer.
 Set it up once (the Feed tab or Settings › @joma): it gets a Jami account of its own (no
-username) and its chat is pinned on top of Chats. Tell it what to follow, or press
+username; others see it as "joma · <your name>") and its chat is pinned on top of Chats. Tell it what to follow, or press
 **new channel**: it answers with a draft (what it looks for, what it skips, the sources,
 the times) and three buttons: **create**, **change it**, **try once, don't post**.
 
@@ -532,6 +532,8 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.6.0.dev2 (2026-12-03): @joma is named after its owner ("joma · Dario"), so two people's
+  @joma differ; comments still call it with @joma.
 - 0.6.0.dev1 (2026-12-03): the Feed tab and @joma (discussion 2026-12-03-feed): channels
   made by talking to @joma, run on a schedule over HN, Reddit, YouTube, blogs, GitHub and
   web searches with Claude Code (a model per role), cards with pictures and stories, 👍 👎,
