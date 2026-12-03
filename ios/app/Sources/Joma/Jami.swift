@@ -36,7 +36,9 @@ enum Jami {
         joma_ios_paths(files.path, config.path, cache.path, device)
         // The first milestone is text: no camera or microphone yet.
         // libjami's log into the system log, where `idevicesyslog` reads it over USB.
-        let flags = syslog | noLocalAudio | noLocalVideo
+        // libjami plays and records calls itself (its CoreAudio layer, which sets up the
+        // audio session); video comes later.
+        let flags = syslog | noLocalVideo
         return joma_jami_init(flags, { json, _ in
             guard let json else { return }
             let line = String(cString: json)

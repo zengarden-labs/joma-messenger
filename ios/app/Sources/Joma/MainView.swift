@@ -3,6 +3,7 @@ import SwiftUI
 /// The phone layout Android and the desktop's compact panel share: one page at a time,
 /// a bar along the bottom (chats, contacts, settings).
 struct MainView: View {
+    @Environment(Model.self) private var model
     enum Page: CaseIterable { case chats, contacts, settings }
 
     @State private var page: Page = .chats
@@ -36,6 +37,19 @@ struct MainView: View {
                 }
             }
             .background(Theme.bar)
+        }
+        .overlay {
+            if let call = model.activeCall { CallView(call: call).transition(.opacity) }
+        }
+        .overlay(alignment: .top) {
+            if let note = model.callNote {
+                Text(note).font(.footnote).foregroundStyle(Theme.bright)
+                    .padding(10).frame(maxWidth: .infinity).background(Theme.panel)
+                    .task(id: note) {
+                        try? await Task.sleep(for: .seconds(4))
+                        if model.callNote == note { model.callNote = nil }
+                    }
+            }
         }
     }
 

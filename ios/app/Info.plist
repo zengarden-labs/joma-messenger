@@ -13,5 +13,10 @@
 	<!-- Asked the first time you record a voice message. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>joma records the voice messages you send.</string>
+	<!-- A call goes on with the screen locked or joma in the background. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 </dict>
 </plist>

@@ -114,6 +114,9 @@ final class Model {
     #endif
     /// Voice messages' player.
     let voice = Voice()
+    /// Calls by id (Calls.swift), and a line about the last one that went wrong.
+    var calls: [String: Call] = [:]
+    var callNote: String?
     /// Files on their way here (file id), and those that failed.
     var downloading: Set<String> = []
     var failedFiles: Set<String> = []
@@ -415,6 +418,8 @@ final class Model {
                let name = o["name"] as? String, Palette.named(name) != nil, name != desktopTheme {
                 desktopTheme = name
             }
+        case "IncomingCall", "StateChange":
+            callSignal(s)
         case "DataTransferEvent" where s.s(0) == account:
             // libjami's DataTransferEventCode: 6 finished, 7 to 11 failed.
             let file = s.s(3), code = s.n(4)

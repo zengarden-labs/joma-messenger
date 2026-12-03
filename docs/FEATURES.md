@@ -570,7 +570,12 @@ USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanag
   come by themselves; one plays at a time, also with the phone on silent. With the message
   box empty, the **microphone** records one (joma asks for the microphone the first
   time): the time and level show, the arrow sends it, the bin drops it. It goes as .m4a,
-  like Jami for Android's, so the desktop plays and transcribes it. Calls come next. With a free Apple account the app opens for 7 days
+  like Jami for Android's, so the desktop plays and transcribes it.
+- **Audio calls**: the phone button at the top of a conversation calls (a group: everyone
+  in it); a call fills the screen with the name, the time, **mute**, **speaker** and
+  **hang up**, and goes on with the screen locked. A call coming in while joma is open
+  shows **answer** and **decline**; one call at a time (a second is declined). Video
+  calls come next. With a free Apple account the app opens for 7 days
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 

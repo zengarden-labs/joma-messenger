@@ -68,7 +68,12 @@ orientation). Voice messages (`Voice.swift`): iOS plays .m4a, .mp3, .wav, .aac a
 .wav in Caches/joma-voice, once; `AVAudioFile` gives its length and level bars. The
 desktop's transcript (a reply starting with `📝 `) shows under the voice message. Recording
 (`Recorder`): `AVAudioRecorder`, AAC mono 44.1 kHz in `audio_YYYYMMDD_HHMMSS.m4a`, the
-name and format Jami for Android uses; under half a second is dropped.
+name and format Jami for Android uses; under half a second is dropped. Calls (`Calls.swift`):
+libjami's own iOS audio layer (`coreaudio/ios/corelayer.mm`, VoiceProcessingIO) plays
+and records them and sets up the audio session, so `LIBJAMI_FLAG_NO_LOCAL_AUDIO` is off
+(video stays off); `placeCallWithMedia`/`acceptWithMedia` with one audio MediaMap,
+`muteLocalMedia`, `IncomingCall` and `StateChange`; the speaker is the app's
+`overrideOutputAudioPort`. `UIBackgroundModes: audio` keeps a call going when locked.
 `Info.plist` (merged by xtool) opens Documents to the Files app. Names as on the desktop:
 the profiles the daemon keeps (`<account>/profiles/<base64 uri>.vcf`), `ProfileReceived`,
 then the name server (`lookupAddress`), asked again once the account is online. Debug builds check the

@@ -94,6 +94,16 @@ struct ConversationView: View {
         }
         .background(Theme.background)
         .jomaBar(conversation?.title ?? "")
+        .toolbar {
+            if conversation?.ready ?? false {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { Task { await model.call(id) } } label: {
+                        Image(systemName: "phone").foregroundStyle(Theme.accent)
+                    }
+                    .accessibilityLabel("Call")
+                }
+            }
+        }
         .onAppear { model.load(id, count: 50) }
         // Leaving the conversation drops a recording not sent.
         .onDisappear { recorder.cancel() }
