@@ -11,10 +11,11 @@ Discussion: [2026-12-03-feed](../discussions/2026-12-03-feed.qmd). Built in 0.6.
   a contact: their conversation is the channel chat, shown in the Feed tab's right panel
   (not in Chats). Joma accepts what @joma sends its owner without asking.
 - **The live chat** (`State::live`, description `joma live · <owner>`, title "joma") is a
-  conversation @joma starts, pinned on top of Chats: a thread is a message of the owner's
-  with no reply-to, and everything in it answers that message (the composer sends into the
-  open thread). @joma answers in the thread with the chat model and web tools: text with
-  sources, or a story card. The thread list is drawn from the messages (`live_threads`).
+  conversation @joma starts, pinned on top of Chats. @joma answers what the owner writes
+  there (chat model, web tools: text with sources, or a story card); a comment on a card
+  (a reply to it) is answered in that card's comments.
+- **Threads are cards** (user, 2026-12-03): any chat can post a card (`view::CardForm`);
+  replies to a card are its comments, shown beside the chat, not in it.
 - **A channel** is a conversation @joma starts, the owner a member, its description
   `joma channel · <owner uri> · <prompt>` (followers see whose it is). Channels are not in
   Chats; Feed lists them. Invite = @joma adds a contact to it (they follow it).

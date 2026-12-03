@@ -140,6 +140,8 @@ pub enum AppMsg {
     Feed(crate::feed::agent::Done),
     /// A card's picture was downloaded (or not): its URL.
     FeedImage(String, Option<std::path::PathBuf>),
+    /// A card written in a chat is ready to send (its picture looked up): conversation, text.
+    CardReady(String, String),
 }
 
 /// What the source picker starts once the user chooses.
@@ -897,6 +899,8 @@ pub struct Joma {
     pub feed_ui: crate::feed::view::FeedUi,
     /// A channel's recipe being edited as a form.
     pub recipe_form: Option<crate::feed::view::RecipeForm>,
+    /// A card being written in the open chat.
+    pub card_form: Option<crate::feed::view::CardForm>,
     feed_tick: Option<Instant>,
     /// A restore brought back this account's sync state: offered in the files view.
     pub restored_sync: Option<crate::sync::Saved>,
@@ -1256,6 +1260,7 @@ impl Joma {
             feed: None,
             feed_ui: Default::default(),
             recipe_form: None,
+            card_form: None,
             feed_tick: None,
             restored_sync: None,
             restored_sync_go: false,
@@ -3309,6 +3314,13 @@ impl Joma {
                 if let Some(a) = self.feed.as_mut() {
                     a.done(d);
                 }
+                cx.notify();
+            }
+            AppMsg::CardReady(conv, text) => {
+                if let Err(e) = joma_jami::send_message(&self.model.account, &conv, &text, "") {
+                    self.show_flash(format!("card not sent: {e}"), cx);
+                }
+                self.pinned_bottom = true;
                 cx.notify();
             }
             AppMsg::FeedImage(url, path) => {
@@ -5687,17 +5699,18 @@ impl Joma {
                 }
                 self.feed_mark_read();
             }
-            // @joma's live chat on a thread (`live:` alone: a new one).
-            s if s.starts_with("live:") => {
-                let Some(live) = self.feed.as_ref().map(|a| a.state.live.clone()).filter(|l| self.model.conversations.contains_key(l)) else {
-                    return Reply::Error { message: "no live chat".into() };
+            // A card's comments in the open chat (`card:<message id>`).
+            s if s.starts_with("card:") => {
+                let id = s[5..].to_owned();
+                let Some(conv) = self.model.conversations.values().find(|c| c.messages.iter().any(|m| m.id == id)).map(|c| c.id.clone()) else {
+                    return Reply::Error { message: "no such card".into() };
                 };
                 self.settings = None;
                 self.tab = Tab::Chats;
-                let id = s[5..].to_owned();
-                self.feed_ui.live_thread = (!id.is_empty()).then_some(id);
-                self.select(live, cx);
-                self.pinned_bottom = true;
+                self.select(conv.clone(), cx);
+                self.feed_ui.thread = Some((conv, id));
+                self.mode = Mode::Comment;
+                self.configure_inputs(cx);
             }
             "profile" => self.open_profile(cx),
             // The drawing tool, Turtle!, and Turtle! running an example by name.
@@ -6425,12 +6438,7 @@ impl Joma {
             cx.notify();
             return;
         }
-        // In the live chat, a message goes into the open thread (none: a new one).
-        let live_root = self.live_root();
-        let reply = self.replying.take().or_else(|| live_root.filter(|_| self.is_joma_live(&conv))).unwrap_or_default();
-        if self.is_joma_live(&conv) && reply.is_empty() {
-            self.feed_ui.live_thread = Some(String::new());
-        }
+        let reply = self.replying.take().unwrap_or_default();
         match joma_jami::send_message(&self.model.account, &conv, text.trim_end(), &reply) {
             Ok(()) => {
                 self.model.sent(&conv, text.trim_end(), Instant::now());
@@ -7999,6 +8007,10 @@ impl Joma {
     }
 
     /// The conversation a socket request names.
+    pub fn target_pub(&self, to: &str) -> Result<String, Reply> {
+        self.target(to)
+    }
+
     fn target(&self, to: &str) -> Result<String, Reply> {
         if self.gate != Gate::Ready {
             return Err(Reply::Error { message: "Joma is not connected to Jami yet".into() });
@@ -8024,6 +8036,8 @@ impl Joma {
                     ts: m.ts,
                     event: m.kind == crate::model::MsgKind::Event,
                     ticks: self.model.ticks(m).map(|k| k.name().to_owned()),
+                    id: m.id.clone(),
+                    reply_to: m.reply_to.clone().unwrap_or_default(),
                 })
                 .collect(),
         }

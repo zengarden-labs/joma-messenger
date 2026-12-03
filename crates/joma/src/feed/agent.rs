@@ -26,7 +26,8 @@ pub enum Done {
     Run { channel: String, out: RunOut, dry: Option<String> },
     /// The chat model answered the owner's message `to`.
     Chat { to: String, value: Result<Value>, usage: Option<Usage> },
-    /// The live chat's model answered in thread `root`.
+    /// The live chat's model answered: in the chat (`root` empty) or in card `root`'s
+    /// comments.
     Live { root: String, value: Result<Value>, usage: Option<Usage> },
     /// The chat model answered a comment (`to`) on card `card` of `channel`.
     Comment { channel: String, card: String, to: String, value: Result<Value>, usage: Option<Usage> },
@@ -50,7 +51,10 @@ pub struct Agent {
     cards: HashMap<String, (String, Card)>,
     /// The chat's latest messages, oldest first: (from the owner, text).
     chat_log: Vec<(bool, String)>,
-    /// The live chat's threads: root message → its messages, oldest first.
+    /// The live chat's latest messages (not comments), oldest first.
+    live_log: Vec<(bool, String)>,
+    /// Cards in the live chat (anyone's) and their comments, oldest first.
+    live_cards: HashMap<String, Card>,
     threads: HashMap<String, Vec<(bool, String)>>,
     live_asked: bool,
     /// Messages already handled (a message can arrive twice).
@@ -84,6 +88,8 @@ impl Agent {
             thinking: false,
             cards: HashMap::new(),
             chat_log: vec![],
+            live_log: vec![],
+            live_cards: HashMap::new(),
             threads: HashMap::new(),
             live_asked: false,
             handled: HashSet::new(),
@@ -266,14 +272,25 @@ impl Agent {
                 self.chat_log.remove(0);
             }
         }
-        if conversation == self.state.live && m.kind == "text/plain" && !text.is_empty() {
+        if conversation == self.state.live && m.kind == "text/plain" && !text.is_empty() && m.body.get("react-to").is_none_or(|r| r.is_empty()) {
             let reply = m.body.get("reply-to").cloned().unwrap_or_default();
-            let root = if reply.is_empty() { m.id.clone() } else { reply };
-            let line = Card::decode(text).map(|c| format!("[story: {}] {}", c.title, c.summary)).unwrap_or_else(|| text.to_owned());
-            let t = self.threads.entry(root).or_default();
-            t.push((author == self.state.owner_uri, line));
-            if t.len() > 30 {
-                t.remove(0);
+            let card = Card::decode(text);
+            let line = card.as_ref().map(|c| format!("[card: {}] {} {}", c.title, c.summary, c.links.iter().map(|l| l.url.as_str()).chain(std::iter::once(c.url.as_str())).collect::<Vec<_>>().join(" "))).unwrap_or_else(|| text.to_owned());
+            let mine = author == self.state.owner_uri;
+            if let Some(c) = card {
+                self.live_cards.insert(m.id.clone(), c);
+            }
+            if !reply.is_empty() && self.live_cards.contains_key(&reply) {
+                let t = self.threads.entry(reply).or_default();
+                t.push((mine, line));
+                if t.len() > 30 {
+                    t.remove(0);
+                }
+            } else {
+                self.live_log.push((mine, line));
+                if self.live_log.len() > 16 {
+                    self.live_log.remove(0);
+                }
             }
         }
         if author == self.state.agent_uri {
@@ -305,9 +322,11 @@ impl Agent {
             return;
         }
         if conversation == self.state.live {
-            if author == self.state.owner_uri {
-                let root = if reply_to.is_empty() { m.id.clone() } else { reply_to };
-                self.live(&root);
+            // A card of the owner's is a post, not a question; a comment on a card is
+            // answered in its thread, anything else in the chat.
+            if author == self.state.owner_uri && !super::is_card(&text) {
+                let thread = if self.live_cards.contains_key(&reply_to) { reply_to } else { String::new() };
+                self.live(&thread);
             }
             return;
         }
@@ -673,21 +692,27 @@ impl Agent {
 
     // ---- The live chat --------------------------------------------------------------
 
-    /// A question in thread `root` of the live chat: answered there, with a story card
-    /// when several sources tell one.
+    /// A question in the live chat (`root` empty) or on card `root`: answered there, with
+    /// a story card when several sources tell one.
     fn live(&mut self, root: &str) {
         let live = self.state.live.clone();
         if !llm::available() {
             return self.post(&live, "I need Claude Code on this computer to think (installed and signed in).", root);
         }
-        let thread = self.threads.get(root).cloned().unwrap_or_default();
+        let mut thread = vec![];
+        if let Some(c) = self.live_cards.get(root) {
+            thread.push((true, format!("[the card being discussed: {}] {} {}", c.title, c.summary, c.links.iter().map(|l| l.url.as_str()).chain(std::iter::once(c.url.as_str())).collect::<Vec<_>>().join(" "))));
+            thread.extend(self.threads.get(root).cloned().unwrap_or_default());
+        } else {
+            thread = self.live_log.clone();
+        }
         let mut prompt = String::from(
             "You are @joma in the Joma messenger, the owner's live chat: they ask about a topic and you answer like a \
              knowledgeable friend who reads the web: search and read pages when the question needs facts or news. Give \
              the substance in a few short paragraphs, then the pages you used in `sources`. When the question is about \
              a topic with a story (what happened, why, how it developed) and you used two or more sources, set `story` \
              with a title, and add `wiki`: terms a reader may not know with their Wikipedia URL. Answer in the language \
-             of the question.\n\nThe thread so far:\n",
+             of the question.\n\nThe conversation so far (the last line is what to answer):\n",
         );
         for (mine, line) in &thread {
             prompt += &format!("{}: {}\n", if *mine { "owner" } else { "@joma" }, line);

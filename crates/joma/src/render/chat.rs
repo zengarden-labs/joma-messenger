@@ -164,6 +164,8 @@ impl Joma {
             .child(
                 tools
                     .child(button("send-file", G_CLIP, "", t, false).text_color(t.muted).on_click(cx.listener(move |this, _, _, cx| this.pick_and_send(conv.clone(), cx))))
+                    // A card: title, links, text; reactions and comments make it a thread.
+                    .child(button("new-card", G_FEED, "", t, self.card_form.is_some()).text_color(if self.card_form.is_some() { t.accent } else { t.muted }).tooltip(tip(t, "a card: a link or a story, with its own comments")).on_click(cx.listener(|this, _, window, cx| this.card_form_open(window, cx))))
                     .child(button("emoji", G_SMILE, "", t, self.emoji_open).text_color(if self.emoji_open { t.bright } else { t.muted }).on_click(cx.listener(|this, _, _, cx| {
                         this.emoji_open = !this.emoji_open;
                         this.gifs = None;
@@ -509,7 +511,8 @@ impl Joma {
     /// The conversation as bubbles: ours on the right on the accent's tint, the others'
     /// on the left; what happened (joined, a call) as a quiet centred line.
     pub(super) fn messages(&self, t: &Theme, conv: &Conversation, cx: &mut Context<Self>) -> AnyElement {
-        let live = self.is_joma_live(&conv.id);
+        // Comments on a card are its thread: they show beside it, not in the chat.
+        let cards: std::collections::HashSet<&str> = conv.messages.iter().filter(|m| m.kind == MsgKind::Card).map(|m| m.id.as_str()).collect();
         let mut list = div().id("messages").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().track_scroll(&self.messages_scroll).px(px(14.)).py(px(S2));
         let group = conv.peers.len() > 1;
         let mut last_day = None;
@@ -517,6 +520,9 @@ impl Joma {
         for m in &conv.messages {
             // A transcript attached to a voice or video message shows under it.
             if Joma::is_transcript_reply(conv, m) {
+                continue;
+            }
+            if m.reply_to.as_deref().is_some_and(|r| cards.contains(r)) {
                 continue;
             }
             let (hm, day, day_label) = local_time(m.ts);
@@ -613,8 +619,7 @@ impl Joma {
                 .when(is_text && !m.deleted, |d| d.cursor_pointer().on_click(cx.listener(move |this, _, _, cx| this.toggle_msg_actions(&id_click, cx))))
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| this.toggle_msg_actions(&id_right, cx)))
                 // What it answers, quoted.
-                // In the live chat every message answers its thread's first: no quote.
-                .when_some(m.reply_to.clone().filter(|_| !live), |d, parent| {
+                .when_some(m.reply_to.clone(), |d, parent| {
                     let quoted = conv.messages.iter().find(|o| o.id == parent);
                     let (whom, what) = match quoted {
                         Some(o) => (
@@ -904,10 +909,12 @@ impl Joma {
             }
             if self.conv_files_open(&conv.id) {
                 self.conv_files_panel(t, &conv, cx)
-            } else if self.is_joma_live(&conv.id) {
-                self.live_body(t, &conv, cx)
             } else {
-                self.messages(t, &conv, cx)
+                let msgs = self.messages(t, &conv, cx);
+                match self.chat_thread(t, &conv.id, cx) {
+                    Some(panel) => div().flex().flex_1().min_w(px(0.)).min_h(px(0.)).child(div().flex().flex_col().flex_1().min_w(px(0.)).child(msgs)).child(panel).into_any_element(),
+                    None => msgs,
+                }
             }
         };
 
@@ -946,6 +953,7 @@ impl Joma {
                     .when(!conv.request, |d| {
                         d.children(self.emoji_popover(t, cx)).children(self.gif_popover(t, cx))
                             .children(self.attachment_strip(t, &conv.id, cx))
+                            .children(self.card_form_view(t, &conv.id, cx))
                             .children(self.reply_strip(t, &conv, cx))
                             .child(self.composer_row(t, cx))
                     })

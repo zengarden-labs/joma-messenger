@@ -209,6 +209,11 @@ pub struct ChatLine {
     /// "failed".
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ticks: Option<String>,
+    /// The message's id (to comment or react on it), and what it answers.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub reply_to: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]

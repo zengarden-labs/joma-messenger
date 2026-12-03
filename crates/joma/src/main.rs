@@ -120,15 +120,16 @@ const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); -
        joma files add <to> <file>
                                  put a file in your synced folder of a conversation,
                                  without a message (needs sync on)
+       joma card <to> [--title T] [--link URL]… [--text T]
+                                 post a card in a chat: reactions and comments make it a
+                                 thread; several links make a story
        joma feed [--json]        the feed's channels (yours and followed), on or off
        joma feed setup           set up @joma, the agent that runs your channels
        joma feed posts [channel] [-n N] [--json]
                                  the newest posts (all channels that are on, or one)
        joma feed say <text>      write to @joma about channels (\"new channel\", \"run all now\", …)
-       joma feed ask [--in <thread>] <text>
-                                 ask @joma in its live chat: a new thread, or in one
-       joma feed threads [--json]
-                                 the live chat's threads
+       joma feed ask [--in <card>] <text>
+                                 ask @joma in its live chat (or in a card's comments)
        joma feed run <channel|all>
                                  run a channel now
        joma feed on|off <channel>
@@ -329,6 +330,23 @@ fn cli(args: &[String]) -> Option<i32> {
                 }
             }
         }
+        Some("card") if args.len() >= 3 => {
+            let mut v = serde_json::json!({"title": "", "links": "", "text": ""});
+            let mut i = 2;
+            while i < args.len() {
+                match (args[i].as_str(), args.get(i + 1)) {
+                    ("--link", Some(x)) => v["links"] = format!("{} {x}", v["links"].as_str().unwrap_or("")).trim().into(),
+                    ("--text", Some(x)) => v["text"] = x.clone().into(),
+                    ("--title", Some(x)) => v["title"] = x.clone().into(),
+                    _ => {
+                        eprintln!("{USAGE}");
+                        return Some(2);
+                    }
+                }
+                i += 2;
+            }
+            Request::Feed { what: "card".into(), arg: Some(args[1].clone()), text: Some(v.to_string()), json: false }
+        }
         Some("feed") => {
             let json = args.iter().any(|a| a == "--json");
             let rest: Vec<String> = args[1..].iter().filter(|a| *a != "--json").cloned().collect();
@@ -353,7 +371,6 @@ fn cli(args: &[String]) -> Option<i32> {
                     Request::Feed { what: "posts".into(), arg: (!ch.is_empty()).then(|| ch.join(" ")), text: n, json }
                 }
                 Some("say") if rest.len() >= 2 => Request::Feed { what: "say".into(), arg: None, text: joined(1), json },
-                Some("threads") => Request::Feed { what: "threads".into(), arg: None, text: None, json },
                 Some("ask") if rest.len() >= 4 && rest[1] == "--in" => Request::Feed { what: "ask".into(), arg: Some(rest[2].clone()), text: joined(3), json },
                 Some("ask") if rest.len() >= 2 => Request::Feed { what: "ask".into(), arg: None, text: joined(1), json },
                 Some(w @ ("run" | "on" | "off")) if rest.len() >= 2 => Request::Feed { what: w.into(), arg: joined(1), text: None, json },

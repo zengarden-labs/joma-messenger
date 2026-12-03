@@ -367,9 +367,15 @@ right; write **@joma** there to ask why, to find more, or to say what to show le
 recipe changes show as a line with **undo**. **send to…** puts a card in a chat.
 
 **joma**, pinned on top of Chats, is @joma's live chat: ask about anything and it answers
-with its sources, or with a story card (links, Wikipedia terms) when there is one. Each
-question starts a thread (the list on the left, **new thread** on top); follow-ups stay in
-it. `joma feed ask` and `joma feed threads` do the same from the command line.
+with its sources, or with a story card (links, Wikipedia terms) when there is one. Comment
+on a card there (its or yours) and it answers in the card's comments. `joma feed ask
+[--in <card>]` does the same from the command line.
+
+**Cards in any chat**: the card button beside the attachment one writes a card (title, a
+link or several, which make a story, and text; the picture comes from the link). It is
+posted like @joma's cards: everyone in the chat reacts (👍 👎) and comments, and its
+comments open on the right of the chat, so a card works as a thread (comments do not fill
+the chat). `joma card <to> --title … --link … --text …`.
 
 The Feed tab lists All channels, yours (a switch turns one off: it stops running) and
 those you follow. A channel's page shows its posts and its recipe (**recipe** shows or hides it); the
@@ -543,6 +549,10 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.6.0.dev5 (2026-12-03): cards in any chat (the card button beside attachments): reacted
+  to and commented on, their comments a thread on the right; the live chat is a plain chat
+  again (no thread list), @joma answering in it and in its cards' comments; `joma card`;
+  `joma chat` gives message ids.
 - 0.6.0.dev4 (2026-12-03): a channel's recipe opens and closes, and is edited in a form
   (no more JSON file); the header's edit talks to @joma; notifications show the sender's
   picture with Joma's logo, @joma's show the logo; channel posts count as unread and do not

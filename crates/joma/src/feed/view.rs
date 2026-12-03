@@ -20,9 +20,6 @@ pub struct FeedUi {
     pub joma_open: bool,
     /// The next message in the panel answers this one (a draft to change).
     pub joma_reply: Option<String>,
-    /// The live chat's open thread (its first message); `Some("")`: the newest, just
-    /// asked; `None`: a new thread.
-    pub live_thread: Option<String>,
     /// Messages the @joma panel showed last (it follows the newest).
     pub joma_seen: usize,
     /// The recipe is hidden on a channel's page.
@@ -359,36 +356,6 @@ impl Joma {
         self.feed.as_ref().is_some_and(|a| !a.state.chat.is_empty() && a.state.chat == conv)
     }
 
-    /// Is this @joma's live chat?
-    pub fn is_joma_live(&self, conv: &str) -> bool {
-        self.feed.as_ref().is_some_and(|a| !a.state.live.is_empty() && a.state.live == conv)
-    }
-
-    /// The live chat's threads: (first message id, its title, newest activity), newest first.
-    pub fn live_threads(&self) -> Vec<(String, String, i64)> {
-        let Some(c) = self.feed.as_ref().and_then(|a| self.model.conversations.get(&a.state.live)) else { return vec![] };
-        let mut v: Vec<(String, String, i64)> = c
-            .messages
-            .iter()
-            .filter(|m| m.reply_to.is_none() && crate::model::bare_uri(&m.author) == self.model.me && m.kind == MsgKind::Text && !m.deleted)
-            .map(|m| {
-                let last = c.messages.iter().filter(|r| r.reply_to.as_deref() == Some(m.id.as_str())).map(|r| r.ts).max().unwrap_or(m.ts);
-                let title: String = m.text.lines().next().unwrap_or("").chars().take(48).collect();
-                (m.id.clone(), title, last)
-            })
-            .collect();
-        v.sort_by(|a, b| b.2.cmp(&a.2));
-        v
-    }
-
-    /// The open thread's first message (`Some("")` resolves to the newest thread).
-    pub fn live_root(&self) -> Option<String> {
-        match self.feed_ui.live_thread.as_deref() {
-            None => None,
-            Some("") => self.live_threads().into_iter().max_by_key(|t| t.2).map(|t| t.0),
-            Some(id) => Some(id.to_owned()),
-        }
-    }
 
     /// Open the @joma panel in the Feed tab; `prefill` starts the message.
     pub fn joma_panel(&mut self, prefill: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -516,8 +483,8 @@ impl Joma {
                 Reply::Text { text: format!("{what}") }
             }
             "comment" | "react" => {
-                let conv = self.model.conversations.values().find(|c| c.is_channel() && c.messages.iter().any(|m| m.id == arg)).map(|c| c.id.clone());
-                let Some(conv) = conv else { return err("no such post") };
+                let conv = self.model.conversations.values().find(|c| c.messages.iter().any(|m| m.id == arg)).map(|c| c.id.clone());
+                let Some(conv) = conv else { return err("no such post or card") };
                 if what == "react" {
                     self.feed_react(&conv, arg, text, cx);
                     return Reply::Done;
@@ -536,7 +503,7 @@ impl Joma {
                 Reply::Text { text: a.usage_text() }
             }
             "ask" => {
-                // `arg`: the thread to ask in (its first message), or none for a new one.
+                // `arg`: a card to ask about in its comments, or none: in the chat.
                 let Some(live) = self.feed.as_ref().map(|a| a.state.live.clone()).filter(|l| self.model.conversations.get(l).is_some_and(|c| !c.request)) else {
                     return err("@joma's live chat is not ready");
                 };
@@ -545,13 +512,23 @@ impl Joma {
                     Err(e) => err(&e.to_string()),
                 }
             }
-            "threads" => {
-                let v = self.live_threads();
-                if json {
-                    let rows: Vec<_> = v.iter().map(|(id, title, ts)| json!({"id": id, "title": title, "ts": ts})).collect();
-                    return Reply::Text { text: serde_json::to_string(&rows).unwrap_or_default() };
-                }
-                Reply::Text { text: if v.is_empty() { "no threads".into() } else { v.iter().map(|(id, t, _)| format!("{id}  {t}")).collect::<Vec<_>>().join("\n") } }
+            "card" => {
+                // `arg`: the chat; `text`: {"title", "links", "text"}.
+                let Ok(conv) = self.target_pub(arg) else { return err("no such chat") };
+                let v: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
+                let s = |k: &str| v[k].as_str().unwrap_or("").to_owned();
+                let Some(mut card) = card_from_form(&s("title"), &s("links"), &s("text")) else { return err("a card needs a title, a link or some text") };
+                let tx = self.tx.clone();
+                std::thread::spawn(move || {
+                    if !card.url.is_empty() {
+                        card.image = match crate::media::youtube_id(&card.url) {
+                            Some(id) => format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
+                            None => super::sources::page_image(&card.url).unwrap_or_default(),
+                        };
+                    }
+                    let _ = tx.unbounded_send(AppMsg::CardReady(conv, card.encode()));
+                });
+                Reply::Text { text: "card posted".into() }
             }
             "invite" => {
                 let Some(id) = self.feed.as_ref().and_then(|a| a.state.find(arg)).map(|c| c.id.clone()) else { return err("no such channel of yours") };
@@ -699,5 +676,127 @@ impl Joma {
     pub fn recipe_form_close(&mut self, cx: &mut Context<Self>) {
         self.recipe_form = None;
         cx.notify();
+    }
+}
+
+/// A card written by hand in a chat (user, 2026-12-03): posted like @joma's cards, with
+/// reactions and comments, so it works as a thread.
+pub struct CardForm {
+    pub conv: String,
+    pub title: gpui::Entity<crate::composer::Composer>,
+    /// One or more links (several make a story).
+    pub links: gpui::Entity<crate::composer::Composer>,
+    pub text: gpui::Entity<crate::composer::Composer>,
+}
+
+/// Where a link points, as a card's source.
+pub fn link_source(url: &str) -> super::Source {
+    let host = url.split("//").nth(1).unwrap_or(url).split('/').next().unwrap_or("").trim_start_matches("www.").to_owned();
+    let kind = if host.contains("youtube.com") || host.contains("youtu.be") {
+        "youtube"
+    } else if host.contains("reddit.com") {
+        "reddit"
+    } else if host.contains("github.com") {
+        "github"
+    } else if host.contains("ycombinator.com") {
+        "hn"
+    } else if host.contains("wikipedia.org") {
+        "wikipedia"
+    } else {
+        "web"
+    };
+    super::Source { kind: kind.into(), name: host }
+}
+
+/// The card a form makes (the picture is looked up after).
+pub fn card_from_form(title: &str, links: &str, text: &str) -> Option<Card> {
+    let urls: Vec<String> = links.split_whitespace().filter(|w| w.starts_with("http")).map(str::to_owned).collect();
+    let title = title.trim();
+    let text = text.trim();
+    if title.is_empty() && text.is_empty() && urls.is_empty() {
+        return None;
+    }
+    let first = urls.first().cloned().unwrap_or_default();
+    let source = if first.is_empty() { super::Source { kind: "note".into(), name: String::new() } } else { link_source(&first) };
+    let story = urls.len() > 1;
+    Some(Card {
+        kind: if story { Kind::Story } else { Kind::Post },
+        title: if title.is_empty() { text.lines().next().unwrap_or(&first).chars().take(80).collect() } else { title.to_owned() },
+        url: first,
+        source,
+        summary: text.to_owned(),
+        links: if story { urls.iter().map(|u| super::Link { title: link_source(u).name, url: u.clone(), kind: link_source(u).kind }).collect() } else { vec![] },
+        ..Default::default()
+    })
+}
+
+impl Joma {
+    /// The card button beside the attachment one.
+    pub fn card_form_open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(conv) = self.selected.clone() else { return };
+        if self.card_form.as_ref().is_some_and(|f| f.conv == conv) {
+            self.card_form = None;
+            return cx.notify();
+        }
+        let theme = self.theme.clone();
+        let field = |cx: &mut Context<Self>, key: &str, placeholder: &str| {
+            let e = cx.new(crate::composer::Composer::new);
+            let (k, p, th) = (key.to_owned(), placeholder.to_owned(), theme.clone());
+            e.update(cx, |c, _| {
+                c.configure(k, th, true);
+                c.set_placeholder(p);
+            });
+            e
+        };
+        let title = field(cx, "cf-title", "Title");
+        let links = field(cx, "cf-links", "Link (several, space apart, make a story)");
+        let text = field(cx, "cf-text", "What it is about (Shift+Enter: new line), then Enter to post");
+        for e in [&title, &links, &text] {
+            cx.subscribe(e, |this, _, _: &crate::composer::Submit, cx| this.card_form_post(cx)).detach();
+        }
+        window.focus(&title.focus_handle(cx));
+        self.card_form = Some(CardForm { conv, title, links, text });
+        cx.notify();
+    }
+
+    /// Post the card: its picture (a video's thumbnail, the page's) is found first.
+    pub fn card_form_post(&mut self, cx: &mut Context<Self>) {
+        let Some(f) = self.card_form.as_ref() else { return };
+        let Some(mut card) = card_from_form(&f.title.read(cx).text(), &f.links.read(cx).text(), &f.text.read(cx).text()) else {
+            return self.show_flash("a card needs a title, a link or some text", cx);
+        };
+        let conv = f.conv.clone();
+        self.card_form = None;
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            if !card.url.is_empty() {
+                card.image = match crate::media::youtube_id(&card.url) {
+                    Some(id) => format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
+                    None => super::sources::page_image(&card.url).unwrap_or_default(),
+                };
+            }
+            let _ = tx.unbounded_send(AppMsg::CardReady(conv, card.encode()));
+        });
+        cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_form_makes_a_card() {
+        let c = card_from_form("Dolomites", "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "Four days hut to hut").unwrap();
+        assert_eq!(c.kind, Kind::Post);
+        assert_eq!(c.source.kind, "youtube");
+        let s = card_from_form("", "https://a.org/x https://reddit.com/r/y", "Two takes").unwrap();
+        assert_eq!(s.kind, Kind::Story);
+        assert_eq!(s.title, "Two takes");
+        assert_eq!(s.links.len(), 2);
+        assert_eq!(s.links[1].kind, "reddit");
+        let n = card_from_form("Idea", "", "").unwrap();
+        assert_eq!(n.source.kind, "note");
+        assert!(card_from_form(" ", "", "").is_none());
     }
 }

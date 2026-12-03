@@ -88,7 +88,7 @@ Source, channel and age; the title; a picture for videos (with its length); a 2�
 
 Each channel is a conversation in which @joma posts. First: private channels, and **invite** to let contacts follow (they read, react and comment; their reactions teach your channel only if you allow it). Then: your profile lists the channels you make public, so contacts see them under “From your contacts”. A public directory beyond your contacts comes last, once the rest works.
 
-- [x] A: Users can also create posts/stories in chats between them: a thread button, add a link, title, content, posted as a card with reactions and comments, so chats can have threads (useful in big groups where conversations overlap).
+- [x] A: Users can also create posts/stories in chats between them: a thread button, add a link, title, content, posted as a card with reactions and comments, so chats can have threads (useful in big groups where conversations overlap). Built in 0.6.0.dev5: the card button in every chat; a card's comments are its thread (user, 2026-12-03: threads are cards, not a list of topics).
 
 # 12. The first sources
 

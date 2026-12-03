@@ -463,12 +463,20 @@ impl Joma {
     }
 
     /// A card's comments, and the field to add one.
-    fn feed_thread_panel(&self, t: &Theme, conv: &str, msg: &str, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn feed_thread_panel(&self, t: &Theme, conv: &str, msg: &str, cx: &mut Context<Self>) -> AnyElement {
         let agent = self.feed.as_ref().map(|a| a.state.agent_uri.clone()).unwrap_or_default();
         let mut list = div().id("thread").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().gap(px(10.)).p(px(S3));
         let replies: Vec<crate::model::Msg> = self.model.conversations.get(conv).map(|c| c.messages.iter().filter(|m| m.reply_to.as_deref() == Some(msg)).cloned().collect()).unwrap_or_default();
         if replies.is_empty() {
-            list = list.child(div().text_color(t.muted).text_size(px(t.size - 2.)).child("No comments yet. Write @joma to ask it why, to find more, or to show less of something."));
+            let channel = self.model.conversations.get(conv).is_some_and(|c| c.is_channel());
+            let live = self.feed.as_ref().is_some_and(|a| a.state.live == conv);
+            list = list.child(div().text_color(t.muted).text_size(px(t.size - 2.)).child(if channel {
+                "No comments yet. Write @joma to ask it why, to find more, or to show less of something."
+            } else if live {
+                "No comments yet. Ask @joma about it here: it answers in this thread."
+            } else {
+                "No comments yet: start the thread."
+            }));
         }
         let thinking = self.feed.as_ref().is_some_and(|a| a.thinking);
         for m in replies {
@@ -672,8 +680,11 @@ impl Joma {
                 b.into_any_element()
             }
             Kind::Post | Kind::Story => {
-                let it = Item { conv: conv.to_owned(), msg: m.id.clone(), ts: m.ts, card, reactions: m.reactions.clone(), comments: 0 };
-                div().w(px(width)).child(self.feed_card(t, &it, true, false, cx)).into_any_element()
+                // In a chat a card has its comments: it works as a thread.
+                let comments = self.model.conversations.get(conv).map_or(0, |c| c.messages.iter().filter(|x| x.reply_to.as_deref() == Some(m.id.as_str())).count());
+                let sel = self.feed_ui.thread.as_ref().is_some_and(|(c, x)| c == conv && *x == m.id);
+                let it = Item { conv: conv.to_owned(), msg: m.id.clone(), ts: m.ts, card, reactions: m.reactions.clone(), comments };
+                div().w(px(width)).child(self.feed_card_as(t, &it, false, width < 520., sel, cx)).into_any_element()
             }
         };
         Some(el)
@@ -832,88 +843,6 @@ impl Joma {
             .child(div().flex_none().p(px(S2)).border_t_1().border_color(t.hair).child(self.input.clone()))
             .into_any_element()
     }
-
-    /// The live chat in Chats: its threads on the left, the open one on the right.
-    pub(super) fn live_body(&mut self, t: &Theme, conv: &crate::model::Conversation, cx: &mut Context<Self>) -> AnyElement {
-        let threads = self.live_threads();
-        let root = self.live_root();
-        let thinking = self.feed.as_ref().is_some_and(|a| a.thinking);
-        let mut side = div().id("live-threads").flex().flex_col().flex_none().w(px(220.)).border_r_1().border_color(t.hair).overflow_y_scroll().py(px(S1));
-        side = side.child(
-            div()
-                .id("live-new")
-                .flex()
-                .items_center()
-                .gap(px(6.))
-                .px(px(S3))
-                .h(px(34.))
-                .cursor_pointer()
-                .text_color(if root.is_none() { t.accent } else { t.bright })
-                .when(root.is_none(), |d| d.bg(t.raised))
-                .hover(|d| d.bg(t.raised))
-                .child(G_PLUS)
-                .child("new thread")
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.feed_ui.live_thread = None;
-                    this.focus_composer = true;
-                    cx.notify()
-                })),
-        );
-        for (id, title, ts) in &threads {
-            let on = root.as_deref() == Some(id.as_str());
-            let id2 = id.clone();
-            side = side.child(
-                div()
-                    .id(SharedString::from(format!("live-t-{id}")))
-                    .flex()
-                    .flex_col()
-                    .px(px(S3))
-                    .py(px(5.))
-                    .cursor_pointer()
-                    .when(on, |d| d.bg(t.raised))
-                    .hover(|d| d.bg(t.raised))
-                    .child(div().truncate().text_color(if on { t.accent } else { t.bright }).child(title.clone()))
-                    .child(div().text_size(px(t.size - 3.)).text_color(t.muted).child(when(*ts)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.feed_ui.live_thread = Some(id2.clone());
-                        this.pinned_bottom = true;
-                        this.focus_composer = true;
-                        cx.notify()
-                    })),
-            );
-        }
-        let main: AnyElement = match root.as_ref() {
-            Some(r) => {
-                let mut shown = conv.clone();
-                shown.messages.retain(|m| m.id == *r || m.reply_to.as_deref() == Some(r.as_str()));
-                let msgs = self.messages(t, &shown, cx);
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_w(px(0.))
-                    .min_h(px(0.))
-                    .child(msgs)
-                    .when(thinking, |d| d.child(div().px(px(S3)).py(px(4.)).text_size(px(t.size - 2.)).text_color(t.magenta).child("@joma is thinking…")))
-                    .into_any_element()
-            }
-            None => div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .items_center()
-                .justify_center()
-                .gap(px(S2))
-                .p(px(24.))
-                .child(div().text_color(t.magenta).child(G_FEED.sized(32.)))
-                .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child("Ask @joma"))
-                .child(div().max_w(px(440.)).text_color(t.muted).text_size(px(t.size - 1.)).child(
-                    "A question, a topic, “tell me the story of…”: it searches and reads the web, answers with its sources, and tells a story with links and Wikipedia terms when there is one. Each question starts a thread; follow-ups stay in it.",
-                ))
-                .into_any_element(),
-        };
-        div().flex().flex_1().min_w(px(0.)).min_h(px(0.)).child(side).child(main).into_any_element()
-    }
 }
 
 impl Joma {
@@ -1054,5 +983,48 @@ impl Joma {
             .child(button("rf-cancel", Mark::None, "cancel", t, false).on_click(cx.listener(|this, _, _, cx| this.recipe_form_close(cx))))
             .child(button("rf-save", G_CHECK, "save", t, true).on_click(cx.listener(|this, _, _, cx| this.recipe_form_save(cx))));
         div().flex().flex_col().flex_1().min_w(px(0.)).min_h(px(0.)).child(head).child(body).into_any_element()
+    }
+}
+
+impl Joma {
+    /// A card being written, above the message field.
+    pub(super) fn card_form_view(&self, t: &Theme, conv: &str, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let f = self.card_form.as_ref().filter(|f| f.conv == conv)?;
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .gap(px(6.))
+                .mx(px(S3))
+                .mb(px(S2))
+                .p(px(10.))
+                .bg(t.bar)
+                .border_1()
+                .border_color(t.accent)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .child(div().flex_1().text_color(t.bright).font_weight(FontWeight::BOLD).child("New card"))
+                        .child(div().text_size(px(t.size - 3.)).text_color(t.muted).child("everyone here can react and comment on it"))
+                        .child(button("cf-cancel", G_TIMES, "", t, false).on_click(cx.listener(|this, _, _, cx| {
+                            this.card_form = None;
+                            cx.notify()
+                        }))),
+                )
+                .child(f.title.clone())
+                .child(f.links.clone())
+                .child(f.text.clone())
+                .child(div().flex().justify_end().child(button("cf-post", G_SEND, "post", t, true).on_click(cx.listener(|this, _, _, cx| this.card_form_post(cx)))))
+                .into_any_element(),
+        )
+    }
+
+    /// The comments of a card in the open chat, on its right.
+    pub(super) fn chat_thread(&self, t: &Theme, conv: &str, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (c, m) = self.feed_ui.thread.clone().filter(|(c, _)| c == conv)?;
+        Some(self.feed_thread_panel(t, &c, &m, cx))
     }
 }
