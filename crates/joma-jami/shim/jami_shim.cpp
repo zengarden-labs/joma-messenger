@@ -1,4 +1,4 @@
-// C ABI over libjami's C++ API. Rust calls `joma_jami_call` with a JSON request
+// C ABI over libjami's C++ API (the desktop's, and iOS's through ios/app). Rust calls `joma_jami_call` with a JSON request
 // `{"m": "<method>", "a": [args...]}` and gets `{"r": <result>}` or `{"e": "<error>"}`.
 // Daemon signals arrive on one callback as `{"s": "<signal>", "a": [args...]}`.
 // Keeping the surface to strings keeps the FFI small and the C++ side dumb.
@@ -27,6 +27,15 @@ extern "C" {
 #include <mutex>
 #include <string>
 #include <vector>
+
+// A newer libjami (the phones' pin, android/jami.env) calls the exposed services
+// "shared"; builds against it define JOMA_JAMI_SHARED_SERVICES (ios/app/Package.swift).
+// The JSON method names stay the desktop's.
+#ifdef JOMA_JAMI_SHARED_SERVICES
+#define addExposedService addSharedService
+#define removeExposedService removeSharedService
+#define getExposedServices getSharedServices
+#endif
 
 using StrMap = std::map<std::string, std::string>;
 using VecMap = std::vector<StrMap>;
@@ -58,15 +67,27 @@ toJson(uint16_t v)
 {
     return Json::Value((uint32_t) v);
 }
+// 64-bit integers by their C types: int64_t is `long` on Linux and `long long` on
+// Apple's platforms (iOS), and signals pass both (IncomingTrustRequest's `long`).
 static Json::Value
-toJson(uint64_t v)
+toJson(long v)
+{
+    return Json::Value((Json::Int64) v);
+}
+static Json::Value
+toJson(long long v)
+{
+    return Json::Value((Json::Int64) v);
+}
+static Json::Value
+toJson(unsigned long v)
 {
     return Json::Value((Json::UInt64) v);
 }
 static Json::Value
-toJson(int64_t v)
+toJson(unsigned long long v)
 {
-    return Json::Value((Json::Int64) v);
+    return Json::Value((Json::UInt64) v);
 }
 static Json::Value
 toJson(bool v)

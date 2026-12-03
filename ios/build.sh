@@ -126,6 +126,9 @@ libs() {
         llvm-strip -S -o "$lib/$(basename "$f")" "$f"
     done
     cp -r "$OUT/install/include/jami" "$OUT/jami/include/"
+    # The headers the bridge uses besides libjami's: the desktop's shim
+    # (crates/joma-jami/shim) needs jsoncpp and libavutil, the backup's key argon2.
+    cp -r "$PREFIX/include/json" "$PREFIX/include/libavutil" "$PREFIX/include/argon2.h" "$OUT/jami/include/"
     # SwiftPM links the app with -all_load, which takes every object of every library;
     # Apple's linker shrugs at a symbol defined twice, LLVM's does not. Dropped:
     # - libyrs.a (Rust): its C copies of compiler-rt (`<hash>-name.o`) clash with clang's

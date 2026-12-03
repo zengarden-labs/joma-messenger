@@ -1,0 +1,83 @@
+import Foundation
+import JamiBridge
+
+/// An error libjami (or the shim) answered.
+struct JamiError: Error, CustomStringConvertible {
+    let description: String
+    init(_ s: String) { description = s }
+}
+
+/// libjami through the desktop's shim (crates/joma-jami/shim): calls are JSON
+/// `{"m": method, "a": args}`, signals arrive as `{"s": signal, "a": args}`.
+enum Jami {
+    // libjami::InitFlag
+    static let consoleLog: UInt16 = 1 << 1
+    static let noLocalAudio: UInt16 = 1 << 6
+    static let noLocalVideo: UInt16 = 1 << 7
+
+    /// Signals, delivered on the main actor as the raw JSON line.
+    nonisolated(unsafe) static var onSignal: (@MainActor (String) -> Void)?
+
+    /// init, the signal handlers and start. Blocks while the daemon starts: call it off
+    /// the main thread.
+    static func start() -> Bool {
+        // The first milestone is text: no camera or microphone yet.
+        let flags = consoleLog | noLocalAudio | noLocalVideo
+        return joma_jami_init(flags, { json, _ in
+            guard let json else { return }
+            let line = String(cString: json)
+            Task { @MainActor in Jami.onSignal?(line) }
+        }, nil)
+    }
+
+    /// One call; its result (`r`), or the daemon's error.
+    @discardableResult
+    static func call(_ method: String, _ args: [Any] = []) throws -> Any? {
+        let request = try JSONSerialization.data(withJSONObject: ["m": method, "a": args])
+        guard let out = joma_jami_call(String(decoding: request, as: UTF8.self)) else {
+            throw JamiError("no answer from libjami")
+        }
+        defer { joma_jami_free(out) }
+        let answer = try JSONSerialization.jsonObject(with: Data(String(cString: out).utf8)) as? [String: Any]
+        if let e = answer?["e"] as? String { throw JamiError(e) }
+        let r = answer?["r"]
+        return r is NSNull ? nil : r
+    }
+
+    static func strings(_ method: String, _ args: [Any] = []) -> [String] {
+        ((try? call(method, args)) as? [String]) ?? []
+    }
+
+    static func details(_ method: String, _ args: [Any] = []) -> [String: String] {
+        ((try? call(method, args)) as? [String: String]) ?? [:]
+    }
+
+    static func detailsList(_ method: String, _ args: [Any] = []) -> [[String: String]] {
+        ((try? call(method, args)) as? [[String: String]]) ?? []
+    }
+}
+
+/// A signal: its name and arguments.
+struct Signal {
+    let name: String
+    let args: [Any]
+
+    init?(_ line: String) {
+        guard let o = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              let s = o["s"] as? String else { return nil }
+        name = s
+        args = o["a"] as? [Any] ?? []
+    }
+
+    func s(_ i: Int) -> String { i < args.count ? (args[i] as? String ?? "") : "" }
+    func n(_ i: Int) -> Int { i < args.count ? (args[i] as? NSNumber)?.intValue ?? 0 : 0 }
+    func object(_ i: Int) -> [String: Any] { i < args.count ? (args[i] as? [String: Any] ?? [:]) : [:] }
+    func list(_ i: Int) -> [[String: Any]] { i < args.count ? (args[i] as? [[String: Any]] ?? []) : [] }
+}
+
+/// A contact's id without `ring:`/`jami:` and without `@host`.
+func bareURI(_ uri: String) -> String {
+    var u = Substring(uri)
+    for p in ["ring:", "jami:"] where u.hasPrefix(p) { u = u.dropFirst(p.count) }
+    return String(u.split(separator: "@").first ?? u)
+}

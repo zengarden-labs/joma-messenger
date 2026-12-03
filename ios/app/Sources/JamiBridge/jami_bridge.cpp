@@ -1,13 +1,12 @@
+// What the desktop's shim does not have: the backup's key (crates/joma-backup: Argon2id,
+// then ChaCha20-Poly1305, which Swift does with CryptoKit).
 #include "jami_bridge.h"
 
-#include <jami/jami.h>
+#include <argon2.h>
 
-const char *joma_jami_version(void) { return libjami::version(); }
-
-int joma_jami_start(void) {
-    auto flags = static_cast<libjami::InitFlag>(libjami::LIBJAMI_FLAG_NO_LOCAL_MEDIA
-                                                | libjami::LIBJAMI_FLAG_NO_AUTOLOAD
-                                                | libjami::LIBJAMI_FLAG_CONSOLE_LOG);
-    if (!libjami::init(flags)) return 0;
-    return libjami::start() ? 1 : 0;
+extern "C" int joma_argon2id(const char *password, size_t password_len, const uint8_t *salt,
+                             size_t salt_len, uint32_t t_cost, uint32_t m_kib, uint32_t parallelism,
+                             uint8_t *out, size_t out_len) {
+    return argon2id_hash_raw(t_cost, m_kib, parallelism, password, password_len, salt, salt_len,
+                             out, out_len);
 }

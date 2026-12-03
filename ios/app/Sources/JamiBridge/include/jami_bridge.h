@@ -1,12 +1,27 @@
-// C interface to libjami for Swift (libjami's own headers are C++).
+// C interface to libjami for Swift. The calls are the desktop's shim
+// (crates/joma-jami/shim/jami_shim.cpp, compiled here too): JSON in, JSON out.
 #pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-const char *joma_jami_version(void);
-// libjami::init (no local media, no autoload) and start; 1 on success.
-int joma_jami_start(void);
+// Signals: {"s": "<signal>", "a": [args...]}, on libjami's threads.
+typedef void (*joma_event_cb)(const char *json, void *user);
+
+// libjami::init(flags), the signal handlers, libjami::start.
+bool joma_jami_init(uint16_t flags, joma_event_cb cb, void *user);
+void joma_jami_fini(void);
+// {"m": "<method>", "a": [args...]} -> {"r": result} or {"e": "error"}; free the result.
+char *joma_jami_call(const char *request);
+void joma_jami_free(char *s);
+
+// Argon2id (version 0x13) into out[out_len]; 0 on success (argon2's error code otherwise).
+int joma_argon2id(const char *password, size_t password_len, const uint8_t *salt, size_t salt_len,
+                  uint32_t t_cost, uint32_t m_kib, uint32_t parallelism, uint8_t *out, size_t out_len);
 
 #ifdef __cplusplus
 }

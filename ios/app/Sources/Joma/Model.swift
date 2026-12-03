@@ -1,0 +1,230 @@
+import Foundation
+import Observation
+
+/// A message as the chat shows it (the desktop's `Msg::from_swarm`, crates/joma/src/model.rs).
+struct Message: Identifiable, Equatable {
+    enum Kind { case text, event, notice }
+    let id: String
+    let author: String
+    let text: String
+    let time: Date
+    let kind: Kind
+
+    /// A folder notice from the desktop (`📁 added …`).
+    static let notice = "📁 added "
+
+    init?(swarm m: [String: Any]) {
+        guard let id = m["id"] as? String, let type = m["type"] as? String else { return nil }
+        let body = m["body"] as? [String: String] ?? [:]
+        self.id = id
+        author = bareURI(body["author"] ?? "")
+        time = Date(timeIntervalSince1970: Double(body["timestamp"] ?? "") ?? 0)
+        switch type {
+        case "text/plain":
+            let text = body["body"] ?? ""
+            // A deleted message keeps its id with an empty body; a reaction is a message
+            // of its own on the one it is put on.
+            if text.isEmpty && body["edit"] != nil { return nil }
+            if !(body["react-to"] ?? "").isEmpty { return nil }
+            self.text = text
+            kind = text.hasPrefix(Message.notice) ? .notice : .text
+        case "application/call-history+json":
+            let secs = (Int(body["duration"] ?? "") ?? 0) / 1000
+            text = secs > 0 ? String(format: "call · %d:%02d", secs / 60, secs % 60) : "missed call"
+            kind = .event
+        case "application/data-transfer+json":
+            text = "file · \(body["displayName"] ?? "")"
+            kind = .event
+        case "member":
+            switch body["action"] {
+            case "add": text = "was invited"
+            case "join": text = "joined"
+            case "remove": text = "left"
+            case "ban": text = "was removed"
+            default: return nil
+            }
+            kind = .event
+        case "initial":
+            text = "conversation started"
+            kind = .event
+        default:
+            return nil
+        }
+    }
+}
+
+struct Conversation: Identifiable {
+    let id: String
+    var title = ""
+    var ownTitle = false
+    var peers: [String] = []
+    /// Oldest first.
+    var messages: [Message] = []
+    var loaded = false
+
+    var last: Message? { messages.last }
+    var group: Bool { peers.count > 1 }
+}
+
+/// The app's state, fed by libjami's signals (the desktop's model, in short).
+@Observable @MainActor
+final class Model {
+    enum Daemon { case starting, running, failed }
+
+    var daemon: Daemon = .starting
+    /// The account's local id; nil until there is one (then the restore screen shows).
+    var account: String?
+    /// The account's Jami id (40 hex digits).
+    var me = ""
+    var accountName = ""
+    var registration = ""
+    var conversations: [String: Conversation] = [:]
+    var names: [String: String] = [:]
+    #if DEBUG
+    var selfCheck = ""
+    #endif
+
+    private var asked = Set<String>()
+    /// An archive being imported (deleted once the daemon has read it).
+    private var importing: URL?
+
+    var ordered: [Conversation] {
+        conversations.values.sorted { ($0.last?.time ?? .distantPast) > ($1.last?.time ?? .distantPast) }
+    }
+
+    func start() async {
+        Jami.onSignal = { [weak self] line in self?.signal(line) }
+        let ok = await Task.detached { Jami.start() }.value
+        daemon = ok ? .running : .failed
+        if ok { reloadAccount() }
+        #if DEBUG
+        selfCheck = await Task.detached { Backup.selfCheck() }.value
+        #endif
+    }
+
+    // ---- Account --------------------------------------------------------------------
+
+    func reloadAccount() {
+        account = Jami.strings("getAccountList").first
+        guard let account else { return }
+        let details = Jami.details("getAccountDetails", [account])
+        let volatile = Jami.details("getVolatileAccountDetails", [account])
+        me = bareURI(details["Account.username"] ?? "")
+        accountName = [details["Account.displayName"], volatile["Account.registeredName"]]
+            .compactMap { $0 }.first { !$0.isEmpty } ?? String(me.prefix(8))
+        registration = volatile["Account.registrationStatus"] ?? ""
+        reloadConversations()
+    }
+
+    /// Restore: Jami's archive into a new account (the desktop's `import_archive`): the
+    /// same Jami id, a new device of it.
+    func importArchive(_ archive: Data, jami: String) throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("joma-restore")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("\(jami).gz")
+        try archive.write(to: file, options: .completeFileProtection)
+        importing = file
+        var details = Jami.details("getAccountTemplate", ["RING"])
+        details["Account.type"] = "RING"
+        details["Account.archivePath"] = file.path
+        details["Account.archivePassword"] = ""
+        try Jami.call("addAccount", [details])
+    }
+
+    // ---- Conversations --------------------------------------------------------------
+
+    func reloadConversations() {
+        guard let account else { return }
+        for id in Jami.strings("getConversations", [account]) {
+            setConversation(id)
+            if conversations[id]?.messages.isEmpty ?? true { load(id, count: 20) }
+        }
+    }
+
+    func setConversation(_ id: String) {
+        guard let account else { return }
+        let infos = Jami.details("conversationInfos", [account, id])
+        let peers = Jami.detailsList("getConversationMembers", [account, id])
+            .compactMap { $0["uri"] }.map(bareURI).filter { $0 != me }
+        var c = conversations[id] ?? Conversation(id: id)
+        c.peers = peers
+        c.ownTitle = !(infos["title"] ?? "").isEmpty
+        c.title = title(infos["title"], peers)
+        conversations[id] = c
+        peers.forEach(lookup)
+    }
+
+    func title(_ own: String?, _ peers: [String]) -> String {
+        if let own, !own.isEmpty { return own }
+        if peers.isEmpty { return "Notes to self" }
+        return peers.map(name).joined(separator: ", ")
+    }
+
+    func name(_ uri: String) -> String {
+        let bare = bareURI(uri)
+        if bare == me { return "you" }
+        return names[bare] ?? "\(bare.prefix(8))…"
+    }
+
+    /// Ask the name server for a username, once per id.
+    func lookup(_ uri: String) {
+        guard let account, !uri.isEmpty, uri != me, names[uri] == nil, asked.insert(uri).inserted else { return }
+        _ = try? Jami.call("lookupAddress", [account, "", uri])
+    }
+
+    func load(_ id: String, count: Int = 50) {
+        guard let account else { return }
+        _ = try? Jami.call("loadConversation", [account, id, "", count])
+    }
+
+    func send(_ text: String, to id: String) {
+        guard let account, !text.isEmpty else { return }
+        _ = try? Jami.call("sendMessage", [account, id, text, "", 0])
+    }
+
+    private func merge(_ id: String, _ swarm: [[String: Any]]) {
+        guard var c = conversations[id] else { return }
+        for m in swarm.compactMap(Message.init(swarm:)) {
+            if let i = c.messages.firstIndex(where: { $0.id == m.id }) { c.messages[i] = m } else { c.messages.append(m) }
+            lookup(m.author)
+        }
+        c.messages.sort { $0.time < $1.time }
+        conversations[id] = c
+    }
+
+    // ---- Signals ----------------------------------------------------------------------
+
+    func signal(_ line: String) {
+        guard let s = Signal(line) else { return }
+        switch s.name {
+        case "AccountsChanged":
+            reloadAccount()
+        case "RegistrationStateChanged" where s.s(0) == account:
+            registration = s.s(1)
+            if s.s(1) != "INITIALIZING", let f = importing {
+                try? FileManager.default.removeItem(at: f)
+                importing = nil
+                reloadAccount()
+            }
+        case "VolatileDetailsChanged" where s.s(0) == account, "AccountDetailsChanged" where s.s(0) == account:
+            reloadAccount()
+        case "ConversationReady" where s.s(0) == account, "ConversationProfileUpdated" where s.s(0) == account:
+            setConversation(s.s(1))
+            load(s.s(1), count: 20)
+        case "ConversationRemoved" where s.s(0) == account:
+            conversations[s.s(1)] = nil
+        case "SwarmLoaded" where s.s(1) == account:
+            merge(s.s(2), s.list(3))
+            conversations[s.s(2)]?.loaded = true
+        case "SwarmMessageReceived" where s.s(0) == account, "SwarmMessageUpdated" where s.s(0) == account:
+            merge(s.s(1), [s.object(2)])
+        case "RegisteredNameFound" where s.n(2) == 0:
+            names[bareURI(s.s(3))] = s.s(4)
+            for (id, c) in conversations where !c.ownTitle {
+                conversations[id]?.title = title(nil, c.peers)
+            }
+        default:
+            break
+        }
+    }
+}

@@ -542,8 +542,15 @@ notifications); calls, voice messages and files not yet tried. Design:
 `scripts/remote-build.sh ios` on another machine) builds libjami for the iPhone, then
 `xtool dev` in `ios/app` builds the app, signs it with your Apple ID and installs it over
 USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanaga.joma`.
-For now it shows libjami's version and starts the daemon; restore from GitHub, the chat
-list and text messages come next. With a free Apple account the app opens for 7 days
+- **Restore from your GitHub backup** (the first screen while there is no account): sign
+  in with Joma's GitHub App (a code to type on GitHub), pick an account in your private
+  `joma-backup`, type the backup's password; it is decrypted on the phone and the iPhone
+  joins the account as a new device (your desktop shows it under new devices).
+- **Chats:** one line per conversation, newest first (name, last message, 24-hour time),
+  your account's state at the top; a conversation shows its text messages (yours on the
+  right), calls, files and members as quiet lines; send text. Names come from Jami's
+  name server. Colours: the desktop's default (Tokyo Night); following your Omarchy
+  theme, calls, files and voice messages come later. With a free Apple account the app opens for 7 days
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 

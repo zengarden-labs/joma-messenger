@@ -34,6 +34,21 @@ linker refuses a symbol defined twice (Apple's does not): Rust's C copies of com
 in `libyrs.a`, libavformat's `srtp.o` (libjami has its own), libswscale's
 `framepool.o` (libavfilter's).
 
+**The bridge** compiles the desktop's own shim (`crates/joma-jami/shim/jami_shim.cpp`,
+linked into `Sources/JamiBridge`): the same JSON calls and signals as the desktop, so a
+method added there serves both. The phones' libjami is newer than Arch's (20260917): it
+calls exposed services "shared" (`JOMA_JAMI_SHARED_SERVICES` maps the names) and passes
+`long` where Linux's `int64_t` is `long` but Apple's is `long long` (the shim converts
+each C type). `jami_bridge.cpp` adds Argon2id for the backup's key.
+
+**Screens** (`Sources/Joma`): `Model` holds the account, conversations, messages and
+names, fed by the signals (the desktop's `model.rs` rules: message kinds, titles, names);
+`RestoreView` is Android's restore (device flow, `index.json`, Argon2id + CryptoKit's
+ChaCha20-Poly1305 in `Backup`, then `addAccount` with `Account.archivePath`);
+`ChatsView` and `ConversationView` the list and a conversation. Debug builds check the
+decoder once against `crates/joma-backup/testdata/sample.jomabk` (a line on the restore
+screen).
+
 **The app** is a Swift package: `xtool dev` in `ios/app` builds it (seconds), signs it with
 the Apple ID of `xtool auth` and installs it on the iPhone over USB. `Package.swift` finds
 libjami in `~/builds/joma-ios/jami` (or `JOMA_IOS_JAMI`) and links every library there.

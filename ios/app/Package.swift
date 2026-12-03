@@ -23,7 +23,11 @@ let package = Package(
     targets: [
         .target(
             name: "JamiBridge",
-            cxxSettings: [.unsafeFlags(["-I\(jami)/include"])],
+            cxxSettings: [
+                .unsafeFlags(["-I\(jami)/include", "-I\(jami)/include/jami"]),
+                // The phones' libjami calls exposed services "shared" (jami_shim.cpp).
+                .define("JOMA_JAMI_SHARED_SERVICES"),
+            ],
             linkerSettings: [
                 .unsafeFlags(["-L\(jami)/lib"] + jamiLibs),
                 .linkedLibrary("c++"), .linkedLibrary("iconv"), .linkedLibrary("z"),
