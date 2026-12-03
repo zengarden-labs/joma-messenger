@@ -343,6 +343,14 @@ final class Model {
 
     /// Copy a picked file into Documents/Joma/sent (libjami keeps a link to it) and send it.
     func sendCopy(of data: Data, name: String, to conv: String) {
+        var data = data, name = name
+        // The iPhone's photos are HEIC, which the desktop (and older Jami apps) show only as
+        // a file: they go as JPEG.
+        let ext = (name as NSString).pathExtension.lowercased()
+        if ["heic", "heif"].contains(ext), let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.9) {
+            data = jpeg
+            name = (name as NSString).deletingPathExtension + ".jpg"
+        }
         let to = Model.free(name, in: Model.documents.appendingPathComponent("Joma/sent"))
         guard (try? data.write(to: to)) != nil else { return }
         sendFile(to, name: to.lastPathComponent, to: conv)
