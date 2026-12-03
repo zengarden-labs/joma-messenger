@@ -122,7 +122,7 @@ import SwiftUI
     }
 }
 
-/// A voice message: a round play button, the bars (tap one to jump there), the time.
+/// A voice message: a round play button, the bars (tap or drag along them to move), the time.
 struct VoiceBubble: View {
     @Environment(Model.self) private var model
     let conversation: String
@@ -132,6 +132,8 @@ struct VoiceBubble: View {
     let group: Bool
     let transcript: String?
     @State private var more = false
+    /// Where a finger on the bars is (0…1): shown while dragging, played from on release.
+    @State private var scrub: Double?
 
     var body: some View {
         let saved = model.savedFile(conversation, file)
@@ -194,7 +196,7 @@ struct VoiceBubble: View {
         let levels = sound?.bars ?? Array(repeating: 0.3, count: Voice.barCount)
         return GeometryReader { g in
             TimelineView(.animation(minimumInterval: 0.1, paused: !live)) { _ in
-            let at = model.voice.progress(file.id)
+            let at = scrub ?? model.voice.progress(file.id)
             HStack(alignment: .center, spacing: 2) {
                 ForEach(levels.indices, id: \.self) { i in
                     let done = Double(i) / Double(levels.count) < at
@@ -204,9 +206,14 @@ struct VoiceBubble: View {
             }
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
-            .onTapGesture { p in
-                if sound != nil { model.voice.seek(file.id, to: p.x / g.size.width) }
-            }
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { d in
+                    if sound != nil { scrub = max(0, min(1, d.location.x / g.size.width)) }
+                }
+                .onEnded { _ in
+                    if let at = scrub { model.voice.seek(file.id, to: at) }
+                    scrub = nil
+                })
             }
         }
         .frame(height: 28)
@@ -220,7 +227,8 @@ struct VoiceBubble: View {
 
     private func status(_ saved: URL?, _ sound: Voice.Sound?) -> String {
         if let sound {
-            let shown = model.voice.current == file.id ? model.voice.elapsed(file.id) : sound.duration
+            let shown = scrub.map { $0 * sound.duration }
+                ?? (model.voice.current == file.id ? model.voice.elapsed(file.id) : sound.duration)
             return clock(shown)
         }
         if model.voice.failed.contains(file.id) { return "cannot play this sound" }
