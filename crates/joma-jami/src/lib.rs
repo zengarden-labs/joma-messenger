@@ -338,6 +338,21 @@ pub fn conversation_members(account: &str, conversation: &str) -> Result<Vec<Det
     typed("getConversationMembers", json!([account, conversation]))
 }
 
+/// Start a swarm conversation with only this account in it; returns its id.
+pub fn start_conversation(account: &str) -> Result<String> {
+    typed("startConversation", json!([account]))
+}
+
+/// Invite `uri` into a conversation.
+pub fn add_member(account: &str, conversation: &str, uri: &str) -> Result<()> {
+    call("addConversationMember", json!([account, conversation, uri])).map(|_| ())
+}
+
+/// Set a conversation's `title`, `description` (and the other keys libjami knows).
+pub fn update_conversation_infos(account: &str, conversation: &str, infos: &Details) -> Result<()> {
+    call("updateConversationInfos", json!([account, conversation, infos])).map(|_| ())
+}
+
 pub fn accept_request(account: &str, conversation: &str) -> Result<()> {
     call("acceptConversationRequest", json!([account, conversation])).map(drop)
 }

@@ -3100,6 +3100,7 @@ dependencies = [
  "ksni",
  "libc",
  "qrcode",
+ "roxmltree",
  "serde",
  "serde_json",
  "smallvec",

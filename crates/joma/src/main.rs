@@ -14,6 +14,7 @@ mod backup;
 mod composer;
 mod conninfo;
 mod desk;
+mod feed;
 mod github;
 mod hypr;
 mod ipc;

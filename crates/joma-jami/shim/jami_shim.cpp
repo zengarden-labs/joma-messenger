@@ -433,6 +433,8 @@ dispatch(const std::string& m, const Json::Value& a)
         return startConversation(str(a, 0));
     if (m == "addConversationMember")
         return addConversationMember(str(a, 0), str(a, 1), str(a, 2)), Json::Value();
+    if (m == "updateConversationInfos")
+        return updateConversationInfos(str(a, 0), str(a, 1), smap(a, 2)), Json::Value();
     if (m == "acceptConversationRequest")
         return acceptConversationRequest(str(a, 0), str(a, 1)), Json::Value();
     if (m == "declineConversationRequest")
