@@ -127,7 +127,7 @@ struct RestoreView: View {
                 list()
             } catch is CancellationError {
             } catch {
-                step = .failed("\(error)", retry: .start)
+                step = .failed(GitHub.words(error), retry: .start)
             }
         }
     }
@@ -144,7 +144,7 @@ struct RestoreView: View {
                 login = e.login
                 step = .noRepo(login: e.login)
             } catch {
-                step = .failed("\(error)", retry: .reading)
+                step = .failed(GitHub.words(error), retry: .reading)
             }
         }
     }
@@ -166,7 +166,7 @@ struct RestoreView: View {
             } catch Backup.Failure.wrongPassword {
                 step = .failed("Wrong password.", retry: .password(entry))
             } catch {
-                step = .failed("\(error)", retry: .password(entry))
+                step = .failed(GitHub.words(error), retry: .password(entry))
             }
         }
     }

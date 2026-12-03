@@ -66,10 +66,17 @@ enum GitHub {
         var every = code.interval
         while Date() < code.expires {
             try await Task.sleep(for: .seconds(every))
-            let r = try await post("https://github.com/login/oauth/access_token", [
-                "client_id": clientID, "device_code": code.device,
-                "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
-            ])
+            let r: [String: Any]
+            do {
+                r = try await post("https://github.com/login/oauth/access_token", [
+                    "client_id": clientID, "device_code": code.device,
+                    "grant_type": "urn:ietf:params:oauth:grant-type:device_code",
+                ])
+            } catch let e as URLError where transient(e) {
+                // iOS drops the app's connections while it is in the background (you are
+                // typing the code in the browser): ask again on the next round.
+                continue
+            }
             if let t = r["access_token"] as? String { return t }
             switch r["error"] as? String {
             case "authorization_pending": continue
@@ -78,6 +85,18 @@ enum GitHub {
             }
         }
         throw Failure("The code expired. Ask for a new one.")
+    }
+
+    /// A connection that dropped or did not answer: worth asking again.
+    static func transient(_ e: URLError) -> Bool {
+        [.networkConnectionLost, .timedOut, .notConnectedToInternet, .cannotConnectToHost,
+         .dnsLookupFailed, .backgroundSessionWasDisconnected].contains(e.code)
+    }
+
+    /// An error in a line: the system's words for network errors, not their dump.
+    static func words(_ error: Error) -> String {
+        if let e = error as? URLError { return "No connection to GitHub: \(e.localizedDescription)" }
+        return "\(error)"
     }
 
     /// GET api.github.com/<path>; nil on 404.
