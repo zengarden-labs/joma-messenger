@@ -81,8 +81,11 @@ as a wired connection and routes the internet through the phone. To keep it out:
 - A free Apple account: the app opens for 7 days after `xtool dev`; no Apple push, so
   messages arrive only while Joma is open (push with a paid account, PLAN P5). On the
   phone the app's id carries the team (`XTL-<team>.io.github.dzanaga.joma`).
-- libjami's log goes to the console (`LIBJAMI_FLAG_CONSOLE_LOG`), which `idevicesyslog`
-  does not show.
+- libjami's log goes to the system log (`LIBJAMI_FLAG_SYSLOG`): `idevicesyslog -p Joma`
+  reads it over USB.
+- Right after a restore the account lists its conversations, but each one is cloned
+  from one of your other devices; until then libjami drops a message sent to it. The
+  chat says it is still arriving and offers no input.
 
 ## Verified (2026-12-03)
 

@@ -58,6 +58,7 @@ struct ChatsView: View {
     }
 
     private func preview(_ c: Conversation) -> String {
+        if c.loaded && !c.ready { return "arriving from your other devices…" }
         guard let m = c.last else { return "" }
         let who = m.author == model.me ? "you: " : (c.group ? "\(model.name(m.author)): " : "")
         return who + m.text.replacingOccurrences(of: "\n", with: " ")

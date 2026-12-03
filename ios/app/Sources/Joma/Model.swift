@@ -62,6 +62,10 @@ struct Conversation: Identifiable {
     /// Oldest first.
     var messages: [Message] = []
     var loaded = false
+    /// Its history is on this phone. After a restore the account knows its conversations
+    /// but each one still has to come from one of your other devices; until then libjami
+    /// drops a message sent to it.
+    var ready = false
 
     var last: Message? { messages.last }
     var group: Bool { peers.count > 1 }
@@ -240,14 +244,18 @@ final class Model {
             reloadAccount()
         case "ConversationReady" where s.s(0) == account, "ConversationProfileUpdated" where s.s(0) == account:
             setConversation(s.s(1))
+            conversations[s.s(1)]?.ready = true
             load(s.s(1), count: 20)
         case "ConversationRemoved" where s.s(0) == account:
             conversations[s.s(1)] = nil
         case "SwarmLoaded" where s.s(1) == account:
             merge(s.s(2), s.list(3))
             conversations[s.s(2)]?.loaded = true
+            // Every conversation that is here has at least its first commit.
+            if !s.list(3).isEmpty { conversations[s.s(2)]?.ready = true }
         case "SwarmMessageReceived" where s.s(0) == account, "SwarmMessageUpdated" where s.s(0) == account:
             merge(s.s(1), [s.object(2)])
+            conversations[s.s(1)]?.ready = true
         case "RegisteredNameFound" where s.s(0) == account:
             let uri = bareURI(s.s(3))
             // 0 found; 2 no username (asking again is pointless); others failed: ask later.

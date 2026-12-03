@@ -12,6 +12,7 @@ struct JamiError: Error, CustomStringConvertible {
 enum Jami {
     // libjami::InitFlag
     static let consoleLog: UInt16 = 1 << 1
+    static let syslog: UInt16 = 1 << 3
     static let noLocalAudio: UInt16 = 1 << 6
     static let noLocalVideo: UInt16 = 1 << 7
 
@@ -34,7 +35,8 @@ enum Jami {
         for d in [files, config, cache] { try? fm.createDirectory(at: d, withIntermediateDirectories: true) }
         joma_ios_paths(files.path, config.path, cache.path, device)
         // The first milestone is text: no camera or microphone yet.
-        let flags = consoleLog | noLocalAudio | noLocalVideo
+        // libjami's log into the system log, where `idevicesyslog` reads it over USB.
+        let flags = syslog | noLocalAudio | noLocalVideo
         return joma_jami_init(flags, { json, _ in
             guard let json else { return }
             let line = String(cString: json)

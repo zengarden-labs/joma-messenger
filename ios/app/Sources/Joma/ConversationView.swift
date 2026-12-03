@@ -27,6 +27,13 @@ struct ConversationView: View {
                 }
             }
             Rectangle().fill(Theme.hair).frame(height: 1)
+            if !(conversation?.ready ?? false) && (conversation?.loaded ?? false) {
+                Text("This chat is still arriving from your other devices. Keep one of them on; you can write once it is here.")
+                    .font(.footnote).foregroundStyle(Theme.quiet)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(Theme.panel)
+            } else {
             HStack(spacing: 8) {
                 TextField("Message", text: $draft, axis: .vertical)
                     .lineLimit(1...5)
@@ -39,6 +46,7 @@ struct ConversationView: View {
             }
             .padding(12)
             .background(Theme.panel)
+            }
         }
         .background(Theme.background)
         .navigationTitle(conversation?.title ?? "")
