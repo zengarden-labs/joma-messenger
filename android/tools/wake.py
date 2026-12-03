@@ -12,6 +12,10 @@ network to be back, so the accounts stayed off.
 - the app asks once to be exempted from battery optimisation (cx.ring.joma.JomaWake), so
   Doze does not block its network at all (what messengers without push do).
 
+On 2026-12-03 (dev8, exemption refused) it stopped again and opening the app did not
+help: cx.ring.joma.JomaWatch checks the accounts and reconnects when the app opens, the
+screen turns on, and every minute while the phone is awake.
+
 Usage: wake.py <jami-android work dir>
 """
 import sys
@@ -58,6 +62,19 @@ def main():
     edit(java / "client/HomeActivity.kt",
          '        Log.d(TAG, "onStart")\n        super.onStart()\n',
          '        Log.d(TAG, "onStart")\n        super.onStart()\n        cx.ring.joma.JomaWake.ask(this)\n')
+    app = java / "application/JamiApplication.kt"
+    edit(app,
+         "            networkMonitor.start()\n",
+         "            networkMonitor.start()\n"
+         "            cx.ring.joma.JomaWatch.start(this, mAccountService, mCallService, hardwareService, mPreferencesService)\n")
+    edit(app,
+         "                if (startedActivityCount == 1) appInForeground.onNext(true)\n",
+         "                if (startedActivityCount == 1) appInForeground.onNext(true)\n"
+         "                if (startedActivityCount == 1) cx.ring.joma.JomaWatch.foreground()\n")
+    edit(app,
+         "                if (startedActivityCount == 0) appInForeground.onNext(false)\n",
+         "                if (startedActivityCount == 0) appInForeground.onNext(false)\n"
+         "                if (startedActivityCount == 0) cx.ring.joma.JomaWatch.background()\n")
 
 
 if __name__ == "__main__":

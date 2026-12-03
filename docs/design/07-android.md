@@ -159,6 +159,18 @@ launcher icon was joma's, but the APK kept Jami's launcher PNGs (`mipmap-*dpi/`)
 Android uses where it does not take the adaptive one; `scripts/icon.py` now writes joma's
 (the logo on a black rounded square) into the overlay.
 
+0.1.0.dev10 (2026-12-03): with dev8 and the battery exemption refused, the phone again
+stopped receiving overnight, and opening the app did not help: Jami reconnects only when
+Android reports a network change, and its refresh job runs every 12 hours.
+`JomaWatch.kt` checks the accounts when the app opens, when the screen turns on, and
+every minute while the phone is awake. An account that is off, or not registered for two
+minutes, is turned on and the daemon reconnects (`connectivityChanged`); after three
+minutes asleep or away it reconnects anyway (at most every 30 s, never in a call). While
+Doze blocks the network it waits (the monitor brings the accounts back). It writes what it
+did to `Android/data/io.github.dzanaga.joma/files/joma-watch.log` (last 500 lines).
+Without push or the exemption, Android still gives no network in deep sleep: messages
+arrive in Doze's maintenance windows and when the phone wakes.
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its
