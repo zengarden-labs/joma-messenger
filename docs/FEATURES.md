@@ -567,8 +567,10 @@ USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanag
   Photos go upright (as JPEG), so the desktop shows them the right way up.
 - **Voice messages** play in the chat: a round play button, the level bars (tap, or drag
   along them, to move), the length, and the desktop's transcript under it ("more" for long ones). They
-  come by themselves; one plays at a time, also with the phone on silent. Recording and
-  calls come next. With a free Apple account the app opens for 7 days
+  come by themselves; one plays at a time, also with the phone on silent. With the message
+  box empty, the **microphone** records one (joma asks for the microphone the first
+  time): the time and level show, the arrow sends it, the bin drops it. It goes as .m4a,
+  like Jami for Android's, so the desktop plays and transcribes it. Calls come next. With a free Apple account the app opens for 7 days
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 

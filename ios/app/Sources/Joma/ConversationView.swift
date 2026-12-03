@@ -13,6 +13,7 @@ struct ConversationView: View {
     @State private var photos: [PhotosPickerItem] = []
     @State private var pickingPhotos = false
     @State private var pickingFiles = false
+    @State private var recorder = Recorder()
 
     private var conversation: Conversation? { model.conversations[id] }
 
@@ -56,6 +57,8 @@ struct ConversationView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                     .background(Theme.panel)
+            } else if recorder.recording {
+                recordingBar
             } else {
             HStack(spacing: 8) {
                 Menu {
@@ -65,14 +68,25 @@ struct ConversationView: View {
                     Image(systemName: "plus").foregroundStyle(Theme.quiet)
                 }
                 .accessibilityLabel("Attach")
-                TextField("Message", text: $draft, axis: .vertical)
+                TextField(recorder.refused ? "The microphone is off: Settings → joma" : "Message",
+                          text: $draft, axis: .vertical)
                     .lineLimit(1...5)
                     .foregroundStyle(Theme.bright)
                     .onSubmit(send)
-                Button(action: send) {
-                    Image(systemName: "arrow.up").foregroundStyle(draft.isEmpty ? Theme.quiet : Theme.accent)
+                if draft.isEmpty {
+                    // An empty box offers a voice message, as in Jami's apps.
+                    Button {
+                        model.voice.stop()
+                        Task { await recorder.start() }
+                    } label: {
+                        Image(systemName: "mic").foregroundStyle(Theme.accent)
+                    }
+                    .accessibilityLabel("Record a voice message")
+                } else {
+                    Button(action: send) {
+                        Image(systemName: "arrow.up").foregroundStyle(Theme.accent)
+                    }
                 }
-                .disabled(draft.isEmpty)
             }
             .padding(12)
             .background(Theme.panel)
@@ -81,6 +95,8 @@ struct ConversationView: View {
         .background(Theme.background)
         .jomaBar(conversation?.title ?? "")
         .onAppear { model.load(id, count: 50) }
+        // Leaving the conversation drops a recording not sent.
+        .onDisappear { recorder.cancel() }
         .quickLookPreview($showing)
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, maxSelectionCount: 10, matching: .any(of: [.images, .videos]))
         .onChange(of: photos) { _, items in
@@ -139,6 +155,45 @@ struct ConversationView: View {
                 if !mine { Spacer(minLength: 48) }
             }
         }
+    }
+
+    /// While recording: drop it, the time and the level, send it.
+    private var recordingBar: some View {
+        HStack(spacing: 12) {
+            Button { recorder.cancel() } label: {
+                Image(systemName: "trash").foregroundStyle(Theme.quiet)
+            }
+            .accessibilityLabel("Drop the recording")
+            TimelineView(.animation(minimumInterval: 0.1)) { _ in
+                let level = recorder.level()
+                HStack(spacing: 8) {
+                    Circle().fill(Color.red).frame(width: 8, height: 8)
+                    Text(clock(recorder.elapsed)).monospacedDigit().foregroundStyle(Theme.bright)
+                    GeometryReader { g in
+                        Capsule().fill(Theme.accent)
+                            .frame(width: max(4, g.size.width * level), height: 4)
+                            .frame(maxHeight: .infinity)
+                    }
+                    .frame(height: 20)
+                }
+            }
+            Button {
+                if let url = recorder.finish(), let data = try? Data(contentsOf: url) {
+                    model.sendCopy(of: data, name: url.lastPathComponent, to: id)
+                    try? FileManager.default.removeItem(at: url)
+                }
+            } label: {
+                Image(systemName: "arrow.up").foregroundStyle(Theme.accent)
+            }
+            .accessibilityLabel("Send the voice message")
+        }
+        .padding(12)
+        .background(Theme.panel)
+    }
+
+    private func clock(_ t: TimeInterval) -> String {
+        let s = Int(t)
+        return String(format: "%d:%02d", s / 60, s % 60)
     }
 
     /// Photos as files, named by their date and kind, as the Photos app gives them.

@@ -66,7 +66,9 @@ orientation). Voice messages (`Voice.swift`): iOS plays .m4a, .mp3, .wav, .aac a
 .flac itself; the desktop's .ogg (Opus) goes through libjami's own FFmpeg
 (`joma_audio_to_wav` in the bridge: its ogg demuxer, libopus, swresample) into a 16-bit
 .wav in Caches/joma-voice, once; `AVAudioFile` gives its length and level bars. The
-desktop's transcript (a reply starting with `📝 `) shows under the voice message.
+desktop's transcript (a reply starting with `📝 `) shows under the voice message. Recording
+(`Recorder`): `AVAudioRecorder`, AAC mono 44.1 kHz in `audio_YYYYMMDD_HHMMSS.m4a`, the
+name and format Jami for Android uses; under half a second is dropped.
 `Info.plist` (merged by xtool) opens Documents to the Files app. Names as on the desktop:
 the profiles the daemon keeps (`<account>/profiles/<base64 uri>.vcf`), `ProfileReceived`,
 then the name server (`lookupAddress`), asked again once the account is online. Debug builds check the

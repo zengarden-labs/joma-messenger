@@ -40,6 +40,14 @@ import SwiftUI
         }
     }
 
+    /// Stops whatever plays (before recording).
+    func stop() {
+        player?.stop()
+        player = nil
+        current = nil
+        playing = false
+    }
+
     func toggle(_ id: String) {
         if id == current, let p = player {
             if p.isPlaying { p.pause(); playing = false } else { start(p) }
@@ -243,5 +251,73 @@ struct VoiceBubble: View {
     private func clock(_ t: TimeInterval) -> String {
         let s = Int(t.rounded())
         return String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+/// Recording a voice message: AAC in .m4a, mono, as Jami for Android records them (the
+/// desktop plays and transcribes those), named the same way (`audio_YYYYMMDD_HHMMSS.m4a`).
+@MainActor @Observable final class Recorder {
+    private(set) var recording = false
+    /// The microphone was refused (Settings → joma → Microphone gives it back).
+    private(set) var refused = false
+    @ObservationIgnored private var recorder: AVAudioRecorder?
+
+    /// Seconds recorded so far.
+    var elapsed: TimeInterval { recorder?.currentTime ?? 0 }
+
+    /// The sound's level now, 0…1.
+    func level() -> Double {
+        guard let r = recorder else { return 0 }
+        r.updateMeters()
+        // -50 dB and below is silence.
+        return max(0, min(1, (Double(r.averagePower(forChannel: 0)) + 50) / 50))
+    }
+
+    func start() async {
+        guard !recording else { return }
+        guard await AVAudioApplication.requestRecordPermission() else { refused = true; return }
+        refused = false
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+            try session.setActive(true)
+        } catch { return }
+        let f = DateFormatter()
+        f.dateFormat = "yyyyMMdd_HHmmss"
+        let url = URL.temporaryDirectory.appending(path: "audio_\(f.string(from: Date())).m4a")
+        let settings: [String: Any] = [
+            AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44_100,
+            AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64_000,
+            AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
+        ]
+        guard let r = try? AVAudioRecorder(url: url, settings: settings) else { return }
+        r.isMeteringEnabled = true
+        guard r.record() else { return }
+        recorder = r
+        recording = true
+    }
+
+    /// Stops; the recording's file, unless it is shorter than half a second.
+    func finish() -> URL? {
+        guard let r = recorder else { return nil }
+        let long = r.currentTime >= 0.5
+        r.stop()
+        end()
+        if long { return r.url }
+        try? FileManager.default.removeItem(at: r.url)
+        return nil
+    }
+
+    func cancel() {
+        guard let r = recorder else { return }
+        r.stop()
+        r.deleteRecording()
+        end()
+    }
+
+    private func end() {
+        recorder = nil
+        recording = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 }
