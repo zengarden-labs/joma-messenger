@@ -13,6 +13,8 @@
 	<!-- Asked the first time you record a voice message. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>joma records the voice messages you send.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>joma sends your camera in video calls.</string>
 	<!-- A call goes on with the screen locked or joma in the background. -->
 	<key>UIBackgroundModes</key>
 	<array>

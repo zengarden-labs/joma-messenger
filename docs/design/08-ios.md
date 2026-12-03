@@ -75,7 +75,16 @@ and records them and sets up the audio session, so `LIBJAMI_FLAG_NO_LOCAL_AUDIO`
 `muteLocalMedia`, `IncomingCall` and `StateChange`; the speaker is the app's
 `overrideOutputAudioPort`. The layer's default output (0, `built_in_spk`) forces the
 loudspeaker, so joma sets output 3 (`receiver`, no override: a Bluetooth headset if one
-is on, else the earpiece) at start; the button follows `routeChangeNotification`. `UIBackgroundModes: audio` keeps a call going when locked.
+is on, else the earpiece) at start; the button follows `routeChangeNotification`. `UIBackgroundModes: audio` keeps a call going when locked. Video (`Camera.swift`,
+`JamiBridge/video.cpp`): on iOS libjami leaves the camera to the app (VideoInputMode
+ManagedByClient), so joma adds one device, `camera` (BGRA, 720x1280, 30 fps,
+`addVideoDevice`), libjami asks for it with `StartCapture`/`StopCapture`, and each
+AVCapture picture (portrait, not mirrored) goes in through `getNewFrame`/`publishFrame`;
+front or back is the app's choice, libjami sees one camera. The other side's video: the
+shim's sinks (`attachSink` on `DecodingStarted` whose id holds the call's,
+`joma_jami_sink_frame` on every screen refresh into a CGImage). An audio call gets
+video with `requestMediaChange`; the other side's request is answered with its video
+taken and our camera off (`answerMediaChangeRequest`).
 `Info.plist` (merged by xtool) opens Documents to the Files app. Names as on the desktop:
 the profiles the daemon keeps (`<account>/profiles/<base64 uri>.vcf`), `ProfileReceived`,
 then the name server (`lookupAddress`), asked again once the account is online. Debug builds check the

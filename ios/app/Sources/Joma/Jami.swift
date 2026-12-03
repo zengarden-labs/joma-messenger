@@ -34,16 +34,22 @@ enum Jami {
         let cache = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("jami")
         for d in [files, config, cache] { try? fm.createDirectory(at: d, withIntermediateDirectories: true) }
         joma_ios_paths(files.path, config.path, cache.path, device)
-        // The first milestone is text: no camera or microphone yet.
+        // libjami asks for the camera when a call sends video (Camera.swift).
+        joma_ios_camera({ device, start, _ in
+            guard let device else { return }
+            Camera.shared.capture(String(cString: device), start)
+        }, nil)
         // libjami's log into the system log, where `idevicesyslog` reads it over USB.
         // libjami plays and records calls itself (its CoreAudio layer, which sets up the
-        // audio session); video comes later.
-        let flags = syslog | noLocalVideo
-        return joma_jami_init(flags, { json, _ in
+        // audio session); the camera is the app's (managed by the client on iOS).
+        let flags = syslog
+        guard joma_jami_init(flags, { json, _ in
             guard let json else { return }
             let line = String(cString: json)
             Task { @MainActor in Jami.onSignal?(line) }
-        }, nil)
+        }, nil) else { return false }
+        joma_ios_add_camera(Camera.device, Int32(Camera.width), Int32(Camera.height), Int32(Camera.rate))
+        return true
     }
 
     /// One call; its result (`r`), or the daemon's error.

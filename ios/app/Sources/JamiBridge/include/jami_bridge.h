@@ -31,6 +31,18 @@ int joma_argon2id(const char *password, size_t password_len, const uint8_t *salt
 // into a 16-bit PCM .wav at `out`, which iOS plays; 0 on success.
 int joma_audio_to_wav(const char *in, const char *out);
 
+// Calls' video. libjami asks for the camera (start) and lets it go (stop) on its threads.
+typedef void (*joma_camera_cb)(const char *device, bool start, void *user);
+// Call before joma_jami_init.
+void joma_ios_camera(joma_camera_cb cb, void *user);
+// The camera libjami may ask for, in BGRA pictures of width x height, and the default.
+void joma_ios_add_camera(const char *name, int width, int height, int rate);
+// One BGRA picture of the camera (rows `stride` bytes apart); 0 when libjami took it.
+int joma_ios_camera_frame(const char *device, const uint8_t *bgra, size_t stride, int width, int height);
+// The shim's: the latest BGRA picture of a sink (attachSink) when newer than *serial:
+// 1 copied, 0 nothing new, -1 dst too small (*width, *height say what is needed).
+int joma_jami_sink_frame(const char *id, uint64_t *serial, uint8_t *dst, size_t cap, int *width, int *height);
+
 #ifdef __cplusplus
 }
 #endif

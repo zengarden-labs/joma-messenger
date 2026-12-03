@@ -574,8 +574,13 @@ USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanag
 - **Audio calls**: the phone button at the top of a conversation calls (a group: everyone
   in it); a call fills the screen with the name, the time, **mute**, **speaker** and
   **hang up** (sound on your headset when one is connected, else the earpiece), and goes on with the screen locked. A call coming in while joma is open
-  shows **answer** and **decline**; one call at a time (a second is declined). Video
-  calls come next. With a free Apple account the app opens for 7 days
+  shows **answer** and **decline**; one call at a time (a second is declined).
+- **Video calls**: the camera button beside the phone button calls with video. The other
+  side's video fills the screen, yours sits in a corner (the arrows switch front and
+  back camera); **camera** turns yours on or off, and turns an audio call into a video
+  one. A video call coming in offers **answer** (camera off) and **with video**. Video
+  calls go to the loudspeaker unless a headset is on. joma asks for the camera the
+  first time. With a free Apple account the app opens for 7 days
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 

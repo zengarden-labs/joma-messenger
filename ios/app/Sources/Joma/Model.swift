@@ -425,7 +425,7 @@ final class Model {
                let name = o["name"] as? String, Palette.named(name) != nil, name != desktopTheme {
                 desktopTheme = name
             }
-        case "IncomingCall", "StateChange":
+        case "IncomingCall", "StateChange", "MediaChangeRequested", "DecodingStarted", "DecodingStopped":
             callSignal(s)
         case "DataTransferEvent" where s.s(0) == account:
             // libjami's DataTransferEventCode: 6 finished, 7 to 11 failed.

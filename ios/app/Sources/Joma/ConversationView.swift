@@ -96,7 +96,11 @@ struct ConversationView: View {
         .jomaBar(conversation?.title ?? "")
         .toolbar {
             if conversation?.ready ?? false {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button { Task { await model.call(id, video: true) } } label: {
+                        Image(systemName: "video").foregroundStyle(Theme.accent)
+                    }
+                    .accessibilityLabel("Video call")
                     Button { Task { await model.call(id) } } label: {
                         Image(systemName: "phone").foregroundStyle(Theme.accent)
                     }
