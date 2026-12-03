@@ -7,7 +7,8 @@ it. The white stays white, the dark goes (transparent), the dot takes the status
 are rounded, and the canvas is a cell wider on each side: 12 by 12.
 
 Writes assets/joma-logo-v3.png, assets/icon/joma.svg and joma-<size>.png, and the
-Android drawables that show the logo (android/overlay/joma/res/drawable*/). The tray draws
+Android drawables that show the logo (android/overlay/joma/res/drawable*/) and the
+launcher PNGs Android falls back to (mipmap-*dpi/, replacing Jami's). The tray draws
 the same shapes (tray.rs).
 
 Needs `rsvg-convert`. Run: python3 -I scripts/icon.py
@@ -85,7 +86,27 @@ def mono(indent, size=512):
     return f'{sp}<path android:fillColor="#FFFFFFFF"\n{sp}    android:pathData="{d}" />\n'
 
 
+LEGACY = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
+
+
+def legacy_svg(size):
+    """The launcher icon without the adaptive layers: the logo on a black rounded
+    square, at the 72/108 the adaptive icon shows it."""
+    inner = size * 72 / 108
+    off = (size - inner) / 2
+    k = inner / 512
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">
+  <rect width="{size}" height="{size}" rx="{size * 0.22:.2f}" fill="#000000"/>
+  <g transform="translate({off:.2f},{off:.2f}) scale({k:.5f})">{svg(512).split(">", 1)[1].rsplit("</svg>", 1)[0]}</g>
+</svg>
+"""
+
+
 def android():
+    for d, size in LEGACY.items():
+        out = DRAWABLE / f"mipmap-{d}" / "ic_launcher.png"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(out)], input=legacy_svg(size).encode(), check=True)
     logo = f"""<?xml version="1.0" encoding="utf-8"?>
 <!-- joma: the logo (scripts/icon.py), white shapes and the lavender dot. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"

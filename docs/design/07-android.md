@@ -154,6 +154,11 @@ density won over joma's vector, so `build.sh` removes them. Video messages (`vid
 screen viewer, at the end it is back on its first picture. The bar follows the desktop's
 order: chats, contacts, files, settings.
 
+0.1.0.dev9 (2026-12-03): the phone still showed Jami's logo for the app. The adaptive
+launcher icon was joma's, but the APK kept Jami's launcher PNGs (`mipmap-*dpi/`), which
+Android uses where it does not take the adaptive one; `scripts/icon.py` now writes joma's
+(the logo on a black rounded square) into the overlay.
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its
