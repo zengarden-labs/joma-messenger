@@ -34,7 +34,7 @@ Design notes live in `docs/design/`. Decisions are in `docs/DECISIONS.md`.
 | **D2** | Sending to your devices: files, images, clipboard; to all (Notes to self) or one (a Joma message naming it) | planned |
 | **D3** | What contacts see per device: the sum by default, per-device for chosen contacts, invisible devices | planned |
 | **D4** | Screen between your devices, then remote control (portal RemoteDesktop) | planned |
-| **D5** | Agents through ACP: an agent account per machine, marked as yours | planned |
+| **D5** | Agents through ACP: an agent account per machine, marked as yours; first use: @joma and the feed of agent-run channels (discussion 2026-12-03-feed) | planned |
 | **J8** | Multiple accounts: switcher, all connected, add / import / link / remove, combined bar status | switch, add, link, remove built in 0.4.0-rc.5; notifications from all accounts, import, combined status proposed |
 | **J9** | Packaging: public repository, pre-releases installable with mise (`github:zengarden-labs/joma-messenger`); later GitHub Actions builds, AUR `joma-messenger-bin` (updates with `omarchy update`), the Omarchy repository | mise pre-releases from 0.4.0-rc.1; moved to zengarden-labs and documented for others, `install.sh` (pacman + mise) on 2026-12-01; the rest proposed |
 | **U0** | Interface foundation: `ui` module (tokens, icon, button, row, input, menu, badge), own SVG icons, `render.rs` split by view, borders derived from background and foreground; a script that screenshots every view in the nest. Nothing looks different | in progress (0.5.2.dev0): icons, border token, `render/` split done; components, tokens and `scripts/shots.sh` done with U1 |
