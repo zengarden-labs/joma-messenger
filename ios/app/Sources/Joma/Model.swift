@@ -332,6 +332,15 @@ final class Model {
         }
     }
 
+    /// A picture drawn with its pixels the right way up (orientation .up), full size.
+    static func upright(_ image: UIImage) -> UIImage {
+        if image.imageOrientation == .up { return image }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale), format: format)
+            .image { _ in image.draw(in: CGRect(origin: .zero, size: CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale))) }
+    }
+
     /// Pictures up to this size come by themselves when shown, as on the desktop (50 MB).
     static let autoDownload: Int64 = 50 * 1024 * 1024
 
@@ -345,11 +354,16 @@ final class Model {
     func sendCopy(of data: Data, name: String, to conv: String) {
         var data = data, name = name
         // The iPhone's photos are HEIC, which the desktop (and older Jami apps) show only as
-        // a file: they go as JPEG.
+        // a file, and stored sideways with an EXIF tag saying how to turn them, which the
+        // desktop does not read: they go as JPEG with their pixels upright (and without
+        // the photo's metadata, such as where it was taken).
         let ext = (name as NSString).pathExtension.lowercased()
-        if ["heic", "heif"].contains(ext), let jpeg = UIImage(data: data)?.jpegData(compressionQuality: 0.9) {
+        let heic = ["heic", "heif"].contains(ext)
+        if heic || ["jpg", "jpeg"].contains(ext), let image = UIImage(data: data),
+           heic || image.imageOrientation != .up,
+           let jpeg = Model.upright(image).jpegData(compressionQuality: 0.9) {
             data = jpeg
-            name = (name as NSString).deletingPathExtension + ".jpg"
+            name = (name as NSString).deletingPathExtension + (heic ? ".jpg" : "." + ext)
         }
         let to = Model.free(name, in: Model.documents.appendingPathComponent("Joma/sent"))
         guard (try? data.write(to: to)) != nil else { return }
