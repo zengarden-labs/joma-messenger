@@ -140,8 +140,9 @@ struct RestoreView: View {
                 let (login, accounts) = try await GitHub.backups(token: token)
                 self.login = login
                 step = .list(login: login, accounts)
-            } catch is GitHub.NoRepo {
-                step = .noRepo(login: login)
+            } catch let e as GitHub.NoRepo {
+                login = e.login
+                step = .noRepo(login: e.login)
             } catch {
                 step = .failed("\(error)", retry: .reading)
             }

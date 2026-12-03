@@ -14,7 +14,9 @@ enum GitHub {
 
     /// The backup's repository is not visible: the App sees only the repositories it was
     /// given (the desktop pushes with your own GitHub sign-in).
-    struct NoRepo: Error {}
+    struct NoRepo: Error {
+        let login: String
+    }
 
     struct DeviceCode {
         let device: String
@@ -106,7 +108,7 @@ enum GitHub {
               let login = (try JSONSerialization.jsonObject(with: user) as? [String: Any])?["login"] as? String
         else { throw Failure("GitHub did not say who you are") }
         guard let index = try await api("repos/\(login)/\(repo)/contents/index.json", token: token, raw: true) else {
-            throw NoRepo()
+            throw NoRepo(login: login)
         }
         let accounts = ((try JSONSerialization.jsonObject(with: index) as? [String: Any])?["accounts"] as? [[String: Any]] ?? [])
             .compactMap { a -> Entry? in
