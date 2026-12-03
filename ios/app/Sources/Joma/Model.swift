@@ -11,6 +11,8 @@ struct FileRef: Equatable {
 
     static let pictureTypes: Set<String> = ["jpg", "jpeg", "png", "gif", "heic", "heif", "webp", "bmp", "tiff"]
     var picture: Bool { FileRef.pictureTypes.contains((name as NSString).pathExtension.lowercased()) }
+    /// A voice message, or any sound joma plays in the conversation.
+    var audio: Bool { Voice.types.contains((name as NSString).pathExtension.lowercased()) }
 }
 
 struct Message: Identifiable, Equatable {
@@ -21,6 +23,8 @@ struct Message: Identifiable, Equatable {
     let time: Date
     let kind: Kind
     var file: FileRef?
+    /// The message this one answers (a transcript answers its voice message).
+    var replyTo: String?
 
     /// A folder notice from the desktop (`📁 added …`).
     static let notice = "📁 added "
@@ -31,6 +35,7 @@ struct Message: Identifiable, Equatable {
         self.id = id
         author = bareURI(body["author"] ?? "")
         time = Date(timeIntervalSince1970: Double(body["timestamp"] ?? "") ?? 0)
+        replyTo = body["reply-to"].flatMap { $0.isEmpty ? nil : $0 }
         switch type {
         case "text/plain":
             let text = body["body"] ?? ""
@@ -85,7 +90,8 @@ struct Conversation: Identifiable {
     /// drops a message sent to it.
     var ready = false
 
-    var last: Message? { messages.last }
+    /// The last message to show in the list (a transcript reply stays under its voice message).
+    var last: Message? { messages.last { !($0.text.hasPrefix("📝 ") && $0.replyTo != nil) } }
     var group: Bool { peers.count > 1 }
 }
 
@@ -105,6 +111,9 @@ final class Model {
     var names: [String: String] = [:]
     #if DEBUG
     var selfCheck = ""
+    #endif
+    /// Voice messages' player.
+    let voice = Voice()
     /// Files on their way here (file id), and those that failed.
     var downloading: Set<String> = []
     var failedFiles: Set<String> = []
@@ -140,7 +149,6 @@ final class Model {
         Theme.palette = p
         themeName = p.name
     }
-    #endif
 
     private var asked = Set<String>()
     /// An archive being imported (deleted once the daemon has read it).

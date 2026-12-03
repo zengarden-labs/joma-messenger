@@ -60,7 +60,7 @@ struct ChatsView: View {
         if c.loaded && !c.ready { return "arriving from your other devices…" }
         guard let m = c.last else { return "" }
         let who = m.author == model.me ? "you: " : (c.group ? "\(model.name(m.author)): " : "")
-        let text = m.kind == .file ? "file · \(m.text)" : m.text
+        let text = m.file?.audio == true ? "voice message" : m.kind == .file ? "file · \(m.text)" : m.text
         return who + text.replacingOccurrences(of: "\n", with: " ")
     }
 }

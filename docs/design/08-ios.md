@@ -60,7 +60,14 @@ and size; `downloadFile` saves it into Documents/Joma, and libjami links each fi
 conversation from `<account>/conversation_data/<conversation>/<file id>` (a symbolic link
 to a download, the file for one sent), which is how `savedFile` finds it; `DataTransferEvent`
 6 finished, 7 to 11 failed. A picked file is copied into Documents/Joma/sent before
-`sendFile`. `Info.plist` (merged by xtool) opens Documents to the Files app. Names as on the desktop:
+`sendFile`. Photos are sent upright: a JPEG with an EXIF turn, and every HEIC, is drawn
+again with its pixels the right way up and sent as JPEG (the desktop ignores EXIF
+orientation). Voice messages (`Voice.swift`): iOS plays .m4a, .mp3, .wav, .aac and
+.flac itself; the desktop's .ogg (Opus) goes through libjami's own FFmpeg
+(`joma_audio_to_wav` in the bridge: its ogg demuxer, libopus, swresample) into a 16-bit
+.wav in Caches/joma-voice, once; `AVAudioFile` gives its length and level bars. The
+desktop's transcript (a reply starting with `📝 `) shows under the voice message.
+`Info.plist` (merged by xtool) opens Documents to the Files app. Names as on the desktop:
 the profiles the daemon keeps (`<account>/profiles/<base64 uri>.vcf`), `ProfileReceived`,
 then the name server (`lookupAddress`), asked again once the account is online. Debug builds check the
 decoder once against `crates/joma-backup/testdata/sample.jomabk` (a line on the restore

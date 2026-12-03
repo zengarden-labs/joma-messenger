@@ -16,12 +16,28 @@ struct ConversationView: View {
 
     private var conversation: Conversation? { model.conversations[id] }
 
+    /// The desktop's transcript of a voice or video message: a reply that starts with
+    /// "📝 " (crates/joma: media::MARK). Shown under the message, not as one of its own.
+    private static let mark = "📝 "
+
+    private func isTranscript(_ m: Message) -> Bool {
+        guard m.kind == .text, m.text.hasPrefix(Self.mark), let r = m.replyTo else { return false }
+        return conversation?.messages.contains { $0.id == r && $0.file != nil } ?? false
+    }
+
+    private var shown: [Message] { (conversation?.messages ?? []).filter { !isTranscript($0) } }
+
+    private func transcript(of m: Message) -> String? {
+        conversation?.messages.last { $0.replyTo == m.id && isTranscript($0) }
+            .map { String($0.text.dropFirst(Self.mark.count)) }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { scroll in
                 ScrollView {
                     LazyVStack(spacing: 6) {
-                        ForEach(conversation?.messages ?? []) { m in
+                        ForEach(shown) { m in
                             line(m).id(m.id)
                         }
                     }
@@ -91,7 +107,14 @@ struct ConversationView: View {
                 .font(.caption).foregroundStyle(m.kind == .notice ? Theme.accent : Theme.quiet)
                 .frame(maxWidth: .infinity)
         case .file:
-            if let f = m.file {
+            if let f = m.file, f.audio {
+                HStack {
+                    if mine { Spacer(minLength: 48) }
+                    VoiceBubble(conversation: id, message: m, file: f, mine: mine,
+                                group: conversation?.group ?? false, transcript: transcript(of: m))
+                    if !mine { Spacer(minLength: 48) }
+                }
+            } else if let f = m.file {
                 HStack {
                     if mine { Spacer(minLength: 48) }
                     FileBubble(conversation: id, message: m, file: f, mine: mine,

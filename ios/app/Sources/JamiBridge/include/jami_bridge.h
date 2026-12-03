@@ -27,6 +27,10 @@ void joma_ios_paths(const char *files, const char *config, const char *cache, co
 int joma_argon2id(const char *password, size_t password_len, const uint8_t *salt, size_t salt_len,
                   uint32_t t_cost, uint32_t m_kib, uint32_t parallelism, uint8_t *out, size_t out_len);
 
+// A voice message's sound (an .ogg, .opus, .webm, .m4a …) decoded with libjami's FFmpeg
+// into a 16-bit PCM .wav at `out`, which iOS plays; 0 on success.
+int joma_audio_to_wav(const char *in, const char *out);
+
 #ifdef __cplusplus
 }
 #endif

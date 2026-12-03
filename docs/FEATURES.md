@@ -564,7 +564,11 @@ USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanag
   on a tap; a tap on one that is here opens it (Quick Look: share, save, open in another
   app). **+** beside the message box sends photos and videos (up to 10 at once) or any
   file. Received and sent files are in the Files app under On My iPhone → joma → Joma.
-  Voice messages and calls come next. With a free Apple account the app opens for 7 days
+  Photos go upright (as JPEG), so the desktop shows them the right way up.
+- **Voice messages** play in the chat: a round play button, the level bars (a tap jumps
+  there), the length, and the desktop's transcript under it ("more" for long ones). They
+  come by themselves; one plays at a time, also with the phone on silent. Recording and
+  calls come next. With a free Apple account the app opens for 7 days
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 
