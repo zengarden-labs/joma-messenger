@@ -10,6 +10,8 @@ Under each question there is a `- [ ] A:` line: tick it to agree, add a detail, 
 
 **The idea** (user, 2026-12-03, in chat): a social feed in Joma. A user makes channels run by an agent on their desktop, which searches the web on a schedule (YouTube, Reddit, Hacker News, …) and posts what it finds; the user reacts (👍 👎, emoji, comments), tags contacts, turns channels on and off, and follows other people's channels, public or private. Channels are algorithms like X's or Instagram's, but run by users through agents. One agent, **@joma**, in a pinned chat with a small board of buttons; its model is chosen in Settings among the agents installed on the desktop and reached through ACP (Claude Code, Codex). @joma in a feed comment answers, finds more, or changes the channel. A view per channel (settings and its posts) and a feed of all channels. Desktop mock-ups first; the phone is derived after.
 
+**Answers** (user, 2026-12-03, on the mock-ups page): all agreed, with the notes below; "let's implement it so we can test it". Built in 0.6.0.dev1 (desktop): see docs/design/10-feed.md. Not yet: threads in chats (11), Android cards, a structured recipe editor in the window (6: the recipe opens as a JSON file for now).
+
 Mock-ups and the same proposals, with an Agree box and a comment box: [Joma Feed and Channels](https://claude.ai/artifact/GxULTGAH3dEBjCVptmBNuw). Answer there or here.
 
 Earlier: [Tabs, accounts and agents](2026-10-31-agents.qmd) (an agent has its own Jami account and talks through ACP; D5 in the plan).
@@ -20,25 +22,25 @@ Earlier: [Tabs, accounts and agents](2026-10-31-agents.qmd) (an agent has its ow
 
 The rail becomes chats, **feed**, contacts, files, settings, with a count of new posts on the icon. The icon is **A · signal** (waves out of a point); B (a stack of cards) and C (lines with a spark) are the alternatives. Or the feed could live inside Chats as a pinned row instead of a tab.
 
-- [ ] A:
+- [x] A: I prefer icon C.
 
 # 2. One agent, @joma, pinned in Chats
 
 @joma is a single agent with its own Jami account on this desktop, marked as yours (as decided for agents: their own account, not a linked device). It sits pinned on top of Chats with the logo. Because it is a normal conversation, your phone sees it too: you write from the phone, the desktop answers while it runs. More agents (one per channel, or several talking together) come later, if ever.
 
-- [ ] A:
+- [x] A: In settings, choose which sub-agents do what: e.g. Haiku for some tasks, Sonnet for others, Opus for the complex ones, to save costs on building the feed and to test. Imagine roles handled behind the curtains by the orchestrator @joma, so it looks like a single agent.
 
 # 3. The model comes from the agents on this desktop
 
 Settings › @joma lists the coding agents installed and signed in here that speak ACP (Claude Code, Codex, others later), and you pick one. Joma stores no API key: runs use the account and limits of the agent you picked. The choice is global; a per-channel model can come later.
 
-- [ ] A:
+- [x] A: Monitor the usage of the channels where possible, to get an idea while we build the app, and for users to know when they consume too much and whether they need cheaper models for scraping.
 
 # 4. The board on top of the @joma chat
 
 A strip of buttons under the chat's header: **new channel**, **channels** (opens the Feed tab on your channels), **run all now**, the **model**, and today's count of runs and posts. Each button does what a typed sentence does, and the answer comes as messages, so the chat keeps the history of what you asked.
 
-- [ ] A:
+- [x] A:
 
 **Channels and the algorithm**
 
@@ -46,25 +48,25 @@ A strip of buttons under the chat's header: **new channel**, **channels** (opens
 
 You describe it; @joma answers with a draft recipe card and three buttons: **create**, **edit recipe** (opens the text), **try once, don't post** (shows what a run would find). A created channel appears in Feed › My channels and starts on its schedule.
 
-- [ ] A:
+- [x] A:
 
 # 6. The algorithm is the recipe, readable text
 
 A channel's algorithm is its recipe: **looks for**, **skips**, **sources**, **learned**, **schedule and limits**. It is plain text you can read and edit on the channel's page, and it travels with the channel, so whoever follows it can read it and copy it. A run goes collect (no model) → judge (score each item against the recipe) → write (summary and why) → post.
 
-- [ ] A:
+- [x] A: Models and roles should be visible in the channel's recipe: a prompt, and a structured part with roles, models, frequency…: structured JSON rendered in the interface, with editable fields.
 
 # 7. Reactions teach it, visibly
 
 👍, 👎 and comments change only the **learned** part, a short list of “more of / less of” lines with the date and what caused them; each has an × to remove it. @joma changes “looks for”, “skips” or the sources only when you ask, in its chat or with @joma in a comment, and every such change shows as a line in the thread with **undo**.
 
-- [ ] A:
+- [x] A:
 
 # 8. @joma in comments
 
 A question (“why did this happen?”) gets an answer in the thread with its sources. “Find more on this” adds posts marked *asked by you*. “Less of… / more of… / add this source” changes the recipe, with undo. By default only you can call @joma; a channel's settings can let contacts call it too, with a daily limit, since the runs are on your account.
 
-- [ ] A:
+- [x] A:
 
 **The feed**
 
@@ -72,13 +74,13 @@ A question (“why did this happen?”) gets an answer in the thread with its so
 
 The Feed tab opens on **All channels**: the posts of every channel that is on, newest first, with chips to narrow to one channel, liked or saved. The left column lists My channels (each with a switch; off also stops its runs), Following (contacts' channels), and From your contacts (theirs you can follow). Clicking a channel shows its page: its posts and its recipe. A ranking across channels (your own @joma choosing the order) is a later step.
 
-- [ ] A:
+- [x] A:
 
 # 10. What a post shows
 
 Source, channel and age; the title; a picture for videos (with its length); a 2–3 line summary; the **why** line in lavender; then 👍, 👎, an emoji, comments, **send to…** (puts the post in a chat with a contact, which is how you tag someone) and **open**. Videos open in the browser: Joma links and summarises, it does not copy videos.
 
-- [ ] A:
+- [x] A: Show a preview picture where possible: the feed is visual. An icon or banner for the source (Reddit, Ars, YouTube) that makes clear where it comes from. Blogs as sources (e.g. Simon Willison's), old posts too. A channel can link a few sources: "stories" as cards with several sources, links and a story by the agent tying them together, a Wikipedia section at the bottom with the terms: rabbit holes.
 
 **Sharing, sources, safety**
 
@@ -86,16 +88,16 @@ Source, channel and age; the title; a picture for videos (with its length); a 2�
 
 Each channel is a conversation in which @joma posts. First: private channels, and **invite** to let contacts follow (they read, react and comment; their reactions teach your channel only if you allow it). Then: your profile lists the channels you make public, so contacts see them under “From your contacts”. A public directory beyond your contacts comes last, once the rest works.
 
-- [ ] A:
+- [x] A: Users can also create posts/stories in chats between them: a thread button, add a link, title, content, posted as a card with reactions and comments, so chats can have threads (useful in big groups where conversations overlap).
 
 # 12. The first sources
 
 Hacker News, Reddit (subreddits and searches), YouTube channels (a new video from a creator you follow notifies you), RSS and blogs, GitHub releases; a general web search when the recipe asks for something no listed source covers. Summaries of videos come from their transcripts.
 
-- [ ] A:
+- [x] A:
 
 # 13. What @joma may do
 
 It reads the web and writes only in its own chat and in its channels. It never reads your other conversations or files. Everything it writes is marked as written by @joma. Web pages can contain instructions aimed at agents: it treats what it reads as material, and it has no other tool to act with. Each channel has a cap on runs and posts a day, and runs only while Joma runs on this desktop.
 
-- [ ] A:
+- [x] A:

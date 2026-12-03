@@ -105,7 +105,7 @@ fn hn(query: &str) -> Result<Vec<Item>> {
         "https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=40".to_owned()
     } else {
         let since = super::now() - 3 * 86_400;
-        format!("https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=40&numericFilters=created_at_i>{since}&query={}", enc(query))
+        format!("https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=40&numericFilters=created_at_i%3E{since}&query={}", enc(query))
     };
     let text = match fixture(&format!("hn-{query}.json")) {
         Some(t) => t,
@@ -388,6 +388,10 @@ pub fn page_image(url: &str) -> Option<String> {
 
 /// Download a card's picture into the cache: its path, or `None`.
 pub fn cache_image(url: &str) -> Option<std::path::PathBuf> {
+    // Tests: local pictures, no network.
+    if let (Some(path), Some(_)) = (url.strip_prefix("file://"), std::env::var_os("JOMA_FEED_FIXTURES")) {
+        return std::path::Path::new(path).is_file().then(|| std::path::PathBuf::from(path));
+    }
     if !url.starts_with("http") {
         return None;
     }
@@ -477,5 +481,34 @@ mod tests {
         assert_eq!(parse_date("1970-01-02T01:00:00+01:00"), 86_400);
         assert_eq!(parse_date("Fri, 02 Jan 1970 00:00:00 GMT"), 86_400);
         assert_eq!(parse_date("nonsense"), 0);
+    }
+}
+
+/// The real sources, read only (`cargo test -p joma live_sources -- --ignored --nocapture`).
+#[cfg(test)]
+mod live {
+    use super::*;
+
+    #[test]
+    #[ignore]
+    fn live_sources() {
+        for (kind, target) in [
+            ("hn", "rust"),
+            ("hn", ""),
+            ("reddit", "r/hyprland"),
+            ("youtube", "@NoBoilerplate"),
+            ("rss", "https://simonwillison.net/atom/everything/"),
+            ("github", "hyprwm/Hyprland"),
+        ] {
+            let spec = SourceSpec { kind: kind.into(), target: target.into(), label: String::new() };
+            match collect(&spec) {
+                Ok(v) => {
+                    let first = v.first().map(|i| format!("{} | {} | img:{} | {}", i.title, i.url, !i.image.is_empty(), i.meta)).unwrap_or_default();
+                    println!("{kind} {target}: {} items · {first}", v.len());
+                }
+                Err(e) => println!("{kind} {target}: ERROR {e:#}"),
+            }
+        }
+        println!("og:image of a page: {:?}", page_image("https://simonwillison.net/"));
     }
 }

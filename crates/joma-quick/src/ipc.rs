@@ -154,6 +154,20 @@ pub enum Request {
         #[serde(default)]
         json: bool,
     },
+    /// The feed and @joma (discussion 2026-12-03-feed): `setup`, `channels`, `posts`
+    /// (`arg`: a channel), `run` (`arg`: a channel or `all`), `on` / `off` (`arg`),
+    /// `say` (`text` to @joma), `comment` (`arg`: a post id, `text`), `react` (`arg`: a
+    /// post id, `text`: the emoji), `usage`, `model` (`arg`: role, `text`: model),
+    /// `invite` (`arg`: a channel, `text`: a contact).
+    Feed {
+        what: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        arg: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        text: Option<String>,
+        #[serde(default)]
+        json: bool,
+    },
     /// Quit Joma (closing its window only hides it).
     Quit,
 }

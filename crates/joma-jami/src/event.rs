@@ -61,6 +61,50 @@ pub enum Event {
     Other { signal: String, args: Vec<Value> },
 }
 
+impl Event {
+    /// The account the event is about, when it names one.
+    pub fn account(&self) -> Option<&str> {
+        match self {
+            Event::Registration { account, .. } |
+            Event::AccountDetails { account, .. } |
+            Event::ContactAdded { account, .. } |
+            Event::ContactRemoved { account, .. } |
+            Event::TrustRequest { account, .. } |
+            Event::NameFound { account, .. } |
+            Event::ProfileReceived { account, .. } |
+            Event::NameRegistered { account, .. } |
+            Event::Composing { account, .. } |
+            Event::MessageStatus { account, .. } |
+            Event::SwarmLoaded { account, .. } |
+            Event::MessageReceived { account, .. } |
+            Event::MessageUpdated { account, .. } |
+            Event::ReactionAdded { account, .. } |
+            Event::ReactionRemoved { account, .. } |
+            Event::ConversationReady { account, .. } |
+            Event::ConversationRemoved { account, .. } |
+            Event::ConversationRequest { account, .. } |
+            Event::MemberEvent { account, .. } |
+            Event::ConversationProfile { account, .. } |
+            Event::CallState { account, .. } |
+            Event::IncomingCall { account, .. } |
+            Event::CallMessage { account, .. } |
+            Event::AccountMessage { account, .. } |
+            Event::MediaChangeRequested { account, .. } |
+            Event::PeerServices { account, .. } |
+            Event::TunnelOpened { account, .. } |
+            Event::TunnelClosed { account, .. } |
+            Event::Presence { account, .. } |
+            Event::Transfer { account, .. } |
+            Event::ConversationError { account, .. } |
+            Event::KnownDevices { account, .. } |
+            Event::DeviceAuth { account, .. } |
+            Event::AddDevice { account, .. } |
+            Event::DeviceRevoked { account, .. } => Some(account),
+            _ => None,
+        }
+    }
+}
+
 fn s(a: &[Value], i: usize) -> String {
     a.get(i).and_then(Value::as_str).unwrap_or_default().to_owned()
 }

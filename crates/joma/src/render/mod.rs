@@ -166,6 +166,7 @@ mod chat;
 mod overlays;
 mod media;
 mod files;
+mod feed;
 
 /// The width the window's ✕ takes at the top right; headers there leave it room.
 pub(super) const CLOSE_W: f32 = 40.;
@@ -318,7 +319,7 @@ impl Render for Joma {
         }
         // Settings and the files view take the conversation's place: the composer is not
         // there, and keys (Ctrl+1…7) must reach the window again.
-        let composer_shown = self.gate == Gate::Ready && conv.is_some_and(|c| !c.request) && !self.stage && !self.fullscreen && self.picker.is_none() && self.settings.is_none() && self.tab != Tab::Files;
+        let composer_shown = self.gate == Gate::Ready && conv.is_some_and(|c| !c.request) && !self.stage && !self.fullscreen && self.picker.is_none() && self.settings.is_none() && self.tab != Tab::Files && self.tab != Tab::Feed;
         let input_shown = self.gate == Gate::Onboarding || (self.gate == Gate::Ready && !matches!(self.mode, Mode::Chat | Mode::Removed));
         let lost = (!composer_shown && self.composer.focus_handle(cx).is_focused(window))
             || (!input_shown && self.input.focus_handle(cx).is_focused(window))
@@ -342,6 +343,26 @@ impl Render for Joma {
             full
         } else if let Some(page) = settings {
             page
+        } else if self.gate == Gate::Ready && self.narrow && self.tab == Tab::Feed {
+            // The compact panel: the list, or the cards once a channel is chosen.
+            let cards = self.feed_ui.channel.is_some() || self.feed_ui.thread.is_some() || self.feed.is_none();
+            div()
+                .flex()
+                .flex_1()
+                .min_w(px(0.))
+                .min_h(px(0.))
+                .when(cards, |d| d.child(tile(&t, true).flex_1().bg(t.bg).child(self.feed_view(&t, cx))))
+                .when(!cards, |d| d.child(self.sidebar(&t, cx)))
+                .into_any_element()
+        } else if self.gate == Gate::Ready && self.tab == Tab::Feed {
+            div()
+                .flex()
+                .flex_1()
+                .min_w(px(0.))
+                .min_h(px(0.))
+                .child(self.sidebar(&t, cx))
+                .child(tile(&t, true).flex_1().bg(t.bg).child(self.feed_view(&t, cx)))
+                .into_any_element()
         } else if self.gate == Gate::Ready && self.narrow && self.tab == Tab::Files {
             div()
                 .flex()
@@ -522,6 +543,7 @@ impl Render for Joma {
             .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.zoom_by(1. / 1.25, cx)))
             .on_action(cx.listener(|this, _: &ZoomFit, _, cx| this.zoom(crate::stage::Zoom::Fit, cx)))
             .on_action(cx.listener(|this, _: &TabChats, window, cx| this.set_tab(Tab::Chats, window, cx)))
+            .on_action(cx.listener(|this, _: &TabFeed, window, cx| this.set_tab(Tab::Feed, window, cx)))
             .on_action(cx.listener(|this, _: &TabCalls, window, cx| this.set_tab(Tab::Calls, window, cx)))
             .on_action(cx.listener(|this, _: &TabContacts, window, cx| this.set_tab(Tab::Contacts, window, cx)))
             .on_action(cx.listener(|this, _: &TabDevices, window, cx| this.set_tab(Tab::Devices, window, cx)))

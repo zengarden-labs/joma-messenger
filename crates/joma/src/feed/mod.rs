@@ -13,6 +13,7 @@ pub mod agent;
 pub mod llm;
 pub mod run;
 pub mod sources;
+pub mod view;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -371,19 +372,6 @@ impl Recipe {
         (plus, minus)
     }
 
-    /// The next run after `now` (local `HH:MM` minutes of the day, and the day's
-    /// minute now): minutes to wait.
-    pub fn minutes_to_next(&self, now_min: u32) -> Option<u32> {
-        let mut best = None;
-        for t in &self.times {
-            let Some((h, m)) = t.split_once(':') else { continue };
-            let (Ok(h), Ok(m)) = (h.trim().parse::<u32>(), m.trim().parse::<u32>()) else { continue };
-            let at = h * 60 + m;
-            let wait = if at > now_min { at - now_min } else { at + 1440 - now_min };
-            best = Some(best.map_or(wait, |b: u32| b.min(wait)));
-        }
-        best
-    }
 }
 
 /// One channel as this machine runs it.
@@ -480,6 +468,7 @@ impl State {
         }
     }
 
+    #[cfg(test)]
     pub fn is_seen(&self, channel: &str, url: &str) -> bool {
         self.seen.get(channel).is_some_and(|v| v.iter().any(|u| u == url))
     }
@@ -594,11 +583,6 @@ pub fn today_start() -> i64 {
     local - local.rem_euclid(86_400) - off
 }
 
-/// Minutes since local midnight.
-pub fn local_minute() -> u32 {
-    let t = now();
-    ((t + local_offset(t)).rem_euclid(86_400) / 60) as u32
-}
 
 fn local_offset(t: i64) -> i64 {
     // SAFETY: localtime_r writes into the struct we pass.
@@ -634,7 +618,7 @@ mod tests {
     }
 
     #[test]
-    fn recipe_diff_and_schedule() {
+    fn recipe_diff() {
         let a = Recipe { name: "x".into(), looks_for: vec!["config changes".into()], ..Default::default() };
         let mut b = a.clone();
         b.looks_for.push("migrations".into());
@@ -642,9 +626,6 @@ mod tests {
         let (plus, minus) = a.diff(&b);
         assert_eq!(plus, vec!["looks for: migrations".to_owned(), "skips: screenshots".to_owned()]);
         assert!(minus.is_empty());
-        // 08:00, 14:00, 20:00; at 13:00 the next is in an hour; at 21:00, at 08:00.
-        assert_eq!(a.minutes_to_next(13 * 60), Some(60));
-        assert_eq!(a.minutes_to_next(21 * 60), Some(11 * 60));
     }
 
     #[test]

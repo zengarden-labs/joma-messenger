@@ -22,7 +22,7 @@ impl Joma {
             let last = if c.composing {
                 "typing…".to_owned()
             } else {
-                c.last().map(|m| m.text.lines().next().unwrap_or("").to_owned()).unwrap_or_default()
+                c.last().map(|m| crate::feed::Card::words(&m.text).lines().next().unwrap_or("").to_owned()).unwrap_or_default()
             };
             let id = c.id.clone();
             let dragged = Dragged { tab: Tab::Chats, id: c.id.clone(), title: c.title.clone() };
@@ -163,6 +163,7 @@ impl Joma {
                                 Tab::Calls => "Calls",
                                 Tab::Devices => "Devices",
                                 Tab::Files => "Files",
+                                Tab::Feed => "Feed",
                                 Tab::Accounts => "Accounts",
                                 _ => "Agents",
                             })),
@@ -191,13 +192,14 @@ impl Joma {
                     "removed contacts: restore, or delete for good"
                 }))
             })
-            .when(!matches!(self.mode, Mode::Chat | Mode::Removed | Mode::Turtle | Mode::NewFolder), |d| d.child(self.mode_box(t, cx)))
+            .when(!matches!(self.mode, Mode::Chat | Mode::Removed | Mode::Turtle | Mode::NewFolder | Mode::Comment), |d| d.child(self.mode_box(t, cx)))
             .child(match self.tab {
                 Tab::Chats => list.into_any_element(),
                 Tab::Calls => self.calls_list(t, false, cx),
                 Tab::Contacts => self.contacts_list(t, cx),
                 Tab::Devices => div().id("devices").flex().flex_col().flex_1().overflow_y_scroll().child(self.devices_group(t, cx)).child(self.sync_summary(t, cx)).into_any_element(),
                 Tab::Files => self.files_list(t, cx),
+                Tab::Feed => self.feed_list(t, cx),
                 Tab::Accounts => self.accounts_list(t, cx),
                 Tab::Agents => self.agents_list(t, cx),
             })

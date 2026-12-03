@@ -62,6 +62,7 @@ actions!(
         ZoomOut,
         ZoomFit,
         TabChats,
+        TabFeed,
         TabCalls,
         TabContacts,
         TabDevices,
@@ -135,6 +136,10 @@ pub enum AppMsg {
     SyncView(String, crate::sync::Report),
     /// The area drawn with `slurp`, for what the picker was asked for.
     Area(PickFor, anyhow::Result<Source>),
+    /// @joma finished something on a thread.
+    Feed(crate::feed::agent::Done),
+    /// A card's picture was downloaded (or not): its URL.
+    FeedImage(String, Option<std::path::PathBuf>),
 }
 
 /// What the source picker starts once the user chooses.
@@ -326,6 +331,8 @@ pub enum Mode {
     NewFolder,
     /// The input renames us (the name contacts see).
     Rename,
+    /// The input comments on a card of the feed (`feed_ui.thread`).
+    Comment,
 }
 
 /// A backup or restore waiting for its password in the window.
@@ -396,6 +403,8 @@ pub enum Menu {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tab {
     Chats,
+    /// The feed: channels run by @joma (discussion 2026-12-03-feed).
+    Feed,
     /// Running calls and shares, and their history.
     Calls,
     Contacts,
@@ -878,6 +887,11 @@ pub struct Joma {
     /// The files view.
     pub files: FilesView,
     pub conv_files: Option<ConvFiles>,
+    /// @joma, when set up for the open account.
+    pub feed: Option<crate::feed::agent::Agent>,
+    /// What the Feed tab shows.
+    pub feed_ui: crate::feed::view::FeedUi,
+    feed_tick: Option<Instant>,
     /// A restore brought back this account's sync state: offered in the files view.
     pub restored_sync: Option<crate::sync::Saved>,
     /// "set them up again" was chosen: done once Syncthing runs.
@@ -1226,6 +1240,9 @@ impl Joma {
             sync_view_at: None,
             files: FilesView::default(),
             conv_files: None,
+            feed: None,
+            feed_ui: Default::default(),
+            feed_tick: None,
             restored_sync: None,
             restored_sync_go: false,
             restored_seen: None,
@@ -1300,7 +1317,7 @@ impl Joma {
                 return;
             }
         }
-        let accounts = joma_jami::accounts().unwrap_or_default();
+        let accounts = crate::feed::user_accounts();
         match accounts.iter().find(|a| **a == self.quick.account).or(accounts.first()) {
             Some(a) => self.open_account(a.clone(), cx),
             None => {
@@ -1317,6 +1334,8 @@ impl Joma {
         self.new_devices.clear();
         self.gh = crate::github::Store::load(&account);
         self.sync.store = crate::shares::Store::load(&account);
+        self.feed = crate::feed::agent::Agent::load(&account, self.feed_tx());
+        self.feed_ui = Default::default();
         self.restored_sync = None;
         self.restored_sync_go = false;
         self.restored_seen = None;
@@ -1372,6 +1391,30 @@ impl Joma {
         if crate::sync::is_on(&self.model.account) {
             self.start_sync();
         }
+    }
+
+    /// How @joma's threads report back.
+    pub fn feed_tx(&self) -> crate::feed::agent::Tx {
+        let tx = self.tx.clone();
+        std::sync::Arc::new(move |d| {
+            let _ = tx.unbounded_send(AppMsg::Feed(d));
+        })
+    }
+
+    /// Set up @joma for the open account.
+    pub fn setup_joma(&mut self, cx: &mut Context<Self>) {
+        if self.feed.is_some() {
+            return;
+        }
+        match crate::feed::agent::Agent::setup(&self.model.account, &self.model.me, self.feed_tx()) {
+            Ok(a) => {
+                self.feed = Some(a);
+                self.load_accounts();
+                self.show_flash("@joma is being set up: its chat appears in a moment", cx);
+            }
+            Err(e) => self.show_flash(format!("could not set up @joma: {e:#}"), cx),
+        }
+        cx.notify();
     }
 
     /// Start Joma's Syncthing for this account in the background.
@@ -2970,7 +3013,8 @@ impl Joma {
             self.lookup(&p);
             self.follow(&p);
         }
-        if let Ok(req) = joma_jami::load_conversation(&acc, id, "", 30) {
+        let n = if self.model.conversations.get(id).is_some_and(|c| c.is_channel()) { 200 } else { 30 };
+        if let Ok(req) = joma_jami::load_conversation(&acc, id, "", n) {
             self.model.loading.insert(req, id.to_owned());
         }
     }
@@ -3005,6 +3049,7 @@ impl Joma {
             (_, Mode::Rename) => ("rename", "Your name, as contacts see it, then Enter"),
             (_, Mode::Turtle) => ("turtle", "A number or an expression (i, j, n, x, y, sin…), then Enter"),
             (_, Mode::NewFolder) => ("new-folder", "The folder's name, then Enter"),
+            (_, Mode::Comment) => ("comment", "Comment, or @joma …, then Enter"),
             _ => ("idle", ""),
         };
         self.input.update(cx, |c, _| {
@@ -3140,6 +3185,14 @@ impl Joma {
         }
         self.auto_tick();
         self.transcriber_tick(cx);
+        self.feed_poll(cx);
+        if self.feed.is_some() && self.feed_tick.is_none_or(|t| t.elapsed() > Duration::from_secs(30)) {
+            self.feed_tick = Some(Instant::now());
+            if let Some(a) = self.feed.as_mut() {
+                a.tick();
+            }
+            cx.notify();
+        }
         if self.sync.st.is_some() && self.sync.last_hello.is_none_or(|t| t.elapsed() > crate::sync::HELLO_EVERY) {
             self.sync_hello(false);
         }
@@ -3211,6 +3264,16 @@ impl Joma {
         match msg {
             // Signals still queued when the daemon stepped aside are stale.
             AppMsg::Jami(ev) if joma_jami::running() => self.on_event(ev, window, cx),
+            AppMsg::Feed(d) => {
+                if let Some(a) = self.feed.as_mut() {
+                    a.done(d);
+                }
+                cx.notify();
+            }
+            AppMsg::FeedImage(url, path) => {
+                self.feed_ui.images.insert(url, path);
+                cx.notify();
+            }
             AppMsg::Jami(_) => {}
             AppMsg::Share(call, ev) => {
                 match ev {
@@ -3597,7 +3660,7 @@ impl Joma {
         if self.gate == Gate::Onboarding {
             if let Event::AccountsChanged = ev {
                 let had = self.adding_account.as_ref().map(|(_, had)| had.clone()).unwrap_or_default();
-                if let Some(a) = joma_jami::accounts().unwrap_or_default().into_iter().find(|a| !had.contains(a)) {
+                if let Some(a) = crate::feed::user_accounts().into_iter().find(|a| !had.contains(a)) {
                     self.open_account(a, cx);
                 }
             }
@@ -3608,6 +3671,25 @@ impl Joma {
             self.load_accounts();
         }
         let acc = self.model.account.clone();
+        if let Some(a) = self.feed.as_mut() {
+            // @joma's own account: its events are its own business.
+            if ev.account() == Some(a.state.agent.as_str()) {
+                if a.on_event(&ev) {
+                    cx.notify();
+                }
+                return;
+            }
+            // What @joma sends its owner (its contact request, channels) is accepted.
+            match &ev {
+                Event::TrustRequest { account, conversation, from } if *account == acc && a.from_agent(from) => {
+                    let _ = joma_jami::accept_request(&acc, conversation);
+                }
+                Event::ConversationRequest { account, conversation, metadata } if *account == acc && metadata.get("from").is_some_and(|f| a.from_agent(f)) => {
+                    let _ = joma_jami::accept_request(&acc, conversation);
+                }
+                _ => {}
+            }
+        }
         match &ev {
             Event::CallMessage { call, from, payloads, .. } => {
                 if let Some(msg) = payloads.get(MIME).and_then(|p| DeskMsg::decode(p)) {
@@ -5487,6 +5569,12 @@ impl Joma {
     /// Put an emoji on a message, or take ours back when it is there already.
     pub fn react(&mut self, id: &str, emoji: &str, cx: &mut Context<Self>) {
         let Some(conv) = self.selected.clone() else { return };
+        self.react_in(&conv, id, emoji, cx)
+    }
+
+    /// [`Joma::react`] in a given conversation (the feed's).
+    pub fn react_in(&mut self, conv: &str, id: &str, emoji: &str, cx: &mut Context<Self>) {
+        let conv = conv.to_owned();
         let mine = self
             .model
             .conversations
@@ -5527,6 +5615,31 @@ impl Joma {
                 if let (Some(v), Ok(n)) = (self.settings.as_mut(), s[9..].parse()) {
                     v.section = n;
                 }
+            }
+            // The Feed tab; `feed:<channel>` a channel's page, `feed:<post id>` a post's comments.
+            s if s == "feed" || s.starts_with("feed:") => {
+                self.settings = None;
+                self.tab = Tab::Feed;
+                self.feed_ui.thread = None;
+                self.feed_ui.channel = None;
+                if self.mode == Mode::Comment {
+                    self.mode = Mode::Chat;
+                    self.configure_inputs(cx);
+                }
+                let arg = s.strip_prefix("feed:").unwrap_or("");
+                if !arg.is_empty() {
+                    let n = arg.to_lowercase();
+                    if let Some(c) = self.feed_channels().into_iter().find(|c| c.conv == arg || c.name.to_lowercase() == n) {
+                        self.feed_ui.channel = Some(c.conv);
+                    } else if let Some(conv) = self.model.conversations.values().find(|c| c.is_channel() && c.messages.iter().any(|m| m.id == arg)).map(|c| c.id.clone()) {
+                        self.feed_ui.thread = Some((conv, arg.to_owned()));
+                        self.mode = Mode::Comment;
+                        self.configure_inputs(cx);
+                    } else {
+                        return Reply::Error { message: "no such channel or post".into() };
+                    }
+                }
+                self.feed_mark_read();
             }
             "profile" => self.open_profile(cx),
             // The drawing tool, Turtle!, and Turtle! running an example by name.
@@ -6129,6 +6242,10 @@ impl Joma {
         cx.notify();
     }
 
+    pub fn mark_read_pub(&mut self, id: &str) {
+        self.mark_read(id)
+    }
+
     fn mark_read(&mut self, id: &str) {
         if let Some(c) = self.model.conversations.get_mut(id) {
             if c.unread > 0 {
@@ -6162,11 +6279,13 @@ impl Joma {
     /// first; without the removed ones and those with blocked contacts.
     pub fn listed(&self) -> Vec<&crate::model::Conversation> {
         let mut v: Vec<&crate::model::Conversation> =
-            self.model.ordered().into_iter().filter(|c| !self.is_removed(&c.id) && !self.model.with_banned(c) && !self.model.is_duplicate(c))
+            self.model.ordered().into_iter().filter(|c| !self.is_removed(&c.id) && !self.model.with_banned(c) && !self.model.is_duplicate(c) && !c.is_channel())
             .collect();
         let star = |id: &str| self.quick.favorites.iter().position(|f| f == id);
+        // @joma's chat stays on top (discussion 2026-12-03-feed, question 2).
+        let joma = self.feed.as_ref().map(|a| a.state.chat.clone()).unwrap_or_default();
         // A stable sort keeps the newest-first order among the unstarred.
-        v.sort_by_key(|c| (!c.request, star(&c.id).is_none(), star(&c.id)));
+        v.sort_by_key(|c| (c.id != joma || joma.is_empty(), !c.request, star(&c.id).is_none(), star(&c.id)));
         v
     }
 
@@ -6383,6 +6502,10 @@ impl Joma {
         }
         self.tab = tab;
         self.settings = None;
+        if tab == Tab::Feed {
+            self.feed_ui.load_hidden();
+            self.feed_mark_read();
+        }
         if tab == Tab::Files {
             self.files.open = false;
             if self.sync.st.is_some() {
@@ -6404,7 +6527,7 @@ impl Joma {
     /// A row dropped on another: see [`joma_quick::drop_on`].
     pub fn drop_row(&mut self, dragged: &Dragged, target: &str, cx: &mut Context<Self>) {
         match dragged.tab {
-            Tab::Calls | Tab::Devices | Tab::Accounts | Tab::Agents | Tab::Files => {}
+            Tab::Calls | Tab::Devices | Tab::Accounts | Tab::Agents | Tab::Files | Tab::Feed => {}
             Tab::Chats => {
                 let was = self.quick.favorites.contains(&dragged.id);
                 joma_quick::drop_on(&mut self.quick.favorites, None, &dragged.id, target);
@@ -6653,8 +6776,7 @@ impl Joma {
 
     /// This machine's accounts with the name each shows.
     pub fn load_accounts(&mut self) {
-        self.accounts = joma_jami::accounts()
-            .unwrap_or_default()
+        self.accounts = crate::feed::user_accounts()
             .into_iter()
             .map(|id| {
                 let details = joma_jami::account_details(&id).unwrap_or_default();
@@ -6678,6 +6800,7 @@ impl Joma {
         }
         self.leave();
         let acc = self.model.account.clone();
+        self.feed = None;
         self.sync.stop(&acc);
         self.my_devices.clear();
         self.device_op = None;
@@ -6757,7 +6880,7 @@ impl Joma {
         self.quick.account.clear();
         self.save_quick(cx);
         self.model = Model::default();
-        match joma_jami::accounts().unwrap_or_default().into_iter().find(|a| *a != acc) {
+        match crate::feed::user_accounts().into_iter().find(|a| *a != acc) {
             Some(a) => {
                 self.open_account(a, cx);
                 self.show_flash("account removed from this machine", cx);
@@ -6877,6 +7000,7 @@ impl Joma {
             },
             Mode::LinkDevice => self.link_device(&text, window, cx),
             Mode::NewFolder => self.conv_folder_submit(window, cx),
+            Mode::Comment => self.feed_comment_submit(text, cx),
             Mode::ShareWith => {
                 let Some(folder) = self.files.share_for.clone() else { return self.set_mode(Mode::Chat, window, cx) };
                 if text.is_empty() {
@@ -7177,7 +7301,7 @@ impl Joma {
                 title: c.title.clone(),
                 unread: c.unread,
                 favorite: self.quick.favorites.contains(&c.id),
-                last: c.last().map(|m| m.text.chars().take(60).collect()).unwrap_or_default(),
+                last: c.last().map(|m| crate::feed::Card::words(&m.text).chars().take(60).collect()).unwrap_or_default(),
                 online: self.model.is_online(c),
             })
             .collect();
@@ -7441,6 +7565,12 @@ impl Joma {
                 let video = crate::media::is_video(std::path::Path::new(&f.name));
                 self.cc(&conv, &f, video, cx);
                 Reply::Text { text: format!("transcribing {}", f.name) }
+            }
+            Request::Feed { what, arg, text, json } => {
+                if self.gate != Gate::Ready {
+                    return Reply::Error { message: "Joma is not on an account now".into() };
+                }
+                self.feed_request(&what, arg.as_deref().unwrap_or(""), text.as_deref().unwrap_or(""), json, cx)
             }
             Request::Files { what, arg, path, json } => {
                 if self.gate != Gate::Ready {

@@ -348,6 +348,29 @@ count. Doing it in mpv counts as proposing it (in a group your player stays with
 others until it passes). Adding to the queue needs no vote; at a video's end the queue
 goes on. `joma watch-together <to> <url>` starts one from the command line.
 
+## Feed and @joma
+A second tab, under Chats (Ctrl+2): channels run by **@joma**, an agent on this computer.
+Set it up once (the Feed tab or Settings › @joma): it gets a Jami account of its own (no
+username) and its chat is pinned on top of Chats. Tell it what to follow, or press
+**new channel**: it answers with a draft (what it looks for, what it skips, the sources,
+the times) and three buttons: **create**, **change it**, **try once, don't post**.
+
+A channel looks through Hacker News, Reddit, YouTube channels, blogs (RSS), GitHub
+releases and web searches at its times, keeps what fits and posts cards: the source as a
+coloured tag, a picture, the title, a short summary and **why** it is for you; a story card
+brings several sources together, with Wikipedia links for terms. 👍 and 👎 teach it
+(after a few, it adds "learned" lines to its recipe); **comment** opens the thread on the
+right; write **@joma** there to ask why, to find more, or to say what to show less of:
+recipe changes show as a line with **undo**. **send to…** puts a card in a chat.
+
+The Feed tab lists All channels, yours (a switch turns one off: it stops running) and
+those you follow. A channel's page shows its posts and its recipe (**edit** opens it as a
+file; saving it changes the channel); **invite** lets a contact follow it. The @joma chat's
+board: new channel, channels, run all now, usage, the model. Settings › @joma: the model
+for each role (scout, writer, chat: haiku, sonnet, opus) and the usage per channel and
+model. @joma thinks with Claude Code, installed and signed in here: runs count against that
+account. `joma feed` drives all of it.
+
 ## Files
 Paste a picture (Ctrl+V), paste files copied in the file manager, or drop files on the
 conversation: they wait above the composer (✕ removes one) and Enter sends them, after
@@ -509,6 +532,11 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.6.0.dev1 (2026-12-03): the Feed tab and @joma (discussion 2026-12-03-feed): channels
+  made by talking to @joma, run on a schedule over HN, Reddit, YouTube, blogs, GitHub and
+  web searches with Claude Code (a model per role), cards with pictures and stories, 👍 👎,
+  comments and @joma in them, recipes with learned lines and undo, invite to follow,
+  usage per channel; `joma feed`.
 - 0.5.5.dev1 (2026-12-02): read receipts: ✓ sent, ✓✓ delivered, ✓✓ in the accent once
   read, after the time of your messages (`ticks` in `joma chat`); coming back to the window
   with a chat open marks it read.

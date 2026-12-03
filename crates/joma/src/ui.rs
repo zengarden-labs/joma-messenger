@@ -40,6 +40,7 @@ icons! {
     // Drawn for the restyle, not used yet.
     G_MORE = "more", G_SEND = "send", G_EYE_OFF = "eye-off", G_TRAY = "tray", G_CAMERA = "camera",
     G_DOWNLOAD = "download", G_DOCK = "dock", G_LINE = "line", G_RECT = "rect", G_CIRCLE = "circle", G_REDO = "redo", G_TURTLE = "turtle", G_REPLY = "reply", G_BELL = "bell", G_FOLDER = "folder", G_FILE = "file",
+    G_FEED = "feed", G_THUMB_UP = "thumb-up", G_THUMB_DOWN = "thumb-down", G_EXTERNAL = "external", G_SHARE = "share", G_SPARK = "spark", G_REFRESH = "refresh",
 }
 
 impl Icon {

@@ -1,0 +1,742 @@
+//! The Feed tab (discussion 2026-12-03-feed): the channels on the left, their cards in the
+//! middle, a card's comments or a channel's recipe on the right. Also the cards inside a
+//! chat, and the board on top of the @joma chat.
+
+use super::*;
+use crate::feed::view::Item;
+use crate::feed::{Card, Kind, Recipe};
+
+/// A source as a coloured tag: what it is at a glance.
+fn source_tag(t: &Theme, kind: &str) -> (&'static str, Hsla) {
+    match kind {
+        "youtube" => ("▶ YouTube", t.red),
+        "reddit" => ("● Reddit", t.yellow),
+        "hn" => ("Y Hacker News", t.accent),
+        "github" => ("◆ GitHub", t.text),
+        "rss" | "blog" => ("✎ Blog", t.cyan),
+        "wikipedia" => ("W Wikipedia", t.text),
+        "story" => ("◇ Story", t.green),
+        _ => ("◎ Web", t.magenta),
+    }
+}
+
+fn tag(t: &Theme, kind: &str) -> gpui::Div {
+    let (label, color) = source_tag(t, kind);
+    div().flex_none().px(px(5.)).bg(color).text_color(t.bg).text_size(px(t.size - 3.)).font_weight(FontWeight::BOLD).child(label)
+}
+
+impl Joma {
+    /// The Feed tab's list: all channels, ours, the ones we follow.
+    pub(super) fn feed_list(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let rows = self.feed_channels();
+        let sel = self.feed_ui.channel.clone();
+        let all_unread: u32 = rows.iter().filter(|r| r.on).map(|r| r.unread).sum();
+        let mut list = div().id("feed-list").flex().flex_col().flex_1().overflow_y_scroll().pb(px(S2));
+        let row = |id: String, on_sel: bool| {
+            div()
+                .id(SharedString::from(id))
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .px(px(S3))
+                .h(px(34.))
+                .cursor_pointer()
+                .when(on_sel, |d| d.bg(t.raised))
+                .hover(|d| d.bg(t.raised))
+        };
+        list = list.child(
+            row("feed-all".into(), sel.is_none())
+                .text_color(if sel.is_none() { t.accent } else { t.bright })
+                .child(G_FEED)
+                .child(div().flex_1().child("All channels"))
+                .when(all_unread > 0, |d| d.child(badge(t, all_unread.min(99).to_string())))
+                .on_click(cx.listener(|this, _, _, cx| this.feed_select(None, cx))),
+        );
+        let section = |name: &'static str| div().px(px(S3)).pt(px(S3)).pb(px(S1)).text_size(px(t.size - 3.)).text_color(t.muted).child(name.to_uppercase());
+        for (own, name) in [(true, "my channels"), (false, "following")] {
+            let group: Vec<_> = rows.iter().filter(|r| r.own == own).cloned().collect();
+            if group.is_empty() {
+                continue;
+            }
+            list = list.child(section(name));
+            for r in group {
+                let on_sel = sel.as_deref() == Some(r.conv.as_str());
+                let (c1, c2) = (r.conv.clone(), r.conv.clone());
+                let busy = self.feed.as_ref().is_some_and(|a| a.busy.contains(&r.conv));
+                list = list.child(
+                    row(format!("feed-ch-{}", r.conv), on_sel)
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(px(0.))
+                                .truncate()
+                                .text_color(if on_sel { t.accent } else if r.on { t.bright } else { t.muted })
+                                .child(r.name.clone())
+                                .when(!r.by.is_empty(), |d| d.child(div().text_size(px(t.size - 3.)).text_color(t.muted).child(r.by.clone()))),
+                        )
+                        .when(busy, |d| d.child(div().text_size(px(t.size - 3.)).text_color(t.magenta).child("running…")))
+                        .when(r.unread > 0 && r.on, |d| d.child(badge(t, r.unread.min(99).to_string())))
+                        .child(self.switch(t, format!("feed-on-{}", r.conv), r.on, cx).on_click(cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.feed_toggle(&c1, cx)
+                        })))
+                        .on_click(cx.listener(move |this, _, _, cx| this.feed_select(Some(c2.clone()), cx))),
+                );
+            }
+        }
+        if self.joma_ready() {
+            list = list.child(div().flex().px(px(S3)).pt(px(S3)).child(button("feed-new", G_PLUS, "new channel", t, false).on_click(cx.listener(|this, _, window, cx| this.joma_new_channel(window, cx)))));
+        }
+        list.into_any_element()
+    }
+
+    /// A small on/off switch.
+    fn switch(&self, t: &Theme, id: String, on: bool, _cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+        div()
+            .id(SharedString::from(id))
+            .flex_none()
+            .w(px(26.))
+            .h(px(14.))
+            .border_1()
+            .border_color(if on { t.accent } else { t.hair })
+            .bg(if on { t.accent_bg } else { t.raised })
+            .relative()
+            .cursor_pointer()
+            .child(div().absolute().top(px(2.)).left(px(if on { 14. } else { 2. })).size(px(8.)).bg(if on { t.accent } else { t.muted }))
+    }
+
+    /// Open the @joma chat and ask for a new channel.
+    pub fn joma_new_channel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(chat) = self.feed.as_ref().map(|a| a.state.chat.clone()).filter(|c| !c.is_empty()) else { return };
+        self.set_tab(Tab::Chats, window, cx);
+        self.select(chat, cx);
+        self.joma_say("new channel", "", cx);
+    }
+
+    /// The Feed tab's main part.
+    pub(super) fn feed_view(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let Some(agent) = self.feed.as_ref() else {
+            return self.feed_setup(t, cx);
+        };
+        let ready = self.joma_ready();
+        let error = agent.error.clone();
+        let items = self.feed_items();
+        let channel = self.feed_ui.channel.clone();
+        let rows = self.feed_channels();
+        let title = channel.as_ref().and_then(|c| rows.iter().find(|r| r.conv == *c)).map(|r| r.name.clone()).unwrap_or_else(|| "All channels".into());
+        let recipe = channel.as_ref().and_then(|c| self.feed_recipe(c));
+        let own = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.state.channel(c).is_some()));
+        let busy = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.busy.contains(c)));
+        let side_panel = self.feed_ui.thread.is_some() || recipe.is_some();
+
+        let mut head = div().flex().flex_none().items_center().gap(px(8.)).h(px(44.)).pl(px(S3)).pr(px(if side_panel { S3 } else { CLOSE_W })).border_b_1().border_color(t.hair).child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(title));
+        let sub = match (&channel, &recipe) {
+            (Some(_), Some((r, own))) => format!("{} · runs at {}", if *own { "yours" } else { "followed" }, r.times.join(", ")),
+            (None, _) => format!("{} posts", items.len()),
+            _ => String::new(),
+        };
+        head = head.child(div().flex_1().min_w(px(0.)).truncate().text_size(px(t.size - 2.)).text_color(t.muted).child(sub));
+        if let (Some(c), true) = (channel.clone(), own) {
+            head = head.child(button("feed-run", G_REFRESH, if busy { "running…" } else { "run now" }, t, busy).on_click(cx.listener(move |this, _, _, cx| this.feed_run(&c, cx))));
+            head = head.child(button("feed-invite", G_USER_PLUS, "invite", t, self.feed_ui.inviting).on_click(cx.listener(|this, _, _, cx| {
+                this.feed_ui.inviting = !this.feed_ui.inviting;
+                cx.notify()
+            })));
+        }
+        if channel.is_none() && ready {
+            head = head.child(button("feed-run-all", G_REFRESH, "run mine now", t, false).on_click(cx.listener(|this, _, _, cx| { this.joma_say("run all now", "", cx); })));
+        }
+
+        let mut chips = div().flex().flex_none().flex_wrap().gap(px(6.)).px(px(S3)).py(px(6.)).border_b_1().border_color(t.hair);
+        chips = chips.child(button("chip-all", Mark::None, "all", t, channel.is_none() && !self.feed_ui.liked).on_click(cx.listener(|this, _, _, cx| {
+            this.feed_ui.liked = false;
+            this.feed_select(None, cx)
+        })));
+        for r in rows.iter().filter(|r| r.on).take(8) {
+            let c = r.conv.clone();
+            chips = chips.child(button(format!("chip-{}", r.conv), Mark::None, &r.name, t, channel.as_deref() == Some(r.conv.as_str())).on_click(cx.listener(move |this, _, _, cx| this.feed_select(Some(c.clone()), cx))));
+        }
+        chips = chips.child(button("chip-liked", G_THUMB_UP, "liked", t, self.feed_ui.liked).on_click(cx.listener(|this, _, _, cx| {
+            this.feed_ui.liked = !this.feed_ui.liked;
+            cx.notify()
+        })));
+
+        // "invite": the contacts to let follow it.
+        let invite = (self.feed_ui.inviting && own).then(|| {
+            let conv = channel.clone().unwrap_or_default();
+            let members: Vec<String> = self.model.conversations.get(&conv).map(|c| c.peers.clone()).unwrap_or_default();
+            let mut menu = div().flex().flex_none().flex_wrap().items_center().gap(px(6.)).px(px(S3)).py(px(6.)).bg(t.raised).child(div().text_size(px(t.size - 2.)).text_color(t.muted).child("let follow:"));
+            for c in self.contact_list().into_iter().filter(|c| c.confirmed && !members.contains(&c.uri)).take(12) {
+                let (cv, uri) = (conv.clone(), c.uri.clone());
+                menu = menu.child(button(SharedString::from(format!("inv-{}", c.uri)), Mark::None, &self.model.name_of(&c.uri), t, false).on_click(cx.listener(move |this, _, _, cx| this.feed_invite(&cv, &uri, cx))));
+            }
+            menu
+        });
+        let mut list = div().id("feed-cards").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().gap(px(S3)).p(px(S3));
+        if let Some(e) = error {
+            list = list.child(div().p(px(S2)).border_1().border_color(t.red).text_color(t.red).child(e));
+        }
+        if !ready {
+            list = list.child(div().text_color(t.muted).child("@joma is being set up: its account starts, then its chat appears in Chats. A minute at most."));
+        } else if items.is_empty() {
+            let empty = if rows.is_empty() {
+                "No channels yet. Tell @joma what you want to follow: a topic, subreddits, YouTube channels, blogs, GitHub projects."
+            } else if busy || self.feed.as_ref().is_some_and(|a| !a.busy.is_empty()) {
+                "Running: the first posts arrive in a minute or two."
+            } else {
+                "Nothing here yet: the channels post at their times, or press run now."
+            };
+            list = list.child(div().flex().flex_col().gap(px(S2)).child(div().text_color(t.muted).child(empty)).when(rows.is_empty(), |d| {
+                d.child(div().flex().child(button("feed-first", G_PLUS, "new channel with @joma", t, true).on_click(cx.listener(|this, _, window, cx| this.joma_new_channel(window, cx)))))
+            }));
+        }
+        let thread = self.feed_ui.thread.clone();
+        let side = thread.is_some() || channel.is_some() && recipe.is_some();
+        for it in &items {
+            let sel = thread.as_ref().is_some_and(|(c, m)| *c == it.conv && *m == it.msg);
+            list = list.child(self.feed_card_as(t, it, false, side, sel, cx));
+        }
+
+        let right: Option<AnyElement> = if let Some((c, m)) = thread {
+            Some(self.feed_thread_panel(t, &c, &m, cx))
+        } else if let (Some(c), Some((r, own))) = (channel, recipe) {
+            Some(self.recipe_panel(t, &c, &r, own, cx))
+        } else {
+            None
+        };
+        div()
+            .flex()
+            .flex_1()
+            .min_w(px(0.))
+            .min_h(px(0.))
+            .child(div().flex().flex_col().flex_1().min_w(px(0.)).min_h(px(0.)).child(head).children(invite).child(chips).child(list))
+            .when_some(right, |d, r| d.child(r))
+            .into_any_element()
+    }
+
+    /// No @joma yet: what it is, and the button.
+    fn feed_setup(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let claude = crate::feed::llm::available();
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .items_center()
+            .justify_center()
+            .gap(px(S3))
+            .p(px(24.))
+            .child(div().text_color(t.magenta).child(G_FEED.sized(40.)))
+            .child(div().text_color(t.bright).font_weight(FontWeight::BOLD).text_size(px(t.size + 3.)).child("Your feed, run by @joma"))
+            .child(div().max_w(px(520.)).text_color(t.text).child(
+                "@joma is an agent on this computer. Tell it what to follow and it makes a channel: it looks through Hacker News, Reddit, YouTube, blogs and GitHub at the times you choose, and posts what is worth your time here. Your 👍, 👎 and comments teach it; write @joma in a comment to ask it something.",
+            ))
+            .child(div().max_w(px(520.)).text_size(px(t.size - 2.)).text_color(t.muted).child(
+                "It gets a Jami account of its own on this computer (no username), so its chat and channels reach your phone too. It thinks with Claude Code, installed and signed in here: runs count against that account. It reads the web and writes only in its chat and channels.",
+            ))
+            .when(!claude, |d| d.child(div().text_color(t.yellow).child("Claude Code is not found on this computer (the claude command): @joma can be set up, but cannot think until it is.")))
+            .child(button("joma-setup", G_PLUS, "set up @joma", t, true).on_click(cx.listener(|this, _, _, cx| this.setup_joma(cx))))
+            .into_any_element()
+    }
+
+    /// One card: in the feed (`compact` false), or inside a chat.
+    pub(super) fn feed_card(&self, t: &Theme, it: &Item, compact: bool, sel: bool, cx: &mut Context<Self>) -> AnyElement {
+        self.feed_card_as(t, it, compact, false, sel, cx)
+    }
+
+    /// `stacked`: the picture above the text (a narrow column, beside a side panel).
+    pub(super) fn feed_card_as(&self, t: &Theme, it: &Item, compact: bool, stacked: bool, sel: bool, cx: &mut Context<Self>) -> AnyElement {
+        let c = &it.card;
+        let kind = if c.kind == Kind::Story { "story" } else { c.source.kind.as_str() };
+        let image = self.feed_ui.image(&c.image);
+        let (w, h) = if compact { (120., 68.) } else if stacked { (320., 150.) } else { (208., 117.) };
+        let video = c.source.kind == "youtube";
+        let picture = (!c.image.is_empty()).then(|| {
+            let url = c.url.clone();
+            let mut p = div().id(SharedString::from(format!("pic-{}", it.msg))).flex_none().h(px(h)).bg(t.raised).relative().overflow_hidden().cursor_pointer();
+            p = if stacked { p.w_full() } else { p.w(px(w)) };
+            p = match image.clone() {
+                Some(path) => p.child(if stacked { gpui::img(path).w_full().h(px(h)).object_fit(ObjectFit::Cover) } else { gpui::img(path).w(px(w)).h(px(h)).object_fit(ObjectFit::Cover) }),
+                None => p.child(div().size_full().flex().items_center().justify_center().text_color(t.muted).child(source_tag(t, kind).0)),
+            };
+            if video {
+                p = p.child(div().absolute().top(px(h / 2. - 16.)).left(if stacked { gpui::relative(0.5) } else { px(w / 2. - 16.).into() }).size(px(32.)).rounded_full().bg(gpui::black().opacity(0.6)).flex().items_center().justify_center().text_color(gpui::white()).child(G_PLAY));
+            }
+            p.on_click(cx.listener(move |this, _, _, cx| this.feed_open(&url, cx)))
+        });
+        let mut meta = div().flex().flex_wrap().items_center().gap(px(6.)).text_size(px(t.size - 3.)).text_color(t.muted).child(tag(t, kind));
+        if !c.source.name.is_empty() {
+            meta = meta.child(div().child(c.source.name.clone()));
+        }
+        if !compact && !c.channel.is_empty() {
+            meta = meta.child(div().text_color(t.text).child(c.channel.clone()));
+        }
+        meta = meta.child(div().child(when(it.ts)));
+        if !c.meta.is_empty() {
+            meta = meta.child(div().child(c.meta.clone()));
+        }
+        if c.asked {
+            meta = meta.child(div().text_color(t.magenta).child("asked for"));
+        }
+        let url = c.url.clone();
+        let mut body = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w(px(0.))
+            .gap(px(5.))
+            .child(meta)
+            .child(
+                div()
+                    .id(SharedString::from(format!("title-{}", it.msg)))
+                    .text_color(t.bright)
+                    .font_weight(FontWeight::BOLD)
+                    .text_size(px(t.size + if compact { 0. } else { 1. }))
+                    .cursor_pointer()
+                    .hover(|d| d.text_color(t.accent))
+                    .child(c.title.clone())
+                    .on_click(cx.listener(move |this, _, _, cx| this.feed_open(&url, cx))),
+            );
+        if !c.summary.is_empty() {
+            body = body.child(div().text_color(t.text).text_size(px(t.size - 1.)).child(c.summary.clone()));
+        }
+        if !c.why.is_empty() {
+            body = body.child(div().flex().gap(px(5.)).text_size(px(t.size - 2.)).text_color(t.magenta).child(div().flex_none().pt(px(2.)).child(G_SPARK.sized(11.))).child(div().flex_1().min_w(px(0.)).child(c.why.clone())));
+        }
+        if !c.links.is_empty() && !compact {
+            let mut ls = div().flex().flex_col().gap(px(3.)).pl(px(S2)).border_l_2().border_color(t.hair);
+            for (i, l) in c.links.iter().enumerate().take(8) {
+                let u = l.url.clone();
+                ls = ls.child(
+                    div()
+                        .id(SharedString::from(format!("lnk-{}-{i}", it.msg)))
+                        .flex()
+                        .items_center()
+                        .gap(px(6.))
+                        .text_size(px(t.size - 2.))
+                        .cursor_pointer()
+                        .hover(|d| d.text_color(t.accent))
+                        .child(tag(t, if l.kind.is_empty() { "web" } else { &l.kind }))
+                        .child(div().flex_1().min_w(px(0.)).truncate().child(l.title.clone()))
+                        .on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))),
+                );
+            }
+            body = body.child(ls);
+        }
+        if !c.wiki.is_empty() && !compact {
+            let mut w = div().flex().flex_wrap().items_center().gap(px(6.)).text_size(px(t.size - 2.)).child(tag(t, "wikipedia"));
+            for (i, l) in c.wiki.iter().enumerate().take(8) {
+                let u = l.url.clone();
+                w = w.child(div().id(SharedString::from(format!("wiki-{}-{i}", it.msg))).text_color(t.cyan).cursor_pointer().hover(|d| d.text_color(t.accent)).child(l.title.clone()).on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))));
+            }
+            body = body.child(w);
+        }
+        // 👍 👎, other emoji, comments, send to…, open.
+        let me = self.model.me.clone();
+        let count = |e: &str| it.reactions.iter().filter(|r| r.emoji == e).count();
+        let mine = |e: &str| it.reactions.iter().any(|r| r.emoji == e && crate::model::bare_uri(&r.author) == me);
+        let mut acts = div().flex().flex_wrap().items_center().gap(px(10.)).pt(px(2.)).text_size(px(t.size - 2.)).text_color(t.muted);
+        for (e, icon) in [("👍", G_THUMB_UP), ("👎", G_THUMB_DOWN)] {
+            let (cv, m) = (it.conv.clone(), it.msg.clone());
+            let n = count(e);
+            acts = acts.child(
+                div()
+                    .id(SharedString::from(format!("r-{e}-{}", it.msg)))
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .cursor_pointer()
+                    .text_color(if mine(e) { t.accent } else { t.muted })
+                    .hover(|d| d.text_color(t.bright))
+                    .child(icon.sized(14.))
+                    .when(n > 0, |d| d.child(n.to_string()))
+                    .on_click(cx.listener(move |this, _, _, cx| this.feed_react(&cv, &m, e, cx))),
+            );
+        }
+        let mut others: Vec<(String, usize)> = vec![];
+        for r in it.reactions.iter().filter(|r| r.emoji != "👍" && r.emoji != "👎") {
+            match others.iter_mut().find(|(e, _)| *e == r.emoji) {
+                Some(x) => x.1 += 1,
+                None => others.push((r.emoji.clone(), 1)),
+            }
+        }
+        for (e, n) in others {
+            acts = acts.child(div().child(format!("{e} {n}")));
+        }
+        if !compact {
+            let (cv, m) = (it.conv.clone(), it.msg.clone());
+            acts = acts.child(
+                div()
+                    .id(SharedString::from(format!("cm-{}", it.msg)))
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .cursor_pointer()
+                    .text_color(if sel { t.accent } else { t.muted })
+                    .hover(|d| d.text_color(t.bright))
+                    .child(G_COMMENT.sized(14.))
+                    .child(if it.comments > 0 { it.comments.to_string() } else { "comment".into() })
+                    .on_click(cx.listener(move |this, _, window, cx| this.feed_thread(&cv, &m, window, cx))),
+            );
+            let (cv, m) = (it.conv.clone(), it.msg.clone());
+            acts = acts.child(
+                div()
+                    .id(SharedString::from(format!("st-{}", it.msg)))
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .cursor_pointer()
+                    .hover(|d| d.text_color(t.bright))
+                    .child(G_SHARE.sized(14.))
+                    .child("send to…")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let same = this.feed_ui.sending.as_ref().is_some_and(|(a, b)| *a == cv && *b == m);
+                        this.feed_ui.sending = if same { None } else { Some((cv.clone(), m.clone())) };
+                        cx.notify()
+                    })),
+            );
+        }
+        let u = c.url.clone();
+        acts = acts.child(
+            div()
+                .id(SharedString::from(format!("op-{}", it.msg)))
+                .flex()
+                .items_center()
+                .gap(px(4.))
+                .cursor_pointer()
+                .hover(|d| d.text_color(t.bright))
+                .child(G_EXTERNAL.sized(14.))
+                .child(if video { "watch" } else { "open" })
+                .on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))),
+        );
+        body = body.child(acts);
+        // "send to…": the chats to send it to.
+        if self.feed_ui.sending.as_ref().is_some_and(|(a, b)| *a == it.conv && *b == it.msg) {
+            let mut menu = div().flex().flex_wrap().gap(px(6.)).p(px(S2)).bg(t.raised);
+            for conv in self.listed().into_iter().filter(|c| !c.request && !self.is_joma_chat(&c.id)).take(10) {
+                let (cv, m, target) = (it.conv.clone(), it.msg.clone(), conv.id.clone());
+                menu = menu.child(button(SharedString::from(format!("to-{}-{}", it.msg, conv.id)), Mark::None, &conv.title, t, false).on_click(cx.listener(move |this, _, _, cx| this.feed_send_to(&cv, &m, &target, cx))));
+            }
+            body = body.child(menu);
+        }
+        div()
+            .flex()
+            .when(stacked, |d| d.flex_col())
+            .gap(px(S3))
+            .p(px(if compact { 8. } else { 12. }))
+            .bg(t.bar)
+            .border_1()
+            .border_color(if sel { t.accent } else { t.hair })
+            .children(picture)
+            .child(body)
+            .into_any_element()
+    }
+
+    /// A card's comments, and the field to add one.
+    fn feed_thread_panel(&self, t: &Theme, conv: &str, msg: &str, cx: &mut Context<Self>) -> AnyElement {
+        let agent = self.feed.as_ref().map(|a| a.state.agent_uri.clone()).unwrap_or_default();
+        let mut list = div().id("thread").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().gap(px(10.)).p(px(S3));
+        let replies: Vec<crate::model::Msg> = self.model.conversations.get(conv).map(|c| c.messages.iter().filter(|m| m.reply_to.as_deref() == Some(msg)).cloned().collect()).unwrap_or_default();
+        if replies.is_empty() {
+            list = list.child(div().text_color(t.muted).text_size(px(t.size - 2.)).child("No comments yet. Write @joma to ask it why, to find more, or to show less of something."));
+        }
+        let thinking = self.feed.as_ref().is_some_and(|a| a.thinking);
+        for m in replies {
+            let bare = crate::model::bare_uri(&m.author).to_owned();
+            let is_joma = !agent.is_empty() && bare == agent;
+            let who = if is_joma { "@joma".to_owned() } else { self.model.name_of(&m.author) };
+            let mut block = div().flex().flex_col().gap(px(2.)).text_size(px(t.size - 1.)).child(
+                div().flex().gap(px(6.)).child(div().font_weight(FontWeight::BOLD).text_color(if is_joma { t.magenta } else { t.bright }).child(who)).child(div().text_size(px(t.size - 3.)).text_color(t.muted).child(when(m.ts))),
+            );
+            match self.feed_ui.card(&m.id, &m.text).filter(|_| m.kind == MsgKind::Card) {
+                Some(card) if card.kind == Kind::Change => {
+                    let mut box_ = div().flex().flex_col().gap(px(2.)).p(px(S2)).border_1().border_color(t.magenta).text_size(px(t.size - 2.));
+                    box_ = box_.child(div().text_color(t.magenta).child(if card.summary == "undone" { "recipe: undone" } else { "recipe changed" }));
+                    for p in &card.plus {
+                        box_ = box_.child(div().text_color(t.green).child(format!("+ {p}")));
+                    }
+                    for p in &card.minus {
+                        box_ = box_.child(div().text_color(t.red).child(format!("− {p}")));
+                    }
+                    let mid = m.id.clone();
+                    let cv = conv.to_owned();
+                    if card.summary != "undone" {
+                        box_ = box_.child(div().flex().child(button(SharedString::from(format!("undo-{}", m.id)), G_UNDO, "undo", t, false).on_click(cx.listener(move |this, _, _, cx| {
+                            if let Err(e) = joma_jami::send_message(&this.model.account, &cv, "undo", &mid) {
+                                this.show_flash(format!("not sent: {e}"), cx);
+                            }
+                        }))));
+                    }
+                    block = block.child(box_);
+                }
+                Some(card) => {
+                    let it = Item { conv: conv.to_owned(), msg: m.id.clone(), ts: m.ts, card, reactions: m.reactions.clone(), comments: 0 };
+                    block = block.child(self.feed_card(t, &it, true, false, cx));
+                }
+                None => {
+                    // Links in an answer open in the browser.
+                    for (i, line) in m.text.lines().enumerate() {
+                        let url = line.split_whitespace().find(|w| w.starts_with("http")).map(str::to_owned);
+                        let l = div().id(SharedString::from(format!("tl-{}-{i}", m.id))).text_color(if url.is_some() { t.cyan } else { t.text }).child(line.to_owned());
+                        block = block.child(match url {
+                            Some(u) => l.cursor_pointer().hover(|d| d.text_color(t.accent)).on_click(cx.listener(move |this, _, _, cx| this.feed_open(&u, cx))).into_any_element(),
+                            None => l.into_any_element(),
+                        });
+                    }
+                }
+            }
+            list = list.child(block);
+        }
+        if thinking {
+            list = list.child(div().text_color(t.magenta).text_size(px(t.size - 2.)).child("@joma is thinking…"));
+        }
+        let (c2, m2) = (conv.to_owned(), msg.to_owned());
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(340.))
+            .border_l_1()
+            .border_color(t.hair)
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .h(px(44.))
+                    .pl(px(S3))
+                    .pr(px(CLOSE_W))
+                    .border_b_1()
+                    .border_color(t.hair)
+                    .child(div().flex_1().text_color(t.bright).font_weight(FontWeight::BOLD).child("Comments"))
+                    .child(button("thread-close", G_TIMES, "", t, false).on_click(cx.listener(move |this, _, window, cx| this.feed_thread(&c2, &m2, window, cx)))),
+            )
+            .child(list)
+            .child(div().flex_none().p(px(S2)).border_t_1().border_color(t.hair).child(self.input.clone()))
+            .into_any_element()
+    }
+
+    /// A channel's recipe on the right of its page.
+    fn recipe_panel(&self, t: &Theme, conv: &str, r: &Recipe, own: bool, cx: &mut Context<Self>) -> AnyElement {
+        let h = |name: &'static str| div().pt(px(S2)).text_size(px(t.size - 3.)).text_color(t.muted).child(name.to_uppercase());
+        let mut p = div().id("recipe").flex().flex_col().flex_none().w(px(340.)).gap(px(4.)).p(px(S3)).pr(px(CLOSE_W)).border_l_1().border_color(t.hair).overflow_y_scroll().text_size(px(t.size - 1.));
+        let c = conv.to_owned();
+        p = p.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(div().flex_1().text_color(t.bright).font_weight(FontWeight::BOLD).child("Recipe"))
+                .when(own, |d| d.child(button("recipe-edit", G_PENCIL, "edit", t, false).on_click(cx.listener(move |this, _, _, cx| this.feed_edit_recipe(&c, cx))))),
+        );
+        if !r.prompt.is_empty() {
+            p = p.child(h("about")).child(div().text_color(t.text).child(r.prompt.clone()));
+        }
+        if !r.looks_for.is_empty() {
+            p = p.child(h("looks for"));
+            for l in &r.looks_for {
+                p = p.child(div().text_color(t.bright).child(format!("· {l}")));
+            }
+        }
+        if !r.skips.is_empty() {
+            p = p.child(h("skips"));
+            for l in &r.skips {
+                p = p.child(div().text_color(t.text).child(format!("· {l}")));
+            }
+        }
+        p = p.child(h("sources"));
+        for s in &r.sources {
+            p = p.child(div().flex().items_center().gap(px(6.)).child(tag(t, &s.kind)).child(div().flex_1().min_w(px(0.)).truncate().text_color(t.text).child(if s.label.is_empty() { s.target.clone() } else { format!("{} · {}", s.label, s.target) })));
+        }
+        p = p.child(h("learned"));
+        if r.learned.is_empty() {
+            p = p.child(div().text_size(px(t.size - 2.)).text_color(t.muted).child("Nothing yet: 👍 and 👎 teach it after a few reactions."));
+        }
+        for (i, l) in r.learned.iter().enumerate() {
+            let c = conv.to_owned();
+            p = p.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .child(div().text_color(if l.plus { t.green } else { t.red }).child(if l.plus { "+" } else { "−" }))
+                    .child(div().flex_1().min_w(px(0.)).text_color(t.text).child(l.text.clone()))
+                    .child(div().text_size(px(t.size - 3.)).text_color(t.muted).child(l.cause.clone()))
+                    .when(own, |d| d.child(button(SharedString::from(format!("unlearn-{i}")), G_TIMES, "", t, false).on_click(cx.listener(move |this, _, _, cx| this.feed_unlearn(&c, i, cx))))),
+            );
+        }
+        p = p.child(h("schedule and limits")).child(div().text_color(t.text).child(format!(
+            "runs at {} · at most {} posts a run{} · @joma answers {}",
+            r.times.join(", "),
+            r.max_posts,
+            if r.include_old { " · old posts too" } else { "" },
+            if r.callers == "members" { "everyone here" } else { "only you" }
+        )));
+        if own {
+            let roles = self.feed.as_ref().map(|a| a.state.roles_for(conv)).unwrap_or_default();
+            p = p.child(h("models")).child(div().text_color(t.text).child(format!("scout {} · writer {} · chat {}", roles.scout, roles.writer, roles.chat)));
+            if let Some(a) = self.feed.as_ref() {
+                let today = crate::feed::usage_since(&a.owner, crate::feed::today_start());
+                let (n, i, o, cost) = crate::feed::totals(today.iter().filter(|u| u.channel == conv));
+                p = p.child(h("today")).child(div().text_color(t.text).child(format!("{n} model calls · {}k in, {}k out · ≈ ${cost:.2}", i / 1000, o / 1000)));
+            }
+        }
+        p.into_any_element()
+    }
+
+    /// The buttons on top of the @joma chat.
+    pub(super) fn joma_board(&self, t: &Theme, conv: &crate::model::Conversation, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.is_joma_chat(&conv.id) {
+            return None;
+        }
+        let a = self.feed.as_ref()?;
+        let n = a.state.channels.len();
+        let thinking = a.thinking || !a.busy.is_empty();
+        let model = a.state.roles.chat.clone();
+        let today = crate::feed::usage_since(&a.owner, crate::feed::today_start());
+        let (calls, _, _, cost) = crate::feed::totals(&today);
+        Some(
+            div()
+                .flex()
+                .flex_none()
+                .flex_wrap()
+                .items_center()
+                .gap(px(6.))
+                .px(px(S3))
+                .py(px(6.))
+                .bg(t.bar)
+                .border_b_1()
+                .border_color(t.hair)
+                .child(button("jb-new", G_PLUS, "new channel", t, true).on_click(cx.listener(|this, _, _, cx| { this.joma_say("new channel", "", cx); })))
+                .child(button("jb-ch", G_FEED, &format!("channels · {n}"), t, false).on_click(cx.listener(|this, _, window, cx| {
+                    this.feed_ui.channel = None;
+                    this.set_tab(Tab::Feed, window, cx)
+                })))
+                .child(button("jb-run", G_REFRESH, "run all now", t, false).on_click(cx.listener(|this, _, _, cx| { this.joma_say("run all now", "", cx); })))
+                .child(button("jb-usage", Mark::None, "usage", t, false).on_click(cx.listener(|this, _, _, cx| { this.joma_say("usage", "", cx); })))
+                .child(button("jb-model", G_ROBOT, &model, t, false).on_click(cx.listener(|this, _, _, cx| this.open_settings_at(7, cx))))
+                .child(div().flex_1())
+                .when(thinking, |d| d.child(div().text_size(px(t.size - 2.)).text_color(t.magenta).child("working…")))
+                .child(div().text_size(px(t.size - 3.)).text_color(t.muted).child(format!("today: {calls} calls · ≈ ${cost:.2}")))
+                .into_any_element(),
+        )
+    }
+
+    /// A card inside a chat: drafts with their buttons, changes, posts sent to a chat.
+    pub(super) fn chat_card(&self, t: &Theme, conv: &str, m: &crate::model::Msg, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let card: Card = self.feed_ui.card(&m.id, &m.text)?;
+        let width = self.bubble_max.max(260.);
+        let el = match card.kind {
+            Kind::Draft => {
+                let r = card.recipe.clone().unwrap_or_default();
+                let row = |k: &str, v: String| div().flex().gap(px(8.)).child(div().flex_none().w(px(84.)).text_color(t.muted).child(k.to_owned())).child(div().flex_1().min_w(px(0.)).text_color(t.text).child(v));
+                let sources = r.sources.iter().map(|s| format!("{} {}", s.kind, if s.label.is_empty() { &s.target } else { &s.label })).collect::<Vec<_>>().join(" · ");
+                let joma = self.is_joma_chat(conv);
+                let (m1, m2, m3) = (m.id.clone(), m.id.clone(), m.id.clone());
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .w(px(width))
+                    .p(px(10.))
+                    .bg(t.bar)
+                    .border_1()
+                    .border_color(t.magenta)
+                    .text_size(px(t.size - 1.))
+                    .when(!card.summary.is_empty(), |d| d.child(div().text_color(t.text).pb(px(4.)).child(card.summary.clone())))
+                    .child(div().text_color(t.magenta).text_size(px(t.size - 3.)).child("DRAFT CHANNEL"))
+                    .child(row("name", r.name.clone()))
+                    .when(!r.looks_for.is_empty(), |d| d.child(row("looks for", r.looks_for.join("; "))))
+                    .when(!r.skips.is_empty(), |d| d.child(row("skips", r.skips.join("; "))))
+                    .child(row("sources", sources))
+                    .child(row("when", format!("{} · at most {} posts a run", r.times.join(", "), r.max_posts)))
+                    .when(joma, |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .gap(px(6.))
+                                .pt(px(6.))
+                                .child(button(SharedString::from(format!("d-create-{}", m.id)), G_CHECK, "create", t, true).on_click(cx.listener(move |this, _, _, cx| { this.joma_say("create", &m1, cx); })))
+                                .child(button(SharedString::from(format!("d-edit-{}", m.id)), G_PENCIL, "change it", t, false).on_click(cx.listener(move |this, _, _, cx| this.reply_to(&m2, cx))))
+                                .child(button(SharedString::from(format!("d-try-{}", m.id)), G_REFRESH, "try once, don't post", t, false).on_click(cx.listener(move |this, _, _, cx| { this.joma_say("try", &m3, cx); }))),
+                        )
+                    })
+                    .into_any_element()
+            }
+            Kind::Change | Kind::Recipe => {
+                let mut b = div().flex().flex_col().gap(px(2.)).w(px(width)).p(px(8.)).border_1().border_color(t.magenta).text_size(px(t.size - 2.));
+                b = b.child(div().text_color(t.magenta).child(match card.kind {
+                    Kind::Recipe => format!("recipe of {}", card.channel),
+                    _ => format!("{}: recipe changed", card.channel),
+                }));
+                for p in &card.plus {
+                    b = b.child(div().text_color(t.green).child(format!("+ {p}")));
+                }
+                for p in &card.minus {
+                    b = b.child(div().text_color(t.red).child(format!("− {p}")));
+                }
+                b.into_any_element()
+            }
+            Kind::Post | Kind::Story => {
+                let it = Item { conv: conv.to_owned(), msg: m.id.clone(), ts: m.ts, card, reactions: m.reactions.clone(), comments: 0 };
+                div().w(px(width)).child(self.feed_card(t, &it, true, false, cx)).into_any_element()
+            }
+        };
+        Some(el)
+    }
+
+    /// Settings › @joma.
+    pub(super) fn settings_joma(&self, t: &Theme, cx: &mut Context<Self>) -> gpui::Div {
+        let mut page = div().flex().flex_col().gap(px(S2)).px(px(S2));
+        let Some(a) = self.feed.as_ref() else {
+            return page
+                .child(div().text_color(t.text).child("@joma runs your feed's channels on this computer: tell it what to follow, it posts what it finds. It thinks with Claude Code, installed and signed in here."))
+                .child(div().flex().child(button("joma-setup-s", G_PLUS, "set up @joma", t, true).on_click(cx.listener(|this, _, _, cx| this.setup_joma(cx)))));
+        };
+        let claude = crate::feed::llm::available();
+        page = page
+            .child(div().text_color(t.text).child(if self.joma_ready() { "@joma is ready: its chat is pinned in Chats, its channels are in Feed." } else { "@joma is being set up…" }))
+            .child(div().text_size(px(t.size - 2.)).text_color(if claude { t.muted } else { t.yellow }).child(if claude {
+                "Claude Code is installed here: @joma uses the account it is signed in with (runs count against its limits). Calls run with web search and web fetch only, no other tools, no MCP servers, nothing of yours."
+            } else {
+                "Claude Code (the claude command) is not found: install it and sign in, then @joma can think."
+            }))
+            .child(Self::heading(t, "models by role"));
+        for role in crate::feed::Role::ALL {
+            let cur = a.state.roles.get(role).to_owned();
+            let mut row = div().flex().items_center().gap(px(6.)).child(div().w(px(70.)).text_color(t.bright).child(role.name())).child(div().w(px(330.)).text_size(px(t.size - 2.)).text_color(t.muted).child(role.what()));
+            for m in crate::feed::MODELS {
+                row = row.child(button(SharedString::from(format!("model-{}-{m}", role.name())), Mark::None, m, t, cur == m).on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(a) = this.feed.as_mut() {
+                        a.set_model(role, m);
+                    }
+                    cx.notify()
+                })));
+            }
+            page = page.child(row);
+        }
+        page = page.child(Self::heading(t, "usage"));
+        let week = crate::feed::usage_since(&a.owner, crate::feed::today_start() - 6 * 86_400);
+        let today_start = crate::feed::today_start();
+        let line = |label: String, f: &dyn Fn(&crate::feed::Usage) -> bool| {
+            let (n, i, o, c) = crate::feed::totals(week.iter().filter(|u| u.at >= today_start && f(u)));
+            let (wn, _, _, wc) = crate::feed::totals(week.iter().filter(|u| f(u)));
+            div()
+                .flex()
+                .gap(px(8.))
+                .text_size(px(t.size - 1.))
+                .child(div().w(px(180.)).truncate().text_color(t.text).child(label))
+                .child(div().w(px(250.)).whitespace_nowrap().text_color(t.muted).child(format!("today {n} · {}k/{}k tokens · ${c:.2}", i / 1000, o / 1000)))
+                .child(div().whitespace_nowrap().text_color(t.muted).child(format!("7 days {wn} · ${wc:.2}")))
+        };
+        page = page.child(line("all".into(), &|_| true));
+        for ch in &a.state.channels {
+            let id = ch.id.clone();
+            page = page.child(line(ch.recipe.name.clone(), &move |u| u.channel == id));
+        }
+        page = page.child(line("chat and comments".into(), &|u| u.channel == "chat"));
+        for m in crate::feed::MODELS {
+            page = page.child(line(format!("model {m}"), &move |u| u.model.contains(m)));
+        }
+        page.child(div().text_size(px(t.size - 2.)).text_color(t.muted).child("Costs are at list prices; on a Claude subscription they count against its limits instead."))
+    }
+}

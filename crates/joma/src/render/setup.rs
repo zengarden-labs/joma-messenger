@@ -42,7 +42,7 @@ impl Joma {
             }))
     }
 
-    fn heading(t: &Theme, text: &str) -> gpui::Div {
+    pub(super) fn heading(t: &Theme, text: &str) -> gpui::Div {
         div().pt(px(S2)).text_size(px(t.size - 2.5)).text_color(t.muted).child(text.to_uppercase())
     }
 

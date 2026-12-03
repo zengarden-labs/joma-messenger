@@ -77,10 +77,15 @@ impl Joma {
                     .items_center()
                     .gap(px(2.))
                     .child(item(1, Tab::Chats, G_COMMENT, "chats", (unread > 0).then(|| unread.min(99).to_string()), false))
-                    .child(item(2, Tab::Contacts, G_USERS, "contacts", None, live))
-                    .child(item(3, Tab::Files, G_FOLDER, "files", (!self.sync.store.offers.is_empty()).then(|| self.sync.store.offers.len().to_string()), false))
+                    .child({
+                        // The feed (discussion 2026-12-03-feed): new posts of the channels that are on.
+                        let n = self.feed_unread();
+                        item(2, Tab::Feed, G_FEED, "feed", (n > 0).then(|| n.min(99).to_string()), self.feed.as_ref().is_some_and(|a| a.thinking || !a.busy.is_empty()))
+                    })
+                    .child(item(3, Tab::Contacts, G_USERS, "contacts", None, live))
+                    .child(item(4, Tab::Files, G_FOLDER, "files", (!self.sync.store.offers.is_empty()).then(|| self.sync.store.offers.len().to_string()), false))
                     .child(
-                        small("strip-settings", G_COG, self.settings.is_some() || self.tab.in_settings(), "settings · Ctrl+4".into())
+                        small("strip-settings", G_COG, self.settings.is_some() || self.tab.in_settings(), "settings · Ctrl+5".into())
                             .when(self.device_op.is_some(), |d| d.relative().child(div().absolute().top(px(6.)).right(px(6.)).size(px(6.)).rounded_full().bg(t.green)))
                             .on_click(cx.listener(|this, _, _, cx| this.open_settings(cx))),
                     ),

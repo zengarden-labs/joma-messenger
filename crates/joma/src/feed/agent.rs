@@ -110,10 +110,6 @@ impl Agent {
         !self.state.chat.is_empty()
     }
 
-    pub fn is_channel(&self, conversation: &str) -> bool {
-        self.state.channel(conversation).is_some()
-    }
-
     /// Every minute and after events: finish setting up, start due runs.
     pub fn tick(&mut self) {
         let agent = self.state.agent.clone();
@@ -202,6 +198,7 @@ impl Agent {
                 false
             }
             Event::MessageReceived { account, conversation, message } if *account == agent => {
+                tracing::info!(conversation = %conversation, author = %bare_uri(message.author()), kind = %message.kind, text = %message.text().chars().take(60).collect::<String>(), "@joma received");
                 self.remember(conversation, message);
                 self.received(conversation, message);
                 true
@@ -316,6 +313,9 @@ impl Agent {
                 return self.say(&if list.is_empty() { "No channels yet.".to_owned() } else { list });
             }
             "usage" | "usage today" => return self.say(&self.usage_text()),
+            "new channel" => {
+                return self.say("What should the channel follow? A topic, subreddits (r/…), YouTube channels, blogs, GitHub projects, Hacker News searches. Say how often too (three times a day if you don't mind).");
+            }
             _ => {}
         }
         if !llm::available() {
@@ -456,7 +456,8 @@ impl Agent {
         };
         let mut infos = joma_jami::Details::new();
         infos.insert("title".into(), recipe.name.clone());
-        infos.insert("description".into(), format!("{CHANNEL_DESC} · {}", recipe.prompt.chars().take(120).collect::<String>()));
+        // Followers see whose channel it is (they cannot tell @joma from its owner).
+        infos.insert("description".into(), format!("{CHANNEL_DESC} · {} · {}", self.state.owner_uri, recipe.prompt.chars().take(120).collect::<String>()));
         let _ = joma_jami::update_conversation_infos(&agent, &conv, &infos);
         let _ = joma_jami::add_member(&agent, &conv, &self.state.owner_uri);
         self.state.channels.push(Channel { id: conv.clone(), recipe: recipe.clone(), on: true, history: vec![], last_run: 0 });
@@ -517,7 +518,8 @@ impl Agent {
             u.channel = if dry.is_some() { "chat".into() } else { channel.to_owned() };
             super::log_usage(&self.owner, &u);
         }
-        let cost: f64 = out.usage.iter().map(|u| u.cost).sum();
+        // An empty sum of f64 is -0.0.
+        let cost: f64 = out.usage.iter().map(|u| u.cost).sum::<f64>() + 0.0;
         if let Some(to) = dry {
             let chat = self.state.chat.clone();
             let mut text = format!("Tried once: {} new items, {} would be posted (≈ ${cost:.3}).", out.found, out.cards.len());
@@ -539,6 +541,10 @@ impl Agent {
             let text = card.encode();
             self.post(channel, &text, "");
         }
+        // A run that found nothing says nothing (three runs a day would fill the chat).
+        if out.cards.is_empty() && out.errors.is_empty() && out.found == 0 {
+            return;
+        }
         let mut report = format!("{name}: {} new, {} posted (≈ ${cost:.3}).", out.found, out.cards.len());
         if let Some(top) = out.cards.first() {
             report += &format!(" Top: “{}”.", top.title);
@@ -547,6 +553,14 @@ impl Agent {
             report += &format!("\n⚠ {e}");
         }
         self.say(&report);
+    }
+
+    /// Let a contact follow a channel: @joma invites them into its conversation.
+    pub fn invite(&mut self, id: &str, uri: &str) -> Result<()> {
+        if self.state.channel(id).is_none() {
+            bail!("not a channel of yours");
+        }
+        joma_jami::add_member(&self.state.agent, id, bare_uri(uri))
     }
 
     pub fn set_on(&mut self, id: &str, on: bool) {
@@ -569,6 +583,13 @@ impl Agent {
     /// A new recipe for a channel: kept, posted into the channel with what changed.
     pub fn set_recipe(&mut self, id: &str, new: Recipe, reply_to: &str) {
         let Some(c) = self.state.channel_mut(id) else { return };
+        let mut new = new;
+        for v in [&mut new.looks_for, &mut new.skips] {
+            let mut seen = HashSet::new();
+            v.retain(|x| seen.insert(x.trim().to_lowercase()));
+        }
+        let mut seen = HashSet::new();
+        new.sources.retain(|x| seen.insert((x.kind.clone(), x.target.trim().to_lowercase())));
         let old = c.recipe.clone();
         if old == new {
             return;
@@ -580,6 +601,9 @@ impl Agent {
         c.recipe = new.clone();
         self.save();
         let (plus, minus) = old.diff(&new);
+        if plus.is_empty() && minus.is_empty() {
+            return;
+        }
         let change = Card { kind: Kind::Change, title: new.name.clone(), channel: new.name.clone(), plus, minus, recipe: Some(new.clone()), ..Default::default() };
         self.post(id, &change.encode(), reply_to);
     }
@@ -632,7 +656,7 @@ impl Agent {
         }
         let v = match value {
             Ok(v) => v,
-            Err(e) => return self.post(channel, &format!("I could not answer: {e:#}"), to),
+            Err(e) => return self.post(channel, &format!("I could not answer: {e:#}"), card),
         };
         let mut answer = v["answer"].as_str().unwrap_or("").to_owned();
         for s in v["sources"].as_array().into_iter().flatten().take(5) {
@@ -640,8 +664,10 @@ impl Agent {
                 answer += &format!("\n· {} {u}", s["title"].as_str().unwrap_or(""));
             }
         }
+        // In the card's thread, where the question is.
+        let _ = to;
         if !answer.trim().is_empty() {
-            self.post(channel, &format!("@joma: {answer}"), to);
+            self.post(channel, &format!("@joma: {answer}"), card);
         }
         let strings = |k: &str| -> Vec<String> { v[k].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_owned)).filter(|s| !s.is_empty()).collect() };
         let (more, less) = (strings("more_of"), strings("less_of"));

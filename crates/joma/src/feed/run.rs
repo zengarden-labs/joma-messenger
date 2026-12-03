@@ -53,13 +53,22 @@ fn liked(feedback: &[Feedback]) -> String {
     s
 }
 
-/// Everything the sources have that `seen` does not know, newest first.
-pub fn collect(recipe: &Recipe, seen: &dyn Fn(&str) -> bool, errors: &mut Vec<String>) -> Vec<Item> {
+/// Everything the sources have that `seen` does not know, newest first. Sources that
+/// refuse to be read (Reddit does, from some places, without its API key) become web
+/// searches for the scout, in `searches`.
+pub fn collect(recipe: &Recipe, seen: &dyn Fn(&str) -> bool, errors: &mut Vec<String>, searches: &mut Vec<String>) -> Vec<Item> {
     let mut items: Vec<Item> = vec![];
     let fresh = super::now() - FRESH_DAYS * 86_400;
     for s in recipe.sources.iter().filter(|s| s.kind != "web") {
         match sources::collect(s) {
             Ok(v) => items.extend(v),
+            Err(_) if s.kind == "reddit" => {
+                let sub = s.target.trim().trim_start_matches("r/");
+                searches.push(match sub.strip_prefix("search:") {
+                    Some(q) => format!("reddit {q}"),
+                    None => format!("recent threads on reddit.com/r/{sub} about {}", recipe.looks_for.join(", ")),
+                });
+            }
             Err(e) => errors.push(format!("{} {}: {e:#}", s.kind, s.target)),
         }
     }
@@ -71,11 +80,12 @@ pub fn collect(recipe: &Recipe, seen: &dyn Fn(&str) -> bool, errors: &mut Vec<St
     items
 }
 
-/// The scout searches the web for the recipe's `web` sources (or a `topic`).
-fn web_search(recipe: &Recipe, roles: &Roles, topic: Option<&str>, seen: &dyn Fn(&str) -> bool, out: &mut RunOut) -> Vec<Item> {
+/// The scout searches the web for the recipe's `web` sources and `extra` queries (or a
+/// `topic`).
+fn web_search(recipe: &Recipe, roles: &Roles, topic: Option<&str>, extra: &[String], seen: &dyn Fn(&str) -> bool, out: &mut RunOut) -> Vec<Item> {
     let queries: Vec<String> = match topic {
         Some(t) => vec![t.to_owned()],
-        None => recipe.sources.iter().filter(|s| s.kind == "web").map(|s| s.target.clone()).collect(),
+        None => recipe.sources.iter().filter(|s| s.kind == "web").map(|s| s.target.clone()).chain(extra.iter().cloned()).collect(),
     };
     if queries.is_empty() {
         return vec![];
@@ -101,7 +111,16 @@ fn web_search(recipe: &Recipe, roles: &Roles, topic: Option<&str>, seen: &dyn Fn
                     (!seen(&url) && url.starts_with("http")).then(|| Item {
                         title: v["title"].as_str().unwrap_or_default().to_owned(),
                         snippet: v["snippet"].as_str().unwrap_or_default().to_owned(),
-                        source: Source { kind: if url.contains("youtube.com") || url.contains("youtu.be") { "youtube".into() } else { "web".into() }, name: v["site"].as_str().unwrap_or_default().to_owned() },
+                        source: Source {
+                            kind: if url.contains("youtube.com") || url.contains("youtu.be") {
+                                "youtube".into()
+                            } else if url.contains("reddit.com") {
+                                "reddit".into()
+                            } else {
+                                "web".into()
+                            },
+                            name: v["site"].as_str().unwrap_or_default().to_owned(),
+                        },
                         url,
                         ..Default::default()
                     })
@@ -236,8 +255,9 @@ fn add_images(cards: &mut [Card]) {
 /// A scheduled run (or `run now`): new items from the sources, scored, written.
 pub fn run(recipe: &Recipe, roles: &Roles, seen: &dyn Fn(&str) -> bool, feedback: &[Feedback]) -> RunOut {
     let mut out = RunOut::default();
-    let mut items = collect(recipe, seen, &mut out.errors);
-    let web = web_search(recipe, roles, None, seen, &mut out);
+    let mut searches = vec![];
+    let mut items = collect(recipe, seen, &mut out.errors, &mut searches);
+    let web = web_search(recipe, roles, None, &searches, seen, &mut out);
     items.extend(web);
     out.found = items.len();
     out.seen = items.iter().map(|i| i.url.clone()).collect();
@@ -251,7 +271,7 @@ pub fn run(recipe: &Recipe, roles: &Roles, seen: &dyn Fn(&str) -> bool, feedback
 /// "Find more on this": a web search on the topic, written as cards marked asked.
 pub fn more(recipe: &Recipe, roles: &Roles, topic: &str, seen: &dyn Fn(&str) -> bool) -> RunOut {
     let mut out = RunOut::default();
-    let items = web_search(recipe, roles, Some(topic), seen, &mut out);
+    let items = web_search(recipe, roles, Some(topic), &[], seen, &mut out);
     out.found = items.len();
     out.seen = items.iter().map(|i| i.url.clone()).collect();
     let mut r = recipe.clone();

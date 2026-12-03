@@ -35,7 +35,7 @@ impl Joma {
         let content = match v.section {
             5 => page.child(title("Accounts")).child(self.settings_accounts(t, &v, cx)),
             6 => page.child(title("Devices")).child(self.settings_devices(t, &v, cx)),
-            7 => page.child(title("Agents")).child(self.settings_agents(t, &v, cx)),
+            7 => page.child(title("@joma")).child(self.settings_joma(t, cx)),
             1 => page
                 .child(title("Audio"))
                 .child(row(label("microphone"), chips(t, cx, "ain", devices(&v.inputs), &idx(1), |j, x, cx| j.set_audio("input", x.parse().unwrap_or(0), cx))))
@@ -206,7 +206,7 @@ impl Joma {
                                 .flex_col()
                                 .child(nav_item(5, G_USER_CIRCLE, "accounts"))
                                 .child(nav_item(6, G_LAPTOP, "devices"))
-                                .child(nav_item(7, G_ROBOT, "agents"))
+                                .child(nav_item(7, G_FEED, "@joma"))
                                 .child(div().h(px(1.)).mx(px(S2)).my(px(S1)).bg(t.hair))
                                 .child(nav_item(1, G_MIC, "audio"))
                                 .child(nav_item(2, G_VIDEO, "video"))

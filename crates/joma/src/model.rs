@@ -74,6 +74,9 @@ pub enum MsgKind {
     /// A file or folder added to a folder shared with the conversation (a text message
     /// starting with [`NOTICE`], so the Jami app shows it as text): a coloured line.
     Notice,
+    /// A card of the feed (a post, a story, a draft, a recipe change): words for other
+    /// apps, then the card as JSON (`crate::feed::MARK`).
+    Card,
 }
 
 /// How a notice about a conversation's folders starts: `📁 added folder Trip plans`,
@@ -109,7 +112,13 @@ impl Msg {
                 if m.body.get("react-to").is_some_and(|r| !r.is_empty()) {
                     return None;
                 }
-                let kind = if text.starts_with(NOTICE) { MsgKind::Notice } else { MsgKind::Text };
+                let kind = if text.starts_with(NOTICE) {
+                    MsgKind::Notice
+                } else if crate::feed::is_card(text) {
+                    MsgKind::Card
+                } else {
+                    MsgKind::Text
+                };
                 (text.to_owned(), kind)
             }
             "application/call-history+json" => {
@@ -182,6 +191,9 @@ pub struct Conversation {
     pub composing: bool,
     /// The newest message was loaded (the history may be partial before it).
     pub loaded: bool,
+    /// The conversation's description; a feed channel's starts with
+    /// [`crate::feed::agent::CHANNEL_DESC`].
+    pub description: String,
 }
 
 impl Conversation {
@@ -191,6 +203,16 @@ impl Conversation {
 
     pub fn last_ts(&self) -> i64 {
         self.last().map(|m| m.ts).unwrap_or(0)
+    }
+
+    /// A channel of the feed: shown in the Feed tab, not in Chats.
+    pub fn is_channel(&self) -> bool {
+        self.description.starts_with(crate::feed::agent::CHANNEL_DESC)
+    }
+
+    /// A channel's owner, as its description names them.
+    pub fn channel_owner(&self) -> Option<&str> {
+        self.description.split(" · ").nth(1).filter(|u| u.len() == 40 && u.chars().all(|c| c.is_ascii_hexdigit()))
     }
 
     /// Add or replace messages, keeping time order. Returns how many were new.
@@ -479,6 +501,7 @@ impl Model {
         c.peers = peers;
         c.title = title;
         c.own_title = infos.get("title").is_some_and(|t| !t.is_empty());
+        c.description = infos.get("description").cloned().unwrap_or_default();
         c.request = request;
     }
 
@@ -502,7 +525,8 @@ impl Model {
     /// message wins.
     pub fn conversation_with(&self, peer: &str) -> Option<&Conversation> {
         let peer = bare_uri(peer);
-        self.conversations.values().filter(|c| c.peers.len() == 1 && c.peers[0] == peer).max_by_key(|c| {
+        // A feed channel has one other member too (@joma), but it is not a chat with it.
+        self.conversations.values().filter(|c| c.peers.len() == 1 && c.peers[0] == peer && !c.is_channel()).max_by_key(|c| {
             let said = c.messages.iter().rev().find(|m| m.kind == MsgKind::Text).map_or(0, |m| m.ts);
             (!c.request, said, c.last_ts(), c.id.clone())
         })
@@ -510,7 +534,7 @@ impl Model {
 
     /// A one-to-one conversation shadowed by another with the same peer.
     pub fn is_duplicate(&self, c: &Conversation) -> bool {
-        c.peers.len() == 1 && self.conversation_with(&c.peers[0]).is_some_and(|b| b.id != c.id)
+        c.peers.len() == 1 && !c.is_channel() && self.conversation_with(&c.peers[0]).is_some_and(|b| b.id != c.id)
     }
 
     /// Find a conversation by id, title or a member's name or URI.
@@ -522,7 +546,7 @@ impl Model {
         self.conversations.values().find(|c| {
             !self.is_duplicate(c)
                 && (c.title.to_lowercase() == q
-                    || c.peers.iter().any(|p| p == bare_uri(query) || self.name_of(p).to_lowercase() == q))
+                    || !c.is_channel() && c.peers.iter().any(|p| p == bare_uri(query) || self.name_of(p).to_lowercase() == q))
         })
     }
 
@@ -744,6 +768,20 @@ mod tests {
         let mut m = Model { account: "acc".into(), me: "me".into(), ..Default::default() };
         m.set_conversation("c1", &Details::new(), &[[("uri".to_string(), "bob".to_string())].into()], false);
         m
+    }
+
+    #[test]
+    fn a_channel_is_not_a_second_chat() {
+        let mut m = Model { me: "me".into(), ..Default::default() };
+        let chat = Conversation { id: "chat".into(), peers: vec!["joma".into()], ..Default::default() };
+        let channel = Conversation { id: "ch".into(), title: "Rust".into(), peers: vec!["joma".into()], description: "joma channel · rust".into(), ..Default::default() };
+        m.conversations.insert(chat.id.clone(), chat);
+        m.conversations.insert(channel.id.clone(), channel);
+        assert_eq!(m.conversation_with("joma").map(|c| c.id.as_str()), Some("chat"));
+        assert!(!m.is_duplicate(&m.conversations["chat"]));
+        assert!(!m.is_duplicate(&m.conversations["ch"]));
+        assert_eq!(m.resolve("joma").map(|c| c.id.as_str()), Some("chat"));
+        assert_eq!(m.resolve("rust").map(|c| c.id.as_str()), Some("ch"));
     }
 
     #[test]

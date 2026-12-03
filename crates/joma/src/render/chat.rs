@@ -581,6 +581,14 @@ impl Joma {
                 list = list.child(block);
                 continue;
             }
+            // A card of the feed (@joma's drafts and reports, a post someone sent).
+            if m.kind == MsgKind::Card {
+                if let Some(card) = self.chat_card(t, &conv.id, m, cx) {
+                    let who_line = div().text_size(px(t.size - 3.)).text_color(t.muted).child(format!("{who} · {hm}"));
+                    list = list.child(div().flex().flex_col().gap(px(2.)).py(px(4.)).when(me, |d| d.items_end()).child(who_line).child(card));
+                    continue;
+                }
+            }
             if !bubbled {
                 list = list.child(div().flex().justify_center().py(px(3.)).text_size(px(t.size - 2.)).text_color(t.muted).child(format!("{who} · {} · {hm}", m.text)));
                 continue;
@@ -923,6 +931,7 @@ impl Joma {
                 d.drag_over::<ExternalPaths>(move |s, _, _, _| s.bg(accent_bg)).on_drop(cx.listener(|this, paths: &ExternalPaths, _, cx| this.attach(paths.paths().to_vec(), cx)))
             })
             .child(header)
+            .children(self.joma_board(t, &conv, cx))
             .children(self.github_moved(t, &conv, cx))
             .children(self.share_offer_card(t, &conv, cx))
             .when_some(call_panel, |d, p| d.child(p))

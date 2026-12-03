@@ -74,6 +74,15 @@
   transcription automatic, superwhisper when it works offline. (User, 2026-11-27:
   "stile dell'app Android … play embedded … stile telegram … sottotitoli".)
 
+- D-27 The feed (discussion 2026-12-03-feed): one agent, @joma, with its own Jami account
+  per owner on the desktop, pinned in Chats with a board of buttons; channels are
+  conversations @joma starts with its owner; cards are text messages with a JSON last
+  line; the algorithm is the recipe (prompt plus structured fields, models by role,
+  learned lines from reactions, undo). Models through Claude Code headless (`claude -p`,
+  a model per call), not ACP. Feed is the second tab, icon C. (User, 2026-12-03.)
+- D-28 Reddit without its API key is refused from some places: those sources become web
+  searches; Joma does not pose as a browser. (2026-12-03.)
+
 ## Decided
 
 - D-1 Joma is a Jami client: libjami in process, same data as the Jami app, one at a time.

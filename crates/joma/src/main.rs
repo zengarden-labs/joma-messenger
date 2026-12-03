@@ -119,6 +119,21 @@ const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); -
        joma files add <to> <file>
                                  put a file in your synced folder of a conversation,
                                  without a message (needs sync on)
+       joma feed [--json]        the feed's channels (yours and followed), on or off
+       joma feed setup           set up @joma, the agent that runs your channels
+       joma feed posts [channel] [-n N] [--json]
+                                 the newest posts (all channels that are on, or one)
+       joma feed say <text>      write to @joma (\"new channel\", \"run all now\", anything)
+       joma feed run <channel|all>
+                                 run a channel now
+       joma feed on|off <channel>
+       joma feed comment <post-id> <text>
+                                 comment on a post (write @joma to ask it)
+       joma feed react <post-id> <emoji>
+       joma feed usage [--json]  model calls and their cost, today and over 7 days
+       joma feed model <scout|writer|chat> <haiku|sonnet|opus>
+       joma feed invite <channel> <contact>
+                                 let a contact follow one of your channels
        joma transcribe <to> [n]  transcribe the newest (or nth newest) voice or video
                                  message of a conversation now
        joma transcription [self|all|off|send|nosend] [--json]
@@ -305,6 +320,40 @@ fn cli(args: &[String]) -> Option<i32> {
                 Some(r @ ("self" | "all" | "off" | "send" | "nosend")) => Request::Transcription { what: "role".into(), arg: Some(r.into()), n: 0, json },
                 _ => {
                     eprintln!("joma transcription [self|all|off|send|nosend] [--json]");
+                    return Some(2);
+                }
+            }
+        }
+        Some("feed") => {
+            let json = args.iter().any(|a| a == "--json");
+            let rest: Vec<String> = args[1..].iter().filter(|a| *a != "--json").cloned().collect();
+            let joined = |from: usize| (rest.len() > from).then(|| rest[from..].join(" "));
+            match rest.first().map(String::as_str) {
+                None | Some("channels") => Request::Feed { what: "channels".into(), arg: None, text: None, json },
+                Some("setup") => Request::Feed { what: "setup".into(), arg: None, text: None, json },
+                Some("usage") => Request::Feed { what: "usage".into(), arg: None, text: None, json },
+                Some("posts") => {
+                    let mut n = None;
+                    let mut ch = vec![];
+                    let mut i = 1;
+                    while i < rest.len() {
+                        if rest[i] == "-n" {
+                            n = rest.get(i + 1).cloned();
+                            i += 2;
+                        } else {
+                            ch.push(rest[i].clone());
+                            i += 1;
+                        }
+                    }
+                    Request::Feed { what: "posts".into(), arg: (!ch.is_empty()).then(|| ch.join(" ")), text: n, json }
+                }
+                Some("say") if rest.len() >= 2 => Request::Feed { what: "say".into(), arg: None, text: joined(1), json },
+                Some(w @ ("run" | "on" | "off")) if rest.len() >= 2 => Request::Feed { what: w.into(), arg: joined(1), text: None, json },
+                Some(w @ ("comment" | "react")) if rest.len() >= 3 => Request::Feed { what: w.into(), arg: Some(rest[1].clone()), text: joined(2), json },
+                Some("model") if rest.len() == 3 => Request::Feed { what: "model".into(), arg: Some(rest[1].clone()), text: Some(rest[2].clone()), json },
+                Some("invite") if rest.len() == 3 => Request::Feed { what: "invite".into(), arg: Some(rest[1].clone()), text: Some(rest[2].clone()), json },
+                _ => {
+                    eprintln!("{USAGE}");
                     return Some(2);
                 }
             }
@@ -538,12 +587,13 @@ fn main() {
             KeyBinding::new("ctrl--", ZoomOut, None),
             KeyBinding::new("ctrl-0", ZoomFit, None),
             KeyBinding::new("ctrl-1", TabChats, None),
-            KeyBinding::new("ctrl-2", TabContacts, None),
-            KeyBinding::new("ctrl-3", TabFiles, None),
-            KeyBinding::new("ctrl-4", TabSettings, None),
-            KeyBinding::new("ctrl-5", TabAccounts, None),
-            KeyBinding::new("ctrl-6", TabDevices, None),
-            KeyBinding::new("ctrl-7", TabAgents, None),
+            KeyBinding::new("ctrl-2", TabFeed, None),
+            KeyBinding::new("ctrl-3", TabContacts, None),
+            KeyBinding::new("ctrl-4", TabFiles, None),
+            KeyBinding::new("ctrl-5", TabSettings, None),
+            KeyBinding::new("ctrl-6", TabAccounts, None),
+            KeyBinding::new("ctrl-7", TabDevices, None),
+            KeyBinding::new("ctrl-8", TabAgents, None),
             KeyBinding::new("ctrl-enter", AcceptRequest, None),
             KeyBinding::new("ctrl-backspace", DeclineRequest, None),
             KeyBinding::new("ctrl-.", ToggleQuick, None),
