@@ -30,6 +30,9 @@ beyond the defaults untested. Swift plugins with a `Package.swift` work; linking
 static C++ library (libjami) into a plugin is not described there and is the first thing to
 prove.
 
+Mock-up of the phone app (chats, conversation, feed, comments) with fonts and themes to
+compare, and five proposals on the look: [Joma Phone Look](https://claude.ai/artifact/StsoW3QQawZECgvgsCUXNh).
+
 **The architecture**
 
 # 1. Flutter for the screens of both phones
