@@ -108,14 +108,17 @@ growing new screens; its native parts move into the plugins of question 3. The a
 
 - [ ] A:
 
-# 7. First step: prove the risky parts
+# 7. First step: the same libjami, assembled by Flutter
 
-Before any screen: a Flutter app that starts libjami **through the Rust crates** on the
-Android emulator and on the iPhone, restores an account from the GitHub backup and shows
-the chat list with one text message sent and received. It answers the two open questions:
-whether libjami (static, with all its contribs) links into the iOS app through a plugin on the
-Linux route, and whether flutter_rust_bridge builds there. If iOS fails, the fallback is
-keeping SwiftUI on iOS over the same Rust crates (UniFFI) until it works.
+libjami on the iPhone is solved: Diego's `ios/build.sh` builds it on Linux and his app links
+it (`ios/app/Package.swift`, the `JamiBridge` target) and runs messages, calls and video.
+The Flutter app reuses all of it: the same libraries and the same bridge, as a Flutter
+plugin (a Swift package). The only new step is who assembles the app: omarchy-apple-dev's
+Flutter script instead of xtool. If it does not take the bridge's linker flags
+(`unsafeFlags`) as they are, libjami goes in as an XCFramework, the standard way.
+First step: a Flutter app that starts libjami through the Rust crates on the emulator and
+the iPhone, restores an account from the GitHub backup and shows the chat list with one
+text message sent and received.
 
 - [ ] A:
 
