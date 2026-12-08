@@ -14,8 +14,8 @@ use anyhow::{bail, Result};
 use joma_jami::{Event, SwarmMessage};
 use serde_json::{json, Value};
 
-use super::run::{self, RunOut};
-use super::{llm, Card, Channel, Feedback, Kind, Recipe, Role, SourceSpec, State, Usage};
+use super::run::{self, Brief, Researched, RunOut, Update};
+use super::{llm, story, Card, Channel, Feedback, Kind, Recipe, Role, SourceSpec, State, Story, Usage};
 use crate::model::bare_uri;
 
 /// What a thread finished.
@@ -35,6 +35,12 @@ pub enum Done {
     Learned { channel: String, lines: Vec<super::Learned>, usage: Vec<Usage> },
     /// More found on a topic someone asked about.
     More { channel: String, out: RunOut },
+    /// A question or a topic researched into a story.
+    Researched { question: String, origin: String, every: String, res: Researched },
+    /// A followed story looked at again.
+    Refreshed { story: String, update: Option<Update>, usage: Vec<Usage>, error: Option<String> },
+    /// A channel's week as a story.
+    Digest { channel: String, card: Option<Card>, usage: Vec<Usage>, error: Option<String> },
 }
 
 pub type Tx = std::sync::Arc<dyn Fn(Done) + Send + Sync>;
@@ -63,6 +69,11 @@ pub struct Agent {
     loaded: bool,
     /// The newest draft @joma posted in the chat (its message id).
     last_draft: Option<String>,
+    /// Research asked in the chat, waiting for "go" (its cost was shown): (question,
+    /// origin).
+    pending: Option<(String, String)>,
+    /// Stories being researched or looked at again.
+    pub researching: HashSet<String>,
     tx: Tx,
     /// The last problem, for the UI.
     pub error: Option<String>,
@@ -96,6 +107,8 @@ impl Agent {
             contact_asked: false,
             loaded: false,
             last_draft: None,
+            pending: None,
+            researching: HashSet::new(),
             tx,
             error: None,
         }
@@ -214,6 +227,49 @@ impl Agent {
         for id in due {
             self.run(&id, None);
         }
+        // A channel's week (or month), once it has run in that time.
+        let digests: Vec<String> = self
+            .state
+            .channels
+            .iter()
+            .filter(|c| c.on && c.last_run > 0 && !self.busy.contains(&c.id))
+            .filter(|c| {
+                let days = match c.recipe.digest.as_str() {
+                    "week" => 7,
+                    "month" => 30,
+                    _ => return false,
+                };
+                let last = self.state.digests.get(&c.id).copied().unwrap_or(0);
+                // The first one a period after the channel was first digested or made.
+                if last == 0 {
+                    return false;
+                }
+                now - last >= days * 86_400
+            })
+            .map(|c| c.id.clone())
+            .collect();
+        for id in digests {
+            self.digest(&id);
+        }
+        for c in self.state.channels.clone() {
+            self.state.digests.entry(c.id.clone()).or_insert(now);
+        }
+        // Followed topics and research looked at again.
+        let refresh: Vec<String> = self
+            .state
+            .stories
+            .iter()
+            .filter(|s| !s.card.archived && !self.researching.contains(&s.card.story))
+            .filter(|s| match s.every.as_str() {
+                "week" => now - s.card.updated >= 7 * 86_400,
+                "month" => now - s.card.updated >= 30 * 86_400,
+                _ => false,
+            })
+            .map(|s| s.card.story.clone())
+            .collect();
+        for id in refresh.into_iter().take(2) {
+            self.refresh_story(&id);
+        }
     }
 
     /// The owner's account side: accept what @joma sends (its contact request, channels).
@@ -251,8 +307,15 @@ impl Agent {
                     return false;
                 }
                 if let Some((_, card)) = self.cards.get(message) {
-                    let fb = Feedback { title: card.title.clone(), emoji: reaction.get("body").cloned().unwrap_or_default(), at: super::now() };
-                    self.state.feedback.entry(conversation.clone()).or_default().push(fb);
+                    let emoji = reaction.get("body").cloned().unwrap_or_default();
+                    if emoji == super::OUTDATED {
+                        // "Mark as outdated" on an undated card: counted, to see how many
+                        // undated items are old (question 1).
+                        self.state.undated.entry(conversation.clone()).or_default().outdated += 1;
+                    } else {
+                        let fb = Feedback { title: card.title.clone(), emoji, at: super::now() };
+                        self.state.feedback.entry(conversation.clone()).or_default().push(fb);
+                    }
                     self.save();
                 }
                 false
@@ -298,6 +361,13 @@ impl Agent {
                 if let (Kind::Draft, Some(r)) = (c.kind, c.recipe.clone()) {
                     self.state.drafts.entry(m.id.clone()).or_insert(r);
                     self.last_draft = Some(m.id.clone());
+                }
+                if c.is_story() {
+                    if let Some(s) = self.state.story_mut(&c.story) {
+                        if !s.msgs.contains(&m.id) {
+                            s.msgs.push(m.id.clone());
+                        }
+                    }
                 }
                 self.cards.insert(m.id.clone(), (conversation.to_owned(), c));
             }
@@ -385,10 +455,42 @@ impl Agent {
                 return self.say(&if list.is_empty() { "No channels yet.".to_owned() } else { list });
             }
             "usage" | "usage today" => return self.say(&self.usage_text()),
+            "stories" => return self.say(&self.story_list()),
+            "go" | "go ahead" | "start" if self.pending.is_some() => {
+                let (q, origin) = self.pending.take().unwrap_or_default();
+                let every = if origin == "topic" { "week" } else { "off" };
+                return self.research(&q, &origin, every);
+            }
+            "undated" => return self.say(&self.undated_text()),
             "new channel" => {
                 return self.say("What should the channel follow? A topic, subreddits (r/…), YouTube channels, blogs, GitHub projects, Hacker News searches. Say how often too (three times a day if you don't mind).");
             }
             _ => {}
+        }
+        // Words with an argument: research, follow, archive, merge, delete a story.
+        let arg = |p: &str| lower.strip_prefix(p).map(|_| text.trim()[p.len()..].trim().trim_start_matches(':').trim().to_owned()).filter(|a| !a.is_empty());
+        if let Some(q) = arg("research") {
+            return self.ask_research(&q, "question");
+        }
+        if let Some(q) = arg("follow") {
+            return self.ask_research(&q, "topic");
+        }
+        if let Some(n) = arg("archive") {
+            return self.story_word(&n, |a, id| a.archive_story(id, true));
+        }
+        if let Some(n) = arg("unarchive") {
+            return self.story_word(&n, |a, id| a.archive_story(id, false));
+        }
+        if let Some(n) = arg("delete story") {
+            return self.story_word(&n, |a, id| a.delete_story(id));
+        }
+        if let Some(rest) = arg("merge") {
+            if let Some((a, b)) = rest.split_once(" into ") {
+                let (Some(from), Some(to)) = (self.state.find_story(a).map(|s| s.card.story.clone()), self.state.find_story(b).map(|s| s.card.story.clone())) else {
+                    return self.say("Which stories? Say “merge <story> into <story>”; “stories” lists them.");
+                };
+                return self.merge_stories(&from, &to);
+            }
         }
         if !llm::available() {
             return self.say("I need Claude Code on this computer to think (installed and signed in). The buttons still work.");
@@ -552,7 +654,7 @@ impl Agent {
         std::thread::spawn(move || {
             let mut r = recipe;
             r.max_posts = r.max_posts.min(3);
-            let out = run::run(&r, &roles, &|_| false, &[]);
+            let out = run::run(&r, &roles, &|_| false, &[], &[]);
             tx(Done::Run { channel: chat, out, dry: Some(to) });
         });
     }
@@ -571,9 +673,10 @@ impl Agent {
         let roles = self.state.roles_for(id);
         let seen: HashSet<String> = self.state.seen.get(id).cloned().unwrap_or_default().into_iter().collect();
         let feedback = self.state.feedback.get(id).cloned().unwrap_or_default();
+        let briefs = self.briefs(id);
         let (tx, id) = (self.tx.clone(), id.to_owned());
         std::thread::spawn(move || {
-            let out = run::run(&ch.recipe, &roles, &|u| seen.contains(u), &feedback);
+            let out = run::run(&ch.recipe, &roles, &|u| seen.contains(u), &feedback, &briefs);
             let learn_from = feedback.clone();
             tx(Done::Run { channel: id.clone(), out, dry: None });
             if learn_from.len() >= 3 {
@@ -604,20 +707,18 @@ impl Agent {
             return self.post(&chat, &text, &to);
         }
         let Some(name) = self.state.channel(channel).map(|c| c.recipe.name.clone()) else { return };
-        self.state.mark_seen(channel, out.seen.clone());
         if let Some(c) = self.state.channel_mut(channel) {
             c.last_run = super::now();
         }
-        self.save();
-        for card in &out.cards {
-            let text = card.encode();
-            self.post(channel, &text, "");
-        }
+        let (stories, updated) = self.apply(channel, &out);
         // A run that found nothing says nothing (three runs a day would fill the chat).
         if out.cards.is_empty() && out.errors.is_empty() && out.found == 0 {
             return;
         }
         let mut report = format!("{name}: {} new, {} posted (≈ ${cost:.3}).", out.found, out.cards.len());
+        if stories + updated > 0 {
+            report += &format!(" Stories: {stories} new, {updated} updated.");
+        }
         if let Some(top) = out.cards.first() {
             report += &format!(" Top: “{}”.", top.title);
         }
@@ -701,7 +802,7 @@ impl Agent {
         }
         let mut thread = vec![];
         if let Some(c) = self.live_cards.get(root) {
-            thread.push((true, format!("[the card being discussed: {}] {} {}", c.title, c.summary, c.links.iter().map(|l| l.url.as_str()).chain(std::iter::once(c.url.as_str())).collect::<Vec<_>>().join(" "))));
+            thread.push((true, format!("[the card being discussed: {}] {} {}{}", c.title, c.summary, c.links.iter().map(|l| l.url.as_str()).chain(std::iter::once(c.url.as_str())).collect::<Vec<_>>().join(" "), story_text(c))));
             thread.extend(self.threads.get(root).cloned().unwrap_or_default());
         } else {
             thread = self.live_log.clone();
@@ -712,7 +813,9 @@ impl Agent {
              the substance in a few short paragraphs, then the pages you used in `sources`. When the question is about \
              a topic with a story (what happened, why, how it developed) and you used two or more sources, set `story` \
              with a title, and add `wiki`: terms a reader may not know with their Wikipedia URL. Answer in the language \
-             of the question.\n\nThe conversation so far (the last line is what to answer):\n",
+             of the question. On a story with a timeline: when your answer adds an event to it, or corrects one after \
+             checking the sources, give it in `entry` (date YYYY-MM-DD when it happened, title, one or two sentences, \
+             links; `fix` true for a correction).\n\nThe conversation so far (the last line is what to answer):\n",
         );
         for (mine, line) in &thread {
             prompt += &format!("{}: {}\n", if *mine { "owner" } else { "@joma" }, line);
@@ -742,13 +845,16 @@ impl Agent {
             Err(e) => return self.post(&live, &format!("I could not answer: {e:#}"), root),
         };
         let answer = v["answer"].as_str().unwrap_or("").trim().to_owned();
+        if let Some(id) = self.live_cards.get(root).filter(|c| c.is_story()).map(|c| c.story.clone()) {
+            self.story_entry(&id, &v["entry"]);
+        }
         let links: Vec<super::Link> = v["sources"]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(|s| {
                 let url = s["url"].as_str()?.to_owned();
-                url.starts_with("http").then(|| super::Link { title: s["title"].as_str().unwrap_or(&url).to_owned(), url, kind: String::new() })
+                url.starts_with("http").then(|| super::Link { title: s["title"].as_str().unwrap_or(&url).to_owned(), url, kind: String::new(), date: 0 })
             })
             .collect();
         let title = v["story"].as_str().unwrap_or("").trim().to_owned();
@@ -759,12 +865,12 @@ impl Agent {
                 .flatten()
                 .filter_map(|s| {
                     let url = s["url"].as_str()?.to_owned();
-                    url.contains("wikipedia.org").then(|| super::Link { title: s["title"].as_str().unwrap_or(&url).to_owned(), url, kind: String::new() })
+                    url.contains("wikipedia.org").then(|| super::Link { title: s["title"].as_str().unwrap_or(&url).to_owned(), url, kind: String::new(), date: 0 })
                 })
                 .collect();
             let image = links.first().and_then(|l| super::sources::page_image(&l.url)).unwrap_or_default();
             let card = Card {
-                kind: Kind::Story,
+                kind: Kind::Post,
                 title,
                 url: links[0].url.clone(),
                 source: super::Source { kind: "story".into(), name: "@joma".into() },
@@ -792,7 +898,12 @@ impl Agent {
         let ch = self.state.channel(channel).cloned().unwrap_or_default();
         let mut prompt = format!("{}\n", ch.recipe.brief());
         if let Some(c) = &card {
-            prompt += &format!("The card being discussed: {}\n{}\n{}\nSources: {}\n", c.title, c.summary, c.url, c.links.iter().map(|l| l.url.as_str()).collect::<Vec<_>>().join(" "));
+            prompt += &format!("The card being discussed: {}\n{}\n{}\nSources: {}\n{}", c.title, c.summary, c.url, c.links.iter().map(|l| l.url.as_str()).collect::<Vec<_>>().join(" "), story_text(c));
+            if c.is_story() {
+                prompt += "When your answer adds an event to this story, or corrects one after checking the sources, give it in \
+                           `entry` (date YYYY-MM-DD when it happened, title, one or two sentences, links; `fix` true for a \
+                           correction).\n";
+            }
         }
         prompt += &format!(
             "\nA reader comments on it and calls you: {text}\n\nAnswer the question in `answer` (read the sources or search \
@@ -831,6 +942,9 @@ impl Agent {
         }
         // In the card's thread, where the question is.
         let _ = to;
+        if let Some(id) = self.cards.get(card).filter(|(_, c)| c.is_story()).map(|(_, c)| c.story.clone()) {
+            self.story_entry(&id, &v["entry"]);
+        }
         if !answer.trim().is_empty() {
             self.post(channel, &format!("@joma: {answer}"), card);
         }
@@ -849,10 +963,11 @@ impl Agent {
             let Some(ch) = self.state.channel(channel).cloned() else { return };
             let roles = self.state.roles_for(channel);
             let seen: HashSet<String> = self.state.seen.get(channel).cloned().unwrap_or_default().into_iter().collect();
+            let briefs = self.briefs(channel);
             let (tx, id, topic) = (self.tx.clone(), channel.to_owned(), topic.to_owned());
             self.busy.insert(id.clone());
             std::thread::spawn(move || {
-                let out = run::more(&ch.recipe, &roles, &topic, &|u| seen.contains(u));
+                let out = run::more(&ch.recipe, &roles, &topic, &|u| seen.contains(u), &briefs);
                 tx(Done::More { channel: id, out });
             });
         }
@@ -885,17 +1000,338 @@ impl Agent {
                     u.channel = channel.clone();
                     super::log_usage(&self.owner, &u);
                 }
-                self.state.mark_seen(&channel, out.seen.clone());
-                self.save();
-                if out.cards.is_empty() {
+                let (stories, updated) = self.apply(&channel, &out);
+                if out.cards.is_empty() && stories + updated == 0 {
                     return self.post(&channel, "@joma: I found nothing new on that.", "");
                 }
-                for c in &out.cards {
-                    let t = c.encode();
-                    self.post(&channel, &t, "");
+            }
+            Done::Researched { question, origin, every, res } => self.researched(&question, &origin, &every, res),
+            Done::Refreshed { story, update, usage, error } => {
+                self.researching.remove(&story);
+                for mut u in usage {
+                    u.channel = "stories".into();
+                    super::log_usage(&self.owner, &u);
+                }
+                if let Some(e) = error {
+                    self.error = Some(format!("@joma could not look at a story again: {e}"));
+                }
+                let now = super::now();
+                if let Some(s) = self.state.story_mut(&story) {
+                    // Looked at, even when nothing was new: the next look is a period later.
+                    s.card.updated = now;
+                }
+                if let Some(u) = update {
+                    self.update_story(&u.story, u.entries, u.summary.as_deref());
+                }
+                self.save();
+            }
+            Done::Digest { channel, card, usage, error } => {
+                self.busy.remove(&channel);
+                for mut u in usage {
+                    u.channel = channel.clone();
+                    super::log_usage(&self.owner, &u);
+                }
+                if let Some(e) = error {
+                    self.error = Some(format!("@joma could not write the digest: {e}"));
+                }
+                self.state.digests.insert(channel.clone(), super::now());
+                if let Some(c) = card {
+                    self.add_story(c, &channel, vec![channel.clone()], "", "off");
+                }
+                self.save();
+            }
+        }
+    }
+
+    // ---- Stories ------------------------------------------------------------------
+
+    /// An entry @joma gave in a comment on a story (question 11: answers and corrections
+    /// go back into the story).
+    fn story_entry(&mut self, id: &str, v: &Value) {
+        let Some(title) = v["title"].as_str().filter(|t| !t.trim().is_empty()) else { return };
+        let links: Vec<super::Link> = v["links"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|l| {
+                let url = l["url"].as_str().filter(|u| u.starts_with("http"))?.to_owned();
+                Some(super::Link { title: l["title"].as_str().unwrap_or(&url).to_owned(), url, kind: String::new(), date: 0 })
+            })
+            .collect();
+        let mut e = story::entry_of(title, v["text"].as_str().unwrap_or_default(), super::sources::parse_date(v["date"].as_str().unwrap_or_default()), links);
+        if v["fix"].as_bool() == Some(true) {
+            e.mark = "fix".into();
+        }
+        self.update_story(id, vec![e], None);
+    }
+
+    /// The open stories a channel's run may add to, as the writer reads them.
+    fn briefs(&self, channel: &str) -> Vec<Brief> {
+        self.state.open_stories(channel).into_iter().map(|s| Brief::of(&s.card)).collect()
+    }
+
+    /// Where stories that belong to no channel go: the live chat.
+    fn stories_conv(&self) -> String {
+        if self.state.live.is_empty() {
+            self.state.chat.clone()
+        } else {
+            self.state.live.clone()
+        }
+    }
+
+    /// What a run or "find more" gave: news posted, new stories, entries added to
+    /// stories, the rest archived. Returns (new stories, stories updated).
+    fn apply(&mut self, channel: &str, out: &RunOut) -> (usize, usize) {
+        let now = super::now();
+        self.state.mark_seen(channel, out.seen.clone());
+        self.state.archive_add(channel, out.archive.clone());
+        let posted: Vec<super::Archived> = out
+            .cards
+            .iter()
+            .map(|c| super::Archived { url: c.url.clone(), title: c.title.clone(), date: c.date, found: now, source: c.source.clone(), snippet: c.summary.chars().take(200).collect() })
+            .collect();
+        self.state.posted_add(channel, posted);
+        let undated = out.cards.iter().filter(|c| c.undated).count() as u32;
+        if undated > 0 {
+            self.state.undated.entry(channel.to_owned()).or_default().posted += undated;
+        }
+        for card in &out.cards {
+            let text = card.encode();
+            self.post(channel, &text, "");
+        }
+        let mut updated = 0;
+        for u in &out.updates {
+            if self.update_story(&u.story, u.entries.clone(), u.summary.as_deref()) {
+                updated += 1;
+            }
+        }
+        for s in &out.stories {
+            self.add_story(s.clone(), channel, vec![channel.to_owned()], "", "off");
+        }
+        self.save();
+        (out.stories.len(), updated)
+    }
+
+    /// Keep a new story and post it; say so when it looks like one we have.
+    fn add_story(&mut self, card: Card, conv: &str, channels: Vec<String>, prompt: &str, every: &str) {
+        let close: Vec<(String, String)> = self.state.stories.iter().filter(|s| !s.card.archived && story::likeness(&s.card, &card) >= 0.35).map(|s| (s.card.story.clone(), s.card.title.clone())).collect();
+        let st = Story { card: card.clone(), conv: conv.to_owned(), channels, prompt: prompt.to_owned(), every: every.to_owned(), created: super::now(), msgs: vec![] };
+        self.state.stories.push(st);
+        self.save();
+        self.post(conv, &card.encode(), "");
+        if let Some((oid, other)) = close.first() {
+            // A suggestion only (user, question 6: "just suggest"). Same titles: by id.
+            let (a, b) = if *other == card.title { (card.story.clone(), oid.clone()) } else { (card.title.clone(), other.clone()) };
+            self.say(&format!("“{}” looks close to “{other}”. To keep one, say “merge {a} into {b}” (or Merge in the story's menu); or keep both.", card.title));
+        }
+    }
+
+    /// New entries for a story: placed by date, marked, posted as a new version.
+    fn update_story(&mut self, id: &str, entries: Vec<super::Entry>, summary: Option<&str>) -> bool {
+        let now = super::now();
+        let Some(s) = self.state.story_mut(id) else { return false };
+        if s.card.archived || story::add(&mut s.card, entries, summary, now) == 0 && summary.is_none() {
+            return false;
+        }
+        let (conv, text) = (s.conv.clone(), s.card.encode());
+        self.save();
+        self.post(&conv, &text, "");
+        true
+    }
+
+    pub fn story_list(&self) -> String {
+        if self.state.stories.is_empty() {
+            return "No stories yet. “research <question>” or “follow <topic>” starts one; channels start them when news develops.".into();
+        }
+        let mut v: Vec<&Story> = self.state.stories.iter().collect();
+        v.sort_by(|a, b| b.card.updated.cmp(&a.card.updated));
+        v.iter()
+            .map(|s| format!("• {} — {}, {} entries, updated {}{}", s.card.title, super::origin_name(&s.card.origin), s.card.entries.len(), super::day(s.card.updated), if s.card.archived { " (archived)" } else { "" }))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
+    pub fn undated_text(&self) -> String {
+        let (p, o) = self.state.undated.values().fold((0, 0), |(p, o), u| (p + u.posted, o + u.outdated));
+        let mut s = format!("Undated news: {p} posted, {o} marked outdated.");
+        for c in &self.state.channels {
+            if let Some(u) = self.state.undated.get(&c.id) {
+                s += &format!("\n• {}: {} posted, {} outdated", c.recipe.name, u.posted, u.outdated);
+            }
+        }
+        s
+    }
+
+    fn story_word(&mut self, name: &str, f: impl FnOnce(&mut Self, &str)) {
+        match self.state.find_story(name).map(|s| s.card.story.clone()) {
+            Some(id) => f(self, &id),
+            None => self.say(&format!("I have no story “{name}”. “stories” lists them.")),
+        }
+    }
+
+    /// What research costs, from earlier research calls (a guess before the first).
+    pub fn research_cost(&self) -> (f64, bool) {
+        let past: Vec<Usage> = super::usage_since(&self.owner, 0).into_iter().filter(|u| u.role == "research").collect();
+        if past.is_empty() {
+            return (0.40, false);
+        }
+        (past.iter().map(|u| u.cost).sum::<f64>() / past.len() as f64, true)
+    }
+
+    /// Research asked in the chat: its cost first, then "go" (question 12).
+    fn ask_research(&mut self, q: &str, origin: &str) {
+        let (cost, known) = self.research_cost();
+        let model = self.state.roles.research.clone();
+        self.pending = Some((q.to_owned(), origin.to_owned()));
+        let what = if origin == "topic" { "follow it (I look again every week)" } else { "research it" };
+        self.say(&format!(
+            "I'll {what} with {model}: about ${cost:.2} {}. Say “go” to start.",
+            if known { "(the average of your research so far)" } else { "(a guess: no research yet)" }
+        ));
+    }
+
+    /// Research a question or a topic into a story (on a thread).
+    pub fn research(&mut self, question: &str, origin: &str, every: &str) {
+        if !llm::available() {
+            return self.say("I need Claude Code on this computer to research (installed and signed in).");
+        }
+        let model = self.state.roles.research.clone();
+        let mut known: Vec<super::Archived> = vec![];
+        let words: Vec<String> = question.to_lowercase().split_whitespace().filter(|w| w.len() > 3).map(str::to_owned).collect();
+        for v in self.state.archive.values().chain(self.state.posted.values()) {
+            known.extend(v.iter().filter(|a| {
+                let t = a.title.to_lowercase();
+                words.iter().any(|w| t.contains(w.as_str()))
+            }).cloned());
+        }
+        known.sort_by(|a, b| b.date.cmp(&a.date));
+        let briefs: Vec<Brief> = self.state.stories.iter().filter(|s| !s.card.archived).map(|s| Brief::of(&s.card)).collect();
+        let (tx, q, o, e) = (self.tx.clone(), question.to_owned(), origin.to_owned(), every.to_owned());
+        self.researching.insert(q.clone());
+        self.say(&format!("Researching “{question}” with {model}…"));
+        std::thread::spawn(move || {
+            let res = run::research(&model, &q, &o, &known, &briefs);
+            tx(Done::Researched { question: q, origin: o, every: e, res });
+        });
+    }
+
+    fn researched(&mut self, question: &str, _origin: &str, every: &str, res: Researched) {
+        self.researching.remove(question);
+        for mut u in res.usage {
+            u.channel = "stories".into();
+            u.role = "research".into();
+            super::log_usage(&self.owner, &u);
+        }
+        let Some(mut card) = res.story else {
+            return self.say(&format!("I could not research “{question}”: {}", res.error.unwrap_or_else(|| "no answer".into())));
+        };
+        card.asked = true;
+        let conv = self.stories_conv();
+        let overlaps: Vec<String> = res.overlaps.iter().filter_map(|id| self.state.story(id).map(|s| s.card.title.clone())).collect();
+        let title = card.title.clone();
+        self.add_story(card, &conv, vec![], question, every);
+        if let Some(o) = overlaps.first() {
+            self.say(&format!("“{title}” overlaps with “{o}”. Say “merge {title} into {o}” to keep one, or keep both."));
+        }
+    }
+
+    /// Look at a followed story again (on a thread).
+    pub fn refresh_story(&mut self, id: &str) {
+        let Some(s) = self.state.story(id).cloned() else { return };
+        if !llm::available() || !self.researching.insert(id.to_owned()) {
+            return;
+        }
+        let model = self.state.roles.research.clone();
+        let (tx, id) = (self.tx.clone(), id.to_owned());
+        let prompt = if s.prompt.is_empty() { s.card.title.clone() } else { s.prompt.clone() };
+        std::thread::spawn(move || {
+            let (update, usage, error) = run::refresh(&model, &s.card, &prompt);
+            tx(Done::Refreshed { story: id, update, usage, error });
+        });
+    }
+
+    /// A channel's digest now (on a thread).
+    pub fn digest(&mut self, id: &str) {
+        let Some(ch) = self.state.channel(id).cloned() else { return };
+        if !llm::available() || !self.busy.insert(id.to_owned()) {
+            return;
+        }
+        let period = if ch.recipe.digest == "month" { "month" } else { "week" };
+        let since = super::now() - if period == "month" { 30 } else { 7 } * 86_400;
+        let recent = |v: Option<&Vec<super::Archived>>| -> Vec<super::Archived> { v.map(|v| v.iter().filter(|a| a.found >= since).cloned().collect()).unwrap_or_default() };
+        let posted = recent(self.state.posted.get(id));
+        let archive = recent(self.state.archive.get(id));
+        let roles = self.state.roles_for(id);
+        let (tx, id) = (self.tx.clone(), id.to_owned());
+        std::thread::spawn(move || {
+            let (card, usage, error) = run::digest(&ch.recipe, &roles, period, &posted, &archive);
+            tx(Done::Digest { channel: id, card, usage, error });
+        });
+    }
+
+    /// Archive a story (it stops updating) or take it back.
+    pub fn archive_story(&mut self, id: &str, archived: bool) {
+        let now = super::now();
+        let Some(s) = self.state.story_mut(id) else { return };
+        if s.card.archived == archived {
+            return;
+        }
+        s.card.archived = archived;
+        s.card.updated = now;
+        s.card.log = vec![if archived { "archived: no more updates".into() } else { "back from the archive".into() }];
+        let (conv, text, title) = (s.conv.clone(), s.card.encode(), s.card.title.clone());
+        self.save();
+        self.post(&conv, &text, "");
+        self.say(&format!("{} “{title}”.", if archived { "Archived" } else { "Unarchived" }));
+    }
+
+    /// Delete a story and its messages.
+    pub fn delete_story(&mut self, id: &str) {
+        let Some(i) = self.state.stories.iter().position(|s| s.card.story == id) else { return };
+        let s = self.state.stories.remove(i);
+        self.save();
+        for m in &s.msgs {
+            let _ = joma_jami::edit_message(&self.state.agent, &s.conv, m, "");
+        }
+        self.say(&format!("Deleted the story “{}”.", s.card.title));
+    }
+
+    /// Merge story `from` into `to`: `to` gets its entries, `from` is deleted.
+    pub fn merge_stories(&mut self, from: &str, to: &str) {
+        if from == to {
+            return;
+        }
+        let Some(b) = self.state.story(from).map(|s| s.card.clone()) else { return };
+        let now = super::now();
+        let Some(a) = self.state.story_mut(to) else { return };
+        story::merge(&mut a.card, &b, now);
+        if let Some(extra) = self.state.story(from).map(|s| s.channels.clone()) {
+            if let Some(a) = self.state.story_mut(to) {
+                if !a.channels.is_empty() {
+                    for c in extra {
+                        if !a.channels.contains(&c) {
+                            a.channels.push(c);
+                        }
+                    }
                 }
             }
         }
+        let Some(a) = self.state.story(to) else { return };
+        let (conv, text) = (a.conv.clone(), a.card.encode());
+        self.post(&conv, &text, "");
+        self.delete_story(from);
+    }
+
+    /// Follow a story (it becomes a topic @joma looks at again every week), or stop.
+    pub fn follow_story(&mut self, id: &str, every: &str) {
+        if let Some(s) = self.state.story_mut(id) {
+            s.every = every.to_owned();
+            if every != "off" && s.card.origin == "event" {
+                s.card.origin = "topic".into();
+                s.channels.clear();
+            }
+        }
+        self.save();
     }
 
     /// Settings: the model for a role.
@@ -936,7 +1372,8 @@ fn live_schema() -> Value {
     let link = json!({"type":"object","properties":{"title":{"type":"string"},"url":{"type":"string"}},"required":["url"]});
     json!({"type":"object","properties":{
         "answer":{"type":"string"},"sources":{"type":"array","items":link},
-        "story":{"type":"string"},"wiki":{"type":"array","items":link}},
+        "story":{"type":"string"},"wiki":{"type":"array","items":link},
+        "entry":{"type":"object","properties":{"date":{"type":"string"},"title":{"type":"string"},"text":{"type":"string"},"fix":{"type":"boolean"},"links":{"type":"array","items":link}},"required":["date","title"]},},
         "required":["answer"]})
 }
 
@@ -945,9 +1382,22 @@ fn comment_schema() -> Value {
     json!({"type":"object","properties":{
         "answer":{"type":"string"},"sources":{"type":"array","items":link},
         "find_more":{"type":"string"},
+        "entry":{"type":"object","properties":{"date":{"type":"string"},"title":{"type":"string"},"text":{"type":"string"},"fix":{"type":"boolean"},"links":{"type":"array","items":link}},"required":["date","title"]},
         "more_of":{"type":"array","items":{"type":"string"}},"less_of":{"type":"array","items":{"type":"string"}},
         "add_sources":{"type":"array","items":{"type":"object","properties":{"kind":{"type":"string"},"target":{"type":"string"},"label":{"type":"string"}},"required":["kind","target"]}}},
         "required":["answer"]})
+}
+
+/// A story's timeline for a prompt.
+fn story_text(c: &Card) -> String {
+    if !c.is_story() {
+        return String::new();
+    }
+    let mut s = String::from("\nIts timeline:\n");
+    for e in &c.entries {
+        s += &format!("  {} {}{}\n", super::iso_day(e.date), e.title, if e.text.is_empty() { String::new() } else { format!(": {}", e.text) });
+    }
+    s
 }
 
 /// @joma's picture: the logo on black.

@@ -13,6 +13,7 @@ pub mod agent;
 pub mod llm;
 pub mod run;
 pub mod sources;
+pub mod story;
 pub mod view;
 
 use std::collections::BTreeMap;
@@ -24,14 +25,19 @@ use serde::{Deserialize, Serialize};
 /// above are the card in words, which is what a Jami app without Joma shows.
 pub const MARK: &str = "⟦joma⟧";
 
-/// What a card is.
+/// What a card is. News and stories (discussion 2026-12-08-timeline, questions 3, 7, 8:
+/// "news and stories instead of bits, stories, reports").
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
-    /// One thing found: a link with its summary.
+    /// News: one thing found, or a few sources telling the same thing (`post` in the
+    /// JSON, as before).
     #[default]
     Post,
-    /// Several sources on one topic, told as one story.
+    /// A story: an event, a followed topic, a question researched or a channel's week,
+    /// with a dated timeline that grows (`entries`). Each version is a new message with
+    /// the same `story` id; the newest is shown. Older story cards (before 0.6.1) have no
+    /// entries and read as news.
     Story,
     /// A channel @joma proposes (in its chat), with the recipe.
     Draft,
@@ -56,6 +62,36 @@ pub struct Link {
     pub url: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub kind: String,
+    /// When it was published (unix seconds; 0: unknown).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub date: i64,
+}
+
+/// One step of a story's timeline.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Entry {
+    /// When it happened (unix seconds; the day counts).
+    pub date: i64,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub text: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<Link>,
+    /// When @joma added it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub found: i64,
+    /// `new` (★, amber, while unread), `late` (◷ found after later events, blue, for
+    /// good), `fix` (✎ a correction), or empty (the story's start).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mark: String,
+}
+
+/// What a story is about, where it comes from.
+pub const ORIGINS: [(&str, &str); 4] = [("event", "story"), ("topic", "followed topic"), ("question", "research"), ("digest", "week")];
+
+/// A story's origin in words.
+pub fn origin_name(o: &str) -> &'static str {
+    ORIGINS.iter().find(|(k, _)| *k == o).map(|(_, n)| *n).unwrap_or("story")
 }
 
 /// A card: a post, a story, a draft, a recipe or a change.
@@ -100,10 +136,103 @@ pub struct Card {
     pub plus: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub minus: Vec<String>,
+    /// When it happened: the newest source's published date (unix seconds; 0: unknown).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub date: i64,
+    /// No source had a date, not even on its page: the card offers "mark as outdated"
+    /// (discussion 2026-12-08-timeline, question 1: check before discarding them).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub undated: bool,
+    /// A story's id (its versions share it).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub story: String,
+    /// A story's origin: `event`, `topic`, `question`, `digest` ([`ORIGINS`]).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub origin: String,
+    /// A story's timeline, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entries: Vec<Entry>,
+    /// What this version of a story changed: `★ …`, `◷ …`, `✎ …`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub log: Vec<String>,
+    /// When this version was made (unix seconds).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub updated: i64,
+    /// A story that stopped updating.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub archived: bool,
 }
 
 fn is_false(b: &bool) -> bool {
     !*b
+}
+
+fn is_zero(n: &i64) -> bool {
+    *n == 0
+}
+
+/// A day as cards show it: `Dec 7`, `Dec 7 2025` in another year.
+pub fn day(t: i64) -> String {
+    if t <= 0 {
+        return String::new();
+    }
+    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let (y, m, d) = civil(t + local_offset(t));
+    let (ny, _, _) = civil(now() + local_offset(now()));
+    if y == ny {
+        format!("{} {d}", M[(m - 1) as usize])
+    } else {
+        format!("{} {d} {y}", M[(m - 1) as usize])
+    }
+}
+
+/// `2026-12-07` for the models.
+pub fn iso_day(t: i64) -> String {
+    let (y, m, d) = civil(t);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Year, month, day of unix seconds (UTC).
+fn civil(t: i64) -> (i64, i64, i64) {
+    let z = t.div_euclid(86_400) + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(m <= 2), m, d)
+}
+
+impl Card {
+    /// A story with a timeline (not an older story card, which reads as news).
+    pub fn is_story(&self) -> bool {
+        self.kind == Kind::Story && !self.story.is_empty()
+    }
+
+    /// "Dec 7 · 3 sources, Dec 5–7": when it happened and when its sources were
+    /// published; "no date found" for an undated card.
+    pub fn when(&self) -> String {
+        if self.undated {
+            return "no date found".into();
+        }
+        let mut dates: Vec<i64> = self.links.iter().map(|l| l.date).filter(|d| *d > 0).collect();
+        if self.date > 0 {
+            dates.push(self.date);
+        }
+        if self.is_story() {
+            dates.extend(self.entries.iter().map(|e| e.date).filter(|d| *d > 0));
+        }
+        dates.sort();
+        let (Some(first), Some(last)) = (dates.first().copied(), dates.last().copied()) else { return String::new() };
+        let n = if self.is_story() { self.entries.len() } else { self.links.len().max(1) };
+        let what = if self.is_story() { "entries" } else { "sources" };
+        if n <= 1 || day(first) == day(last) {
+            return day(last);
+        }
+        format!("{} · {n} {what}, {}–{}", day(last), day(first), day(last))
+    }
 }
 
 impl Card {
@@ -111,6 +240,7 @@ impl Card {
     pub fn encode(&self) -> String {
         let mut words = String::new();
         let head = match self.kind {
+            Kind::Story if !self.story.is_empty() => "📚",
             Kind::Post | Kind::Story => "🗞",
             Kind::Draft => "📝 draft:",
             Kind::Recipe => "📜 recipe:",
@@ -136,6 +266,14 @@ impl Card {
         }
         for l in &self.links {
             words.push_str(&format!("· {} {}\n", l.title, l.url));
+        }
+        for e in self.entries.iter().rev().take(5) {
+            words.push_str(&format!("{} {} {}\n", match e.mark.as_str() {
+                "new" => "★",
+                "late" => "◷",
+                "fix" => "✎",
+                _ => "·",
+            }, day(e.date), e.title));
         }
         let json = serde_json::to_string(self).unwrap_or_default();
         format!("{words}{MARK}{json}")
@@ -199,6 +337,10 @@ pub struct Roles {
     /// Talks: the @joma chat, answers in comments, recipe changes.
     #[serde(default = "sonnet")]
     pub chat: String,
+    /// Researches a question or a followed topic into a story (opus by default:
+    /// question 12).
+    #[serde(default = "opus")]
+    pub research: String,
 }
 
 fn haiku() -> String {
@@ -207,10 +349,13 @@ fn haiku() -> String {
 fn sonnet() -> String {
     "sonnet".into()
 }
+fn opus() -> String {
+    "opus".into()
+}
 
 impl Default for Roles {
     fn default() -> Self {
-        Roles { scout: haiku(), writer: sonnet(), chat: sonnet() }
+        Roles { scout: haiku(), writer: sonnet(), chat: sonnet(), research: opus() }
     }
 }
 
@@ -220,6 +365,7 @@ impl Roles {
             Role::Scout => &self.scout,
             Role::Writer => &self.writer,
             Role::Chat => &self.chat,
+            Role::Research => &self.research,
         }
     }
 
@@ -228,6 +374,7 @@ impl Roles {
             Role::Scout => self.scout = model.into(),
             Role::Writer => self.writer = model.into(),
             Role::Chat => self.chat = model.into(),
+            Role::Research => self.research = model.into(),
         }
     }
 }
@@ -238,16 +385,18 @@ pub enum Role {
     Scout,
     Writer,
     Chat,
+    Research,
 }
 
 impl Role {
-    pub const ALL: [Role; 3] = [Role::Scout, Role::Writer, Role::Chat];
+    pub const ALL: [Role; 4] = [Role::Scout, Role::Writer, Role::Chat, Role::Research];
 
     pub fn name(self) -> &'static str {
         match self {
             Role::Scout => "scout",
             Role::Writer => "writer",
             Role::Chat => "chat",
+            Role::Research => "research",
         }
     }
 
@@ -256,6 +405,7 @@ impl Role {
             Role::Scout => "scores what the sources found, runs web searches",
             Role::Writer => "reads what passed and writes the cards and stories",
             Role::Chat => "talks with you, answers @joma in comments, edits recipes",
+            Role::Research => "researches questions and followed topics into stories",
         }
     }
 }
@@ -286,6 +436,13 @@ pub struct Recipe {
     /// Old posts are welcome too (a blog's archive), not only new ones.
     #[serde(default)]
     pub include_old: bool,
+    /// Items older than this many days are not news: they go to the archive and into
+    /// stories as late finds (user, 2026-12-08: one week by default).
+    #[serde(default = "seven")]
+    pub fresh_days: u32,
+    /// The channel's week as a story: `week`, `month` or `off`.
+    #[serde(default = "week")]
+    pub digest: String,
     /// Models for this channel; empty fields take the global ones.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub roles: Option<Roles>,
@@ -299,6 +456,12 @@ fn default_times() -> Vec<String> {
 }
 fn six() -> u32 {
     6
+}
+fn seven() -> u32 {
+    7
+}
+fn week() -> String {
+    "week".into()
 }
 fn me() -> String {
     "me".into()
@@ -316,6 +479,8 @@ impl Default for Recipe {
             times: default_times(),
             max_posts: six(),
             include_old: false,
+            fresh_days: seven(),
+            digest: week(),
             roles: None,
             callers: me(),
         }
@@ -358,6 +523,8 @@ impl Recipe {
         v.extend(self.learned.iter().map(|l| format!("learned: {} {}", if l.plus { "more of" } else { "less of" }, l.text)));
         v.push(format!("runs at {}", self.times.join(", ")));
         v.push(format!("at most {} posts a run", self.max_posts));
+        v.push(format!("news is at most {} days old", self.fresh_days));
+        v.push(format!("digest: {}", self.digest));
         if !self.prompt.is_empty() {
             v.push(format!("about: {}", self.prompt));
         }
@@ -444,6 +611,81 @@ pub struct State {
     /// The latest draft proposed in the chat, by its message id.
     #[serde(default)]
     pub drafts: BTreeMap<String, Recipe>,
+    /// The stories @joma keeps up to date.
+    #[serde(default)]
+    pub stories: Vec<Story>,
+    /// Items found but not posted as news (older than the channel's window, or not
+    /// chosen), by channel: stories and digests use them (the newest 300).
+    #[serde(default)]
+    pub archive: BTreeMap<String, Vec<Archived>>,
+    /// News posted, by channel (the newest 200): a digest gathers its week.
+    #[serde(default)]
+    pub posted: BTreeMap<String, Vec<Archived>>,
+    /// Cards without a date: how many were posted, how many marked outdated, by channel.
+    #[serde(default)]
+    pub undated: BTreeMap<String, Undated>,
+    /// Unix seconds of each channel's last digest.
+    #[serde(default)]
+    pub digests: BTreeMap<String, i64>,
+}
+
+/// A story as @joma keeps it: the card it posts (each update a new version) and where.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Story {
+    pub card: Card,
+    /// The conversation its versions go to: a channel, or the live chat.
+    pub conv: String,
+    /// Channels whose runs may add to it (empty: all).
+    #[serde(default)]
+    pub channels: Vec<String>,
+    /// What to look for (a followed topic's or a question's words).
+    #[serde(default)]
+    pub prompt: String,
+    /// How often @joma looks again on its own: `week`, `month`, `off`.
+    #[serde(default)]
+    pub every: String,
+    pub created: i64,
+    /// Its messages (all versions), to delete them.
+    #[serde(default)]
+    pub msgs: Vec<String>,
+}
+
+/// Something found and kept without being posted.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Archived {
+    pub url: String,
+    pub title: String,
+    #[serde(default)]
+    pub date: i64,
+    #[serde(default)]
+    pub found: i64,
+    #[serde(default)]
+    pub source: Source,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub snippet: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Undated {
+    pub posted: u32,
+    pub outdated: u32,
+}
+
+/// Mark on a card (a reaction) by which its reader says an undated card is old.
+pub const OUTDATED: &str = "🕰";
+
+/// Keep the newest `n` of a list, by url.
+fn push_capped(v: &mut Vec<Archived>, items: impl IntoIterator<Item = Archived>, n: usize) {
+    for a in items {
+        if let Some(i) = v.iter().position(|x| x.url == a.url) {
+            v.remove(i);
+        }
+        v.push(a);
+    }
+    let len = v.len();
+    if len > n {
+        v.drain(..len - n);
+    }
 }
 
 impl State {
@@ -478,6 +720,35 @@ impl State {
         if n > 2000 {
             v.drain(..n - 2000);
         }
+    }
+
+    pub fn archive_add(&mut self, channel: &str, items: impl IntoIterator<Item = Archived>) {
+        push_capped(self.archive.entry(channel.to_owned()).or_default(), items, 300);
+    }
+
+    pub fn posted_add(&mut self, channel: &str, items: impl IntoIterator<Item = Archived>) {
+        push_capped(self.posted.entry(channel.to_owned()).or_default(), items, 200);
+    }
+
+    pub fn story(&self, id: &str) -> Option<&Story> {
+        self.stories.iter().find(|s| s.card.story == id)
+    }
+
+    pub fn story_mut(&mut self, id: &str) -> Option<&mut Story> {
+        self.stories.iter_mut().find(|s| s.card.story == id)
+    }
+
+    /// A story by id, or by title (any case, or the start of it).
+    pub fn find_story(&self, name: &str) -> Option<&Story> {
+        let n = name.trim().to_lowercase();
+        self.story(name.trim())
+            .or_else(|| self.stories.iter().find(|s| s.card.title.to_lowercase() == n))
+            .or_else(|| self.stories.iter().find(|s| !n.is_empty() && s.card.title.to_lowercase().starts_with(&n)))
+    }
+
+    /// Open stories a channel's run may add to.
+    pub fn open_stories(&self, channel: &str) -> Vec<&Story> {
+        self.stories.iter().filter(|s| !s.card.archived && s.card.origin != "digest" && (s.channels.is_empty() || s.channels.iter().any(|c| c == channel))).collect()
     }
 
     #[cfg(test)]

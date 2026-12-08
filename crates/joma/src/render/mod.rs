@@ -167,6 +167,7 @@ mod overlays;
 mod media;
 mod files;
 mod feed;
+mod stories;
 
 /// The width the window's ✕ takes at the top right; headers there leave it room.
 pub(super) const CLOSE_W: f32 = 40.;
@@ -440,8 +441,15 @@ impl Render for Joma {
             .font_family(t.font.clone())
             .text_size(px(t.size))
             .on_key_down(cx.listener(|this, e: &gpui::KeyDownEvent, window, cx| {
-                // The files view's own keys, when no field takes them.
+                // Catch up's keys, when no field takes them.
                 let m = &e.keystroke.modifiers;
+                if this.tab == Tab::Feed && this.feed_ui.catchup && !this.feed_ui.stories && !(m.control || m.alt || m.platform) && !this.input.focus_handle(cx).is_focused(window) {
+                    if this.feed_keypress(&e.keystroke.key, window, cx) {
+                        cx.stop_propagation();
+                    }
+                    return;
+                }
+                // The files view's own keys, when no field takes them.
                 if this.tab != Tab::Files || this.mode != Mode::Chat || m.control || m.alt || m.platform || this.input.focus_handle(cx).is_focused(window) {
                     return;
                 }

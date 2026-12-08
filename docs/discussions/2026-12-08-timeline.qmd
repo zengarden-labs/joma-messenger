@@ -22,13 +22,13 @@ Earlier: [Feed and channels](2026-12-03-feed.qmd), [Discover](2026-12-03-discove
 
 Every source keeps its published date. When a feed or search gives none, Joma reads it from the page (its published date). If none is found, the item counts as old, not new. Cards show when it happened and when their sources were published (“Oct 14 · 3 sources, Oct 14–16”). The writer gets the dates too, so it never calls an old fact news.
 
-- [ ] A:
+- [x] A: Agreed, with an intermediate step: a card without a date says "No date detected · mark as outdated" (a click), so after a while we can see how many undated items come and whether they are all old, before discarding them.
 
 # 2. The timeline is news only
 
 Each channel has a freshness window: 3 days by default, 1 for fast news, 30 for blogs. Older items never appear as new posts. They go to the channel's archive, where stories and reports use them.
 
-- [ ] A:
+- [x] A: Agreed; one week by default.
 
 **Bits, stories, reports**
 
@@ -36,37 +36,37 @@ Each channel has a freshness window: 3 days by default, 1 for fast news, 30 for 
 
 A **bit** is one fact with one or two sources. A **story** is an event with a few sources and a short timeline, and it grows. A **report** is the long view: a channel's week or month, a tracked topic, or research. Bits and stories go in Now; reports, tracked topics and followed stories go in Stories.
 
-- [ ] A:
+- [x] A: Call them news, stories, reports (later, q7 and q8: news and stories only).
 
 # 4. Stories grow instead of repeating
 
 Each run gives @joma the open stories of the last weeks (titles, keys, latest date). A new item that fits one becomes an entry in that story's timeline, and the story returns to the top of Now as “updated”, with a mini timeline. It never becomes a second card about the same thing. You can split a story or merge two from its menu.
 
-- [ ] A:
+- [x] A:
 
 # 5. Late finds: placed by their date, in their own colour
 
 An old item found now goes into the timeline at its own date. It is marked ◷ “found late” in blue, while new entries get ★ in amber. Your Netherlands example lands in April, before Italy's October, and is named in the update log. It is not posted as news.
 
-- [ ] A:
+- [x] A:
 
 # 6. Reports per channel, at a frequency you choose
 
 Each channel can have a report: off, weekly (default) or monthly. It gathers the period's bits and stories plus the archive's late finds: what happened, a timeline, what changed, considerations, sources with dates. It is written by the writer role, or Opus if you choose it in the recipe.
 
-- [ ] A:
+- [ ] A: Reports could be channel agnostic: channel reports by default, but also reports that aggregate across channels and from sources found but not shown in the channels. Reports also from independent questions or topics, in the reports timeline with a title; they can be archived (they stop updating), deleted, or merged with compatible ones. The agent may suggest affinity and overlap, without forcing.
 
 # 7. Tracked topics
 
 A long story that lives for months, such as War in Ukraine or FSD in Europe. You start one with “Follow story” on any story, or by asking @joma. Every run of every channel can add to it. It keeps one timeline and gets a periodic report; old articles found by any scan only update it.
 
-- [ ] A:
+- [x] A: Overlap between reports and stories: simplify to news and stories. News can be aggregated in small stories and still be called news, in the timeline; stories aggregate across news, with a timeline, summary etc.
 
 # 8. An update log on top
 
 Stories and reports open with what changed since you last read them: ★ new, ◷ found late, ✎ corrections, each with a short recap. Tapping one jumps to its place. The log folds away; the whole story is always below it.
 
-- [ ] A:
+- [x] A: Agreed; again overlap: stories only.
 
 **The phone**
 
@@ -74,7 +74,7 @@ Stories and reports open with what changed since you last read them: ★ new, �
 
 **Now** is an endless scroll, newest first, with day separators. Chips narrow it to a topic, a long press on a chip hides that topic, and a filter shows only bits or only stories. **Stories** holds the long reads: reports, tracked topics, followed stories and research. The desktop's Feed tab gets the same two views.
 
-- [ ] A:
+- [x] A:
 
 # 10. Swiping
 
@@ -84,25 +84,25 @@ Left means not for me: it teaches the channel like 👎, and a short undo appear
 - **B · a Catch up deck**: a separate mode, one card at a time, like the mock-up.
 - **C · both (proposed)**: Catch up for the morning's bits; swipe in the scroll as a shortcut.
 
-- [ ] A:
+- [x] A:
 
 # 11. Dive in: the story's room
 
 Swiping right, or Ask @joma, opens the story with a conversation under it. Ready buttons include Expand, What came before?, Other side, Correct this and Share with…. @joma's answers with sources and its corrections go back into the story as entries (✎). Friends who follow the story see the room and can join.
 
-- [ ] A:
+- [x] A:
 
 # 12. Ask for research
 
 “+ Ask for research” in Stories asks @joma a question. It answers with a report: timeline, sources with dates and considerations, written by Opus by default, with its cost shown before it starts. The report can stay tracked, updated monthly or weekly.
 
-- [ ] A:
+- [x] A:
 
 # 13. People with the same interests
 
 A story or report shows which contacts follow it or the same channel (“you, Teo, Mara follow it”) and offers to discuss it with them. Strangers with the same interests come later, through public channels (the Discover discussion).
 
-- [ ] A:
+- [x] A:
 
 **Underneath and order**
 
@@ -110,10 +110,10 @@ A story or report shows which contacts follow it or the same channel (“you, Te
 
 A card gets its size (bit, story, report) and when the event happened. Each link gets the dates it was published and found. Stories get an id and a list of entries, each with a date, a ★/◷/✎ mark and links. Each channel keeps an archive of the items it did not post (a file next to its state). Matching items to stories uses the scout model (Haiku); the cost goes in the usage log as today.
 
-- [ ] A:
+- [x] A:
 
 # 15. Order of work
 
 First the dates and freshness (1, 2): they are small and fix today's old news. Then stories that grow, late finds and the update log (4, 5, 8). Then Now and Stories with swiping on the desktop, and on the phone in the Flutter app. Then reports and tracked topics (6, 7), then research and the story room (11, 12).
 
-- [ ] A:
+- [ ] A: Revisit the plan and implement everything on desktop and mobile. The mobile mock-ups have rounded icons all over, and the desktop mock-up too: harmonize, one look and feel. For now the squared identity on both, with an option to round corners to test looks.

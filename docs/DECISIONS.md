@@ -89,6 +89,15 @@
   built on Linux with omarchy-apple-dev's Flutter route. (User, 2026-12-04: same crates,
   one interface.)
 
+- D-30 News and stories (discussion 2026-12-08-timeline, answered): two sizes, news and
+  stories (no separate reports): a story is a dated timeline that grows, from a channel,
+  a followed topic, a question researched or a channel's week; old items never appear as
+  news, they join stories as late finds; undated items are posted with "mark as outdated"
+  until we know how many are old; a week is the default window. (User, 2026-12-08.)
+- D-31 One look on desktop and phone (discussion 2026-12-08-timeline, question 15): square
+  corners on both, with a setting to try rounded ones (the phone follows the desktop's).
+  (User, 2026-12-08.)
+
 ## Decided
 
 - D-1 Joma is a Jami client: libjami in process, same data as the Jami app, one at a time.

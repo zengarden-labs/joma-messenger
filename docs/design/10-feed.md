@@ -47,5 +47,22 @@ Discussion: [2026-12-03-feed](../discussions/2026-12-03-feed.qmd). Built in 0.6.
   once into `$XDG_CACHE_HOME/joma/notify/`; @joma's with the logo; channel cards quiet.
 - **Tests**: a test profile never runs the real Claude Code (`JOMA_TEST_AGENT=1` with a
   stand-in `claude`); `JOMA_FEED_FIXTURES=<dir>` reads sources from files.
+- **Dates and stories** (discussion [2026-12-08-timeline](../discussions/2026-12-08-timeline.qmd),
+  0.6.0.dev6): `sources::page_date` reads `article:published_time`, JSON-LD
+  `datePublished`, `uploadDate`, `<time datetime>` for undated items (25 a run, in
+  parallel); the scout's web search returns dates too. `run::collect` keeps old items
+  (`Recipe::fresh_days`, 7) marked OLD in the writer's list: only story entries.
+  `cards_from` drops news made only of old items; `Card::date`, `undated`, `Link::date`.
+  A story is `Kind::Story` with a `story` id, `origin` (event, topic, question, digest),
+  `entries` (date, title, text, links, found, mark) and `log`; each update is a new
+  message (the feed shows the newest version per id, comments gathered from all).
+  `feed::story` places entries (late = more than a day before the newest), dedupes,
+  merges, compares titles for merge suggestions. `State::stories` keeps them with where
+  they go (a channel, or the live chat for research and topics), which channels may add
+  to them, how often @joma looks again (`run::refresh`, research model) and their
+  message ids (delete = empty edits). `State::archive` and `posted` (by channel, capped)
+  feed digests (`run::digest`) and research. Comments on a story may return `entry`
+  (added, or ✎ with `fix`). Reactions: 👎 = not for me (hidden from Now), 🕰 = outdated
+  (counted in `State::undated`), 👀 = later (out of the deck).
 - Not yet: the phone shows cards as text with the JSON line; threads in any chat
   (discussion question 11's note); a public directory; a ranking across channels.

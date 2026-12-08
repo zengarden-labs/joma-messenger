@@ -147,6 +147,10 @@ impl Joma {
                     }),
                 ))
                 .child(row(
+                    label("corners"),
+                    chips(t, cx, "corners", vec![("square".into(), "square, Joma's look".into()), ("rounded".into(), "rounded, to try".into())], &self.quick.corners, |j, x, cx| j.set_corners(x, cx)),
+                ))
+                .child(row(
                     label("window ✕"),
                     chips(t, cx, "closeq", vec![("off".into(), "hides it, Joma stays in the bar".into()), ("on".into(), "quits Joma".into())], if self.quick.close_quits { "on" } else { "off" }, |j, x, cx| {
                         j.set_close_quits(x == "on", cx)

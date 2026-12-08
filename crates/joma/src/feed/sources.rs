@@ -310,6 +310,14 @@ pub fn parse_date(s: &str) -> i64 {
     if s.is_empty() {
         return 0;
     }
+    // A day alone: 2026-12-03 (a page's date, the scout's answer).
+    if s.len() == 10 && s.as_bytes().get(4) == Some(&b'-') && s.as_bytes().get(7) == Some(&b'-') {
+        let n = |a: usize, b: usize| s.get(a..b).and_then(|x| x.parse::<i64>().ok());
+        if let (Some(y), Some(mo), Some(d)) = (n(0, 4), n(5, 7), n(8, 10)) {
+            return days(y, mo, d) * 86_400 + 12 * 3600;
+        }
+        return 0;
+    }
     // RFC 3339: 2026-12-03T08:10:00Z / +01:00
     if s.len() >= 19 && s.as_bytes().get(4) == Some(&b'-') {
         let n = |a: usize, b: usize| s.get(a..b).and_then(|x| x.parse::<i64>().ok());
@@ -356,6 +364,56 @@ fn days(y: i64, m: i64, d: i64) -> i64 {
     let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     era * 146_097 + doe - 719_468
+}
+
+/// A page's published date (unix seconds, 0 when it says none), for items whose source
+/// gave none (web searches): `article:published_time`, `datePublished` (JSON-LD and
+/// microdata, YouTube's too), `<time datetime>`.
+pub fn page_date(url: &str) -> i64 {
+    if !url.starts_with("http") {
+        return 0;
+    }
+    if let Some(f) = fixture(&format!("page-{url}")) {
+        return date_in(&f);
+    }
+    if std::env::var_os("JOMA_FEED_FIXTURES").is_some() {
+        return 0;
+    }
+    get(url).map(|h| date_in(&h)).unwrap_or(0)
+}
+
+/// The published date a page's HTML states.
+pub fn date_in(html: &str) -> i64 {
+    let head = &html[..html.floor_char_boundary(html.len().min(400_000))];
+    let value_after = |at: usize| -> Option<String> {
+        // `content="…"` in the same tag, or `"key": "…"` in JSON.
+        let end = head[at..].find(['>', '\n']).map(|e| at + e).unwrap_or(head.len());
+        let tag = &head[head[..at].rfind('<').filter(|s| at - s < 300).unwrap_or(at)..end];
+        if let Some(c) = tag.find("content=").or_else(|| tag.find("datetime=")) {
+            let rest = &tag[c..];
+            let rest = &rest[rest.find('=')? + 1..];
+            let q = rest.chars().next()?;
+            return Some(rest[1..].chars().take_while(|ch| *ch != q).collect());
+        }
+        let rest = &head[at..end.min(at + 200)];
+        let colon = rest.find(':')?;
+        let v = rest[colon + 1..].trim_start().strip_prefix('"')?;
+        Some(v.chars().take_while(|c| *c != '"').collect())
+    };
+    for key in ["article:published_time", "og:published_time", "\"datePublished\"", "itemprop=\"datePublished\"", "\"uploadDate\"", "itemprop=\"uploadDate\"", "name=\"date\"", "name=\"pubdate\"", "<time datetime="] {
+        let mut from = 0;
+        while let Some(i) = head[from..].find(key) {
+            let at = from + i;
+            if let Some(v) = value_after(at) {
+                let t = parse_date(&v);
+                if t > 0 {
+                    return t;
+                }
+            }
+            from = at + key.len();
+        }
+    }
+    0
 }
 
 /// A page's picture (og:image or twitter:image), for cards whose source gave none.
@@ -473,6 +531,20 @@ mod tests {
         assert_eq!(v[0].image, "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg");
         assert_eq!(v[0].source.name, "Alpine Lines");
         assert_eq!(v[0].published, 1_796_205_600);
+    }
+
+    #[test]
+    fn page_dates() {
+        assert_eq!(parse_date("1970-01-02"), 86_400 + 12 * 3600);
+        let og = r#"<meta property="article:published_time" content="2026-06-10T08:00:00Z">"#;
+        assert_eq!(date_in(og), parse_date("2026-06-10T08:00:00Z"));
+        let ld = r#"<script type="application/ld+json">{"@type":"NewsArticle","datePublished": "2026-04-03T10:00:00+02:00"}</script>"#;
+        assert_eq!(date_in(ld), parse_date("2026-04-03T08:00:00Z"));
+        let yt = r#"<meta itemprop="datePublished" content="2026-11-30">"#;
+        assert_eq!(date_in(yt), days(2026, 11, 30) * 86_400 + 12 * 3600);
+        let t = r#"<p>Posted <time datetime="2025-12-24T07:00:00Z">Dec 24</time></p>"#;
+        assert_eq!(date_in(t), parse_date("2025-12-24T07:00:00Z"));
+        assert_eq!(date_in("<html><p>no date here</p></html>"), 0);
     }
 
     #[test]

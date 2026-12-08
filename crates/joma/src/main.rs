@@ -47,6 +47,9 @@ const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); -
        joma close                what the window's ✕ does: hide the window (Joma stays in the
                                  bar), or quit when settings say so
        joma close-quits on|off   the ✕ quits Joma (on) or hides the window (off, the default)
+       joma corners square|rounded
+                                 square corners (Joma's look) or rounded ones, here and on
+                                 the phone
        joma quick --json         the bar widget's contacts and quick messages, as JSON
        joma send <to> <text…>    send a message (to: a conversation, a name or an ID)
        joma send-quick <to> <n>  send quick message n (1-9)
@@ -137,9 +140,27 @@ const USAGE: &str = "usage: joma [--hidden]           open Joma (or raise it); -
                                  comment on a post (write @joma to ask it)
        joma feed react <post-id> <emoji>
        joma feed usage [--json]  model calls and their cost, today and over 7 days
-       joma feed model <scout|writer|chat> <haiku|sonnet|opus>
+       joma feed model <scout|writer|chat|research> <haiku|sonnet|opus>
        joma feed invite <channel> <contact>
                                  let a contact follow one of your channels
+       joma feed stories [--json]
+                                 the stories: followed topics, research, channels' stories
+       joma feed story <id|title> [--json]
+                                 a story's timeline (★ new, ◷ found late, ✎ corrected)
+       joma feed research <question>
+                                 @joma researches it into a story (opus by default)
+       joma feed follow <topic>  a story @joma keeps up to date every week
+       joma feed archive|unarchive|delete|refresh story <story>
+       joma feed merge <story> into <story>
+       joma feed every <story> <week|month|off>
+                                 how often @joma looks again on its own
+       joma feed not-for-me <post-id>
+                                 put a post away (👎, teaches the channel); joma feed undo
+       joma feed outdated <post-id>
+                                 mark a post without a date as outdated
+       joma feed undated [--json]
+                                 undated posts so far, and how many were outdated
+       joma feed deck [--json]   what Catch up shows next
        joma transcribe <to> [n]  transcribe the newest (or nth newest) voice or video
                                  message of a conversation now
        joma transcription [self|all|off|send|nosend] [--json]
@@ -205,6 +226,7 @@ fn cli(args: &[String]) -> Option<i32> {
             let p = if p.is_absolute() { p.to_path_buf() } else { std::env::current_dir().unwrap_or_default().join(p) };
             Request::Ui { what: format!("draw-save:{}", p.display()) }
         }
+        Some("corners") if matches!(args.get(1).map(String::as_str), Some("square" | "rounded")) && args.len() == 2 => Request::Ui { what: format!("corners:{}", args[1]) },
         Some("close-quits") if matches!(args.get(1).map(String::as_str), Some("on" | "off")) && args.len() == 2 => Request::Ui { what: format!("close-quits:{}", args[1]) },
         Some("github") if matches!(args.get(1).map(String::as_str), Some("publish" | "unpublish" | "find" | "add")) => {
             let what = args[1].clone();
@@ -377,6 +399,16 @@ fn cli(args: &[String]) -> Option<i32> {
                 Some(w @ ("comment" | "react")) if rest.len() >= 3 => Request::Feed { what: w.into(), arg: Some(rest[1].clone()), text: joined(2), json },
                 Some("model") if rest.len() == 3 => Request::Feed { what: "model".into(), arg: Some(rest[1].clone()), text: Some(rest[2].clone()), json },
                 Some("invite") if rest.len() == 3 => Request::Feed { what: "invite".into(), arg: Some(rest[1].clone()), text: Some(rest[2].clone()), json },
+                Some(w @ ("stories" | "undated" | "deck" | "undo")) if rest.len() == 1 => Request::Feed { what: w.into(), arg: None, text: None, json },
+                Some("story") if rest.len() >= 2 => Request::Feed { what: "story".into(), arg: joined(1), text: None, json },
+                Some(w @ ("research" | "follow")) if rest.len() >= 2 => Request::Feed { what: w.into(), arg: None, text: joined(1), json },
+                Some(w @ ("not-for-me" | "outdated")) if rest.len() == 2 => Request::Feed { what: w.into(), arg: Some(rest[1].clone()), text: None, json },
+                Some(w @ ("archive" | "unarchive" | "delete" | "refresh")) if rest.len() >= 3 && rest[1] == "story" => Request::Feed { what: format!("story-{w}"), arg: joined(2), text: None, json },
+                Some("merge") if rest.len() >= 4 && rest.contains(&"into".to_owned()) => {
+                    let at = rest.iter().position(|a| a == "into").unwrap_or(0);
+                    Request::Feed { what: "story-merge".into(), arg: Some(rest[1..at].join(" ")), text: Some(rest[at + 1..].join(" ")), json }
+                }
+                Some("every") if rest.len() >= 3 => Request::Feed { what: "story-every".into(), arg: Some(rest[1..rest.len() - 1].join(" ")), text: rest.last().cloned(), json },
                 _ => {
                     eprintln!("{USAGE}");
                     return Some(2);

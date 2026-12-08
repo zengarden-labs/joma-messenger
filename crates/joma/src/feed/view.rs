@@ -39,7 +39,25 @@ pub struct FeedUi {
     cards: RefCell<HashMap<String, Option<Card>>>,
     /// Followed channels turned off here.
     pub hidden: HashSet<String>,
+    /// Now (the timeline) or Stories (discussion 2026-12-08-timeline, question 9).
+    pub stories: bool,
+    /// The story open on the right (its id).
+    pub story: Option<String>,
+    /// When each story was last read (its `updated` then), for "since you read".
+    pub read: HashMap<String, i64>,
+    /// Catch up: one card at a time, ← not for me, → dive in (question 10).
+    pub catchup: bool,
+    /// The card last put away with "not for me", for undo: (conversation, message).
+    pub undo: Option<(String, String)>,
+    /// Stories: show the archived ones too.
+    pub archived: bool,
+    /// "merge into…" is open for the story shown.
+    pub merging: bool,
+    /// When the story shown had last been read before it was opened: entries found
+    /// since are new to the reader.
+    pub story_since: i64,
 }
+
 
 /// One card in the feed.
 #[derive(Clone)]
@@ -50,6 +68,8 @@ pub struct Item {
     pub card: Card,
     pub reactions: Vec<Reaction>,
     pub comments: usize,
+    /// A story's earlier versions (their messages): its comments may be on any of them.
+    pub versions: Vec<String>,
 }
 
 /// A channel the Feed tab lists.
@@ -69,9 +89,29 @@ fn hidden_path() -> PathBuf {
     super::dir().join("hidden.json")
 }
 
+fn read_path() -> PathBuf {
+    super::dir().join("read.json")
+}
+
 impl FeedUi {
     pub fn load_hidden(&mut self) {
         self.hidden = std::fs::read_to_string(hidden_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+        self.read = std::fs::read_to_string(read_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    }
+
+    /// A story counts as read up to `updated`.
+    pub fn mark_story_read(&mut self, id: &str, updated: i64) {
+        if self.read.get(id).copied().unwrap_or(0) >= updated {
+            return;
+        }
+        self.read.insert(id.to_owned(), updated);
+        let _ = std::fs::create_dir_all(super::dir());
+        let _ = std::fs::write(read_path(), serde_json::to_string(&self.read).unwrap_or_default());
+    }
+
+    /// When a story was last read (0: never).
+    pub fn story_read(&self, id: &str) -> i64 {
+        self.read.get(id).copied().unwrap_or(0)
     }
 
     fn save_hidden(&self) {
@@ -138,31 +178,182 @@ impl Joma {
         self.feed_channels().iter().filter(|c| c.on).map(|c| c.unread).sum()
     }
 
-    /// The cards to show: one channel's, or every channel's that is on; newest first.
-    pub fn feed_items(&self) -> Vec<Item> {
+    /// Every news card and the newest version of every story, from one channel or every
+    /// channel that is on, and the stories in @joma's live chat (research, followed
+    /// topics); newest first.
+    fn feed_all(&self) -> Vec<Item> {
         let rows = self.feed_channels();
-        let shown: Vec<&ChannelRow> = match &self.feed_ui.channel {
-            Some(id) => rows.iter().filter(|r| r.conv == *id).collect(),
-            None => rows.iter().filter(|r| r.on).collect(),
+        let mut convs: Vec<String> = match &self.feed_ui.channel {
+            Some(id) => rows.iter().filter(|r| r.conv == *id).map(|r| r.conv.clone()).collect(),
+            None => rows.iter().filter(|r| r.on).map(|r| r.conv.clone()).collect(),
         };
-        let mut items = vec![];
-        for r in shown {
-            let Some(c) = self.model.conversations.get(&r.conv) else { continue };
+        // The live chat: ours, or the one a linked @joma started with us.
+        if self.feed_ui.channel.is_none() {
+            convs.extend(self.model.conversations.values().filter(|c| c.is_live()).map(|c| c.id.clone()));
+        }
+        let mut items: Vec<Item> = vec![];
+        let mut stories: HashMap<String, usize> = HashMap::new();
+        for conv in convs {
+            let Some(c) = self.model.conversations.get(&conv) else { continue };
+            let live = c.is_live();
             for m in c.messages.iter().filter(|m| m.kind == MsgKind::Card && m.reply_to.is_none()) {
                 let Some(card) = self.feed_ui.card(&m.id, &m.text) else { continue };
-                if !matches!(card.kind, Kind::Post | Kind::Story) {
-                    continue;
-                }
-                if self.feed_ui.liked && !m.reactions.iter().any(|x| bare_uri(&x.author) == self.model.me && x.emoji != "👎") {
+                if !matches!(card.kind, Kind::Post | Kind::Story) || live && !card.is_story() {
                     continue;
                 }
                 let comments = c.messages.iter().filter(|x| x.reply_to.as_deref() == Some(m.id.as_str())).count();
-                items.push(Item { conv: r.conv.clone(), msg: m.id.clone(), ts: m.ts, card, reactions: m.reactions.clone(), comments });
+                let it = Item { conv: conv.clone(), msg: m.id.clone(), ts: m.ts, card, reactions: m.reactions.clone(), comments, versions: vec![] };
+                if it.card.is_story() {
+                    match stories.get(&it.card.story).copied() {
+                        Some(i) => {
+                            let old = &mut items[i];
+                            let comments = old.comments + it.comments;
+                            if it.ts >= old.ts {
+                                let mut versions = std::mem::take(&mut old.versions);
+                                versions.push(old.msg.clone());
+                                *old = Item { comments, versions, ..it };
+                            } else {
+                                old.versions.push(it.msg);
+                                old.comments = comments;
+                            }
+                        }
+                        None => {
+                            stories.insert(it.card.story.clone(), items.len());
+                            items.push(it);
+                        }
+                    }
+                } else {
+                    items.push(it);
+                }
             }
         }
+        // A story's reactions are on its newest version.
         items.sort_by(|a, b| b.ts.cmp(&a.ts));
+        items
+    }
+
+    /// Put away by its reader: "not for me" (👎) or "outdated" (🕰).
+    pub fn put_away(&self, it: &Item) -> bool {
+        it.reactions.iter().any(|x| bare_uri(&x.author) == self.model.me && (x.emoji == "👎" || x.emoji == super::OUTDATED))
+    }
+
+    /// Now: the news and the stories that changed, newest first, without what was put
+    /// away (or only what we liked).
+    pub fn feed_items(&self) -> Vec<Item> {
+        let mut items: Vec<Item> = self
+            .feed_all()
+            .into_iter()
+            .filter(|it| !it.card.archived && it.card.origin != "digest")
+            .filter(|it| if self.feed_ui.liked { it.reactions.iter().any(|x| bare_uri(&x.author) == self.model.me && x.emoji != "👎" && x.emoji != super::OUTDATED) } else { !self.put_away(it) })
+            .collect();
         items.truncate(200);
         items
+    }
+
+    /// Stories: every story (archived ones when asked), the most recently updated first.
+    pub fn feed_stories(&self) -> Vec<Item> {
+        let mut v: Vec<Item> = self.feed_all().into_iter().filter(|it| it.card.is_story() && (self.feed_ui.archived || !it.card.archived)).collect();
+        v.sort_by(|a, b| b.card.updated.max(b.ts).cmp(&a.card.updated.max(a.ts)));
+        v
+    }
+
+    /// A story by id, as the feed has it.
+    pub fn feed_story(&self, id: &str) -> Option<Item> {
+        self.feed_all().into_iter().find(|it| it.card.story == id)
+    }
+
+    /// Who follows a story: the members of the conversation it is in, without @joma.
+    pub fn story_followers(&self, conv: &str) -> Vec<String> {
+        let agent = self.feed.as_ref().map(|a| a.state.agent_uri.clone()).unwrap_or_default();
+        let Some(c) = self.model.conversations.get(conv) else { return vec![] };
+        let mut v = vec!["you".to_owned()];
+        for p in c.peers.iter().filter(|p| bare_uri(p) != agent && bare_uri(p) != self.model.me) {
+            v.push(self.model.name_of(p));
+        }
+        v
+    }
+
+    /// Open a story on the right, with its comments (dive in); again closes it.
+    pub fn feed_open_story(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.feed_ui.story.as_deref() == Some(id) {
+            self.feed_ui.story = None;
+            self.feed_ui.thread = None;
+            if self.mode == Mode::Comment {
+                self.set_mode(Mode::Chat, window, cx);
+            }
+            return cx.notify();
+        }
+        let Some(it) = self.feed_story(id) else { return };
+        self.feed_ui.story_since = self.feed_ui.story_read(id);
+        self.feed_ui.story = Some(id.to_owned());
+        self.feed_ui.merging = false;
+        self.feed_ui.joma_open = false;
+        self.feed_ui.thread = Some((it.conv.clone(), it.msg.clone()));
+        self.set_mode(Mode::Comment, window, cx);
+        cx.notify();
+    }
+
+    /// Mark the open story read (once it has been shown).
+    pub fn feed_story_seen(&mut self) {
+        let Some(id) = self.feed_ui.story.clone() else { return };
+        if let Some(it) = self.feed_story(&id) {
+            self.feed_ui.mark_story_read(&id, it.card.updated.max(it.ts));
+        }
+    }
+
+    /// Swipe left, ✕ or ←: not for me (👎, which teaches the channel), put away with undo.
+    pub fn feed_not_for_me(&mut self, conv: &str, msg: &str, cx: &mut Context<Self>) {
+        let mine = self.model.conversations.get(conv).and_then(|c| c.messages.iter().find(|m| m.id == msg)).is_some_and(|m| m.reactions.iter().any(|r| r.emoji == "👎" && bare_uri(&r.author) == self.model.me));
+        if !mine {
+            self.react_in(conv, msg, "👎", cx);
+        }
+        self.feed_ui.undo = Some((conv.to_owned(), msg.to_owned()));
+        cx.notify();
+    }
+
+    /// Undo the last "not for me".
+    pub fn feed_undo(&mut self, cx: &mut Context<Self>) {
+        if let Some((c, m)) = self.feed_ui.undo.take() {
+            self.react_in(&c, &m, "👎", cx);
+        }
+        cx.notify();
+    }
+
+    /// Swipe right, → or "dive in": a story opens on the right, news opens its comments.
+    pub fn feed_dive(&mut self, it: &Item, window: &mut Window, cx: &mut Context<Self>) {
+        if it.card.is_story() {
+            let id = it.card.story.clone();
+            if self.feed_ui.story.as_deref() != Some(id.as_str()) {
+                self.feed_open_story(&id, window, cx);
+            }
+        } else {
+            self.feed_ui.story = None;
+            if self.feed_ui.thread.as_ref().is_none_or(|(c, m)| *c != it.conv || *m != it.msg) {
+                self.feed_thread(&it.conv, &it.msg, window, cx);
+            }
+        }
+    }
+
+    /// "Mark as outdated" on a card without a date (question 1).
+    pub fn feed_outdated(&mut self, conv: &str, msg: &str, cx: &mut Context<Self>) {
+        self.react_in(conv, msg, super::OUTDATED, cx);
+    }
+
+    /// A ready question on a story (Expand, What came before?…): a comment to @joma.
+    pub fn feed_ask_story(&mut self, ask: &str, cx: &mut Context<Self>) {
+        let Some((conv, msg)) = self.feed_ui.thread.clone() else { return };
+        if let Err(e) = joma_jami::send_message(&self.model.account, &conv, &format!("@joma {ask}"), &msg) {
+            self.show_flash(format!("not sent: {e}"), cx);
+        }
+        cx.notify();
+    }
+
+    /// Catch up: the cards not seen yet (put away ones excluded), oldest first.
+    pub fn feed_deck(&self) -> Vec<Item> {
+        let mut v = self.feed_items();
+        v.reverse();
+        v.retain(|it| !it.reactions.iter().any(|x| bare_uri(&x.author) == self.model.me));
+        v
     }
 
     /// A channel's recipe: ours from @joma, someone else's from the latest recipe card.
@@ -177,6 +368,7 @@ impl Joma {
     pub fn feed_select(&mut self, channel: Option<String>, cx: &mut Context<Self>) {
         self.feed_ui.channel = channel;
         self.feed_ui.thread = None;
+        self.feed_ui.story = None;
         self.recipe_form = None;
         if self.mode == Mode::Comment && !self.feed_ui.joma_open {
             self.mode = Mode::Chat;
@@ -540,8 +732,113 @@ impl Joma {
                     None => err("@joma is not set up"),
                 }
             }
+            "stories" => {
+                let keep = self.feed_ui.archived;
+                self.feed_ui.archived = true;
+                let v = self.feed_stories();
+                self.feed_ui.archived = keep;
+                if json {
+                    let v: Vec<_> = v
+                        .iter()
+                        .map(|i| json!({"id": i.card.story, "message": i.msg, "conversation": i.conv, "title": i.card.title, "origin": i.card.origin, "entries": i.card.entries.len(), "updated": i.card.updated, "archived": i.card.archived, "log": i.card.log, "read": self.feed_ui.story_read(&i.card.story)}))
+                        .collect();
+                    return Reply::Text { text: serde_json::to_string(&v).unwrap_or_default() };
+                }
+                let s = v.iter().map(|i| format!("{}  {} · {} · {} entries{}", i.card.story, i.card.title, super::origin_name(&i.card.origin), i.card.entries.len(), if i.card.archived { " · archived" } else { "" })).collect::<Vec<_>>().join("\n");
+                Reply::Text { text: if s.is_empty() { "no stories".into() } else { s } }
+            }
+            "story" => {
+                let keep = self.feed_ui.archived;
+                self.feed_ui.archived = true;
+                let found = self.feed_stories().into_iter().find(|i| i.card.story == arg || i.card.title.to_lowercase() == arg.to_lowercase());
+                self.feed_ui.archived = keep;
+                let Some(i) = found else { return err("no such story") };
+                if json {
+                    return Reply::Text { text: serde_json::to_string(&json!({"id": i.card.story, "message": i.msg, "conversation": i.conv, "versions": i.versions, "comments": i.comments, "card": i.card, "followers": self.story_followers(&i.conv)})).unwrap_or_default() };
+                }
+                let c = &i.card;
+                let mut s = format!("{} ({}, {})\n", c.title, super::origin_name(&c.origin), c.when());
+                for l in &c.log {
+                    s += &format!("  {l}\n");
+                }
+                if !c.summary.is_empty() {
+                    s += &format!("{}\n", c.summary);
+                }
+                for e in &c.entries {
+                    s += &format!("{} {} {}\n", match e.mark.as_str() { "new" => "★", "late" => "◷", "fix" => "✎", _ => "·" }, super::iso_day(e.date), e.title);
+                }
+                Reply::Text { text: s.trim_end().to_owned() }
+            }
+            "research" | "follow" => {
+                let Some(a) = self.feed.as_mut() else { return err("@joma is not set up") };
+                if text.trim().is_empty() {
+                    return err("what to research or follow?");
+                }
+                let (cost, known) = a.research_cost();
+                let model = a.state.roles.research.clone();
+                a.research(text.trim(), if what == "follow" { "topic" } else { "question" }, if what == "follow" { "week" } else { "off" });
+                match a.error.take() {
+                    Some(e) => err(&e),
+                    None => Reply::Text { text: format!("researching with {model}, about ${cost:.2}{}; the story appears in Stories", if known { "" } else { " (a guess)" }) },
+                }
+            }
+            "story-archive" | "story-unarchive" | "story-delete" | "story-merge" | "story-every" | "story-refresh" => {
+                let Some(a) = self.feed.as_mut() else { return err("@joma is not set up") };
+                let Some(id) = a.state.find_story(arg).map(|s| s.card.story.clone()) else { return err("no such story of yours") };
+                match what {
+                    "story-archive" => a.archive_story(&id, true),
+                    "story-unarchive" => a.archive_story(&id, false),
+                    "story-delete" => a.delete_story(&id),
+                    "story-refresh" => a.refresh_story(&id),
+                    "story-every" => {
+                        if !["week", "month", "off"].contains(&text) {
+                            return err("week, month or off");
+                        }
+                        a.follow_story(&id, text);
+                    }
+                    _ => {
+                        let Some(to) = a.state.find_story(text).map(|s| s.card.story.clone()) else { return err("no story to merge into") };
+                        if to == id {
+                            return err("the same story");
+                        }
+                        a.merge_stories(&id, &to);
+                    }
+                }
+                Reply::Done
+            }
+            "not-for-me" | "outdated" | "undo" => {
+                if what == "undo" {
+                    if self.feed_ui.undo.is_none() {
+                        return err("nothing to undo");
+                    }
+                    self.feed_undo(cx);
+                    return Reply::Done;
+                }
+                let conv = self.model.conversations.values().find(|c| c.messages.iter().any(|m| m.id == arg)).map(|c| c.id.clone());
+                let Some(conv) = conv else { return err("no such post") };
+                if what == "outdated" {
+                    self.feed_outdated(&conv, arg, cx);
+                } else {
+                    self.feed_not_for_me(&conv, arg, cx);
+                }
+                Reply::Done
+            }
+            "undated" => {
+                let Some(a) = self.feed.as_ref() else { return err("@joma is not set up") };
+                if json {
+                    return Reply::Text { text: serde_json::to_string(&a.state.undated.iter().map(|(k, u)| json!({"channel": k, "posted": u.posted, "outdated": u.outdated})).collect::<Vec<_>>()).unwrap_or_default() };
+                }
+                Reply::Text { text: a.undated_text() }
+            }
+            "deck" => {
+                let v = self.feed_deck();
+                if json {
+                    return Reply::Text { text: serde_json::to_string(&v.iter().map(|i| json!({"id": i.msg, "title": i.card.title, "story": i.card.story})).collect::<Vec<_>>()).unwrap_or_default() };
+                }
+                Reply::Text { text: format!("{} to catch up{}", v.len(), v.first().map(|i| format!(", next: {}", i.card.title)).unwrap_or_default()) }
+            }
             "model" => {
-                let Some(role) = super::Role::ALL.into_iter().find(|r| r.name() == arg) else { return err("role: scout, writer or chat") };
+                let Some(role) = super::Role::ALL.into_iter().find(|r| r.name() == arg) else { return err("role: scout, writer, chat or research") };
                 let Some(a) = self.feed.as_mut() else { return err("@joma is not set up") };
                 a.set_model(role, text);
                 Reply::Text { text: format!("{arg}: {text}") }
@@ -725,7 +1022,7 @@ pub fn card_from_form(title: &str, links: &str, text: &str) -> Option<Card> {
         url: first,
         source,
         summary: text.to_owned(),
-        links: if story { urls.iter().map(|u| super::Link { title: link_source(u).name, url: u.clone(), kind: link_source(u).kind }).collect() } else { vec![] },
+        links: if story { urls.iter().map(|u| super::Link { title: link_source(u).name, url: u.clone(), kind: link_source(u).kind, date: 0 }).collect() } else { vec![] },
         ..Default::default()
     })
 }

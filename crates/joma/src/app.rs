@@ -1153,6 +1153,7 @@ impl Joma {
             quick: {
                 let q = QuickConfig::load();
                 CLOSE_QUITS.store(q.close_quits, std::sync::atomic::Ordering::Relaxed);
+                crate::ui::ROUNDED.store(q.corners == "rounded", std::sync::atomic::Ordering::Relaxed);
                 q
             },
             quick_open: false,
@@ -3133,7 +3134,7 @@ impl Joma {
             .and_then(|t| t.lines().find_map(|l| l.trim().strip_prefix("mode").map(|v| v.trim_start_matches([' ', '=']).trim_matches('"').to_owned())))
             .unwrap_or_else(|| "dark".into());
         let mut p = joma_jami::Details::new();
-        p.insert(THEME_MIME.into(), serde_json::json!({"name": name, "mode": mode}).to_string());
+        p.insert(THEME_MIME.into(), serde_json::json!({"name": name, "mode": mode, "corners": self.quick.corners}).to_string());
         let (acc, me) = (self.model.account.clone(), self.model.me.clone());
         if let Err(e) = joma_jami::send_account_message(&acc, &me, &p, false) {
             tracing::warn!(error = %e, "could not tell our devices the theme");
@@ -5535,6 +5536,15 @@ impl Joma {
         }
     }
 
+    /// Square or rounded corners, here and on the phone (it follows with the theme).
+    pub fn set_corners(&mut self, corners: &str, cx: &mut Context<Self>) {
+        self.quick.corners = if corners == "rounded" { "rounded".into() } else { "square".into() };
+        crate::ui::ROUNDED.store(corners == "rounded", std::sync::atomic::Ordering::Relaxed);
+        self.save_quick(cx);
+        self.tell_theme();
+        cx.notify();
+    }
+
     pub fn set_close_quits(&mut self, on: bool, cx: &mut Context<Self>) {
         self.quick.close_quits = on;
         CLOSE_QUITS.store(on, std::sync::atomic::Ordering::Relaxed);
@@ -5712,6 +5722,30 @@ impl Joma {
                 self.mode = Mode::Comment;
                 self.configure_inputs(cx);
             }
+            // The Feed tab's views: Now, Stories, Catch up; a story on the right.
+            "feed-now" | "feed-stories" | "feed-catchup" => {
+                self.settings = None;
+                self.tab = Tab::Feed;
+                self.feed_ui.stories = what == "feed-stories";
+                self.feed_ui.catchup = what == "feed-catchup";
+            }
+            s if s.starts_with("story:") => {
+                let id = s[6..].to_owned();
+                let keep = self.feed_ui.archived;
+                self.feed_ui.archived = true;
+                let found = self.feed_stories().into_iter().find(|it| it.card.story == id || it.card.title.to_lowercase() == id.to_lowercase());
+                self.feed_ui.archived = keep;
+                let Some(it) = found else { return Reply::Error { message: "no such story".into() } };
+                self.settings = None;
+                self.tab = Tab::Feed;
+                self.feed_ui.stories = true;
+                self.feed_ui.joma_open = false;
+                self.feed_ui.story_since = self.feed_ui.story_read(&it.card.story);
+                self.feed_ui.story = Some(it.card.story.clone());
+                self.feed_ui.thread = Some((it.conv, it.msg));
+                self.mode = Mode::Comment;
+                self.configure_inputs(cx);
+            }
             "profile" => self.open_profile(cx),
             // The drawing tool, Turtle!, and Turtle! running an example by name.
             "draw" | "turtle" => {
@@ -5749,6 +5783,7 @@ impl Joma {
             // The window's ✕, and its setting.
             "window-close" => self.close_window(cx),
             "close-quits:on" | "close-quits:off" => self.set_close_quits(what.ends_with("on"), cx),
+            "corners:square" | "corners:rounded" => self.set_corners(&what[8..], cx),
             "viewer" => self.viewer = self.pictures().pop().map(|(p, _)| p),
             // The actions of the newest text message of the open conversation.
             "msg" => {

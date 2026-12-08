@@ -196,8 +196,15 @@ pub fn button(id: impl Into<SharedString>, mark: impl Into<Mark>, label: &str, t
 
 /// No corners inside Joma: Hyprland rounds the window when Omarchy says so.
 pub fn radius() -> f32 {
-    0.
+    if ROUNDED.load(std::sync::atomic::Ordering::Relaxed) {
+        6.
+    } else {
+        0.
+    }
 }
+
+/// Corners are rounded (settings → about → corners); square by default.
+pub static ROUNDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Spacing steps.
 pub const S1: f32 = 4.;

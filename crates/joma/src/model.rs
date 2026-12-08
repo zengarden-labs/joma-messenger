@@ -210,6 +210,11 @@ impl Conversation {
         self.description.starts_with(crate::feed::agent::CHANNEL_DESC)
     }
 
+    /// @joma's live chat (questions, research, followed topics).
+    pub fn is_live(&self) -> bool {
+        self.description.starts_with(crate::feed::agent::LIVE_DESC)
+    }
+
     /// @joma's own conversations (a channel, the live chat): not a one-to-one chat with it.
     pub fn is_joma(&self) -> bool {
         self.is_channel() || self.description.starts_with(crate::feed::agent::LIVE_DESC)

@@ -44,8 +44,10 @@ pub struct QuickConfig {
     pub share_fps: u32,
     /// Video calls: "auto" (Jami adapts the bitrate), or "low", "medium", "high".
     pub video_quality: String,
-    /// Rounded corners (4 px) on panels, buttons and bubbles; off: square.
-    pub rounded: bool,
+    /// Corners of panels, buttons, cards and bubbles: "square" (Joma's look, the
+    /// default) or "rounded" (6 px), to try (discussion 2026-12-08-timeline, question
+    /// 15). The phone follows it.
+    pub corners: String,
     /// Show Joma's version in the tab strip.
     pub show_version: bool,
     /// Offer pre-releases (0.5.2.dev3, 0.6.0-rc.1) as updates too; off: stable only.
@@ -92,7 +94,7 @@ impl Default for QuickConfig {
             account: String::new(),
             share_fps: 60,
             video_quality: "auto".into(),
-            rounded: true,
+            corners: "square".into(),
             show_version: true,
             prereleases: false,
             close_quits: false,

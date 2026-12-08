@@ -118,6 +118,7 @@ impl Joma {
         };
         let ready = self.joma_ready();
         let error = agent.error.clone();
+        let stories_view = self.feed_ui.stories;
         let items = self.feed_items();
         let channel = self.feed_ui.channel.clone();
         let rows = self.feed_channels();
@@ -125,10 +126,24 @@ impl Joma {
         let recipe = channel.as_ref().and_then(|c| self.feed_recipe(c));
         let own = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.state.channel(c).is_some()));
         let busy = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.busy.contains(c)));
-        let side_panel = self.feed_ui.joma_open || self.feed_ui.thread.is_some() || recipe.is_some() && !self.feed_ui.recipe_hidden;
+        let side_panel = self.feed_ui.joma_open || self.feed_ui.thread.is_some() || self.feed_ui.story.is_some() || recipe.is_some() && !self.feed_ui.recipe_hidden;
 
-        let mut head = div().flex().flex_none().overflow_hidden().items_center().gap(px(8.)).h(px(44.)).pl(px(S3)).pr(px(if side_panel { S3 } else { CLOSE_W })).border_b_1().border_color(t.hair).child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(title));
+        // Now or Stories (question 9).
+        let views = div()
+            .flex()
+            .flex_none()
+            .child(button("feed-v-now", Mark::None, "now", t, !stories_view).on_click(cx.listener(|this, _, _, cx| {
+                this.feed_ui.stories = false;
+                cx.notify()
+            })))
+            .child(button("feed-v-stories", Mark::None, "stories", t, stories_view).on_click(cx.listener(|this, _, _, cx| {
+                this.feed_ui.stories = true;
+                this.feed_ui.catchup = false;
+                cx.notify()
+            })));
+        let mut head = div().flex().flex_none().overflow_hidden().items_center().gap(px(8.)).h(px(44.)).pl(px(S3)).pr(px(if side_panel { S3 } else { CLOSE_W })).border_b_1().border_color(t.hair).child(div().text_color(t.bright).font_weight(FontWeight::BOLD).child(title)).child(views);
         let sub = match (&channel, &recipe) {
+            _ if stories_view => format!("{} stories", self.feed_stories().len()),
             (Some(_), Some((r, own))) => format!("{} · runs at {}", if *own { "yours" } else { "followed" }, r.times.join(", ")),
             (None, _) => format!("{} posts", items.len()),
             _ => String::new(),
@@ -161,8 +176,22 @@ impl Joma {
                 }
             })));
         }
-        if channel.is_none() && ready && !side_panel {
+        if channel.is_none() && ready && !side_panel && !stories_view {
             head = head.child(button("feed-run-all", G_REFRESH, "run mine now", t, false).on_click(cx.listener(|this, _, _, cx| { this.joma_say("run all now", "", cx); })));
+        }
+        let l = |s: &'static str| if side_panel { "" } else { s };
+        if !stories_view {
+            head = head.child(button("feed-catchup", G_FORWARD, l("catch up"), t, self.feed_ui.catchup).tooltip(tip(t, "one card at a time: ← not for me, → dive in")).on_click(cx.listener(|this, _, _, cx| {
+                this.feed_ui.catchup = !this.feed_ui.catchup;
+                cx.notify()
+            })));
+        } else if ready {
+            head = head.child(button("feed-research", G_SEARCH, l("ask for research"), t, false).tooltip(tip(t, "@joma researches a question into a story (its cost first)")).on_click(cx.listener(|this, _, window, cx| this.joma_panel("research: ", window, cx))));
+            head = head.child(button("feed-follow", G_PLUS, l("follow a topic"), t, false).tooltip(tip(t, "a story @joma keeps up to date every week")).on_click(cx.listener(|this, _, window, cx| this.joma_panel("follow: ", window, cx))));
+            head = head.child(button("feed-archived", G_TRAY, l("archived"), t, self.feed_ui.archived).tooltip(tip(t, "show archived stories")).on_click(cx.listener(|this, _, _, cx| {
+                this.feed_ui.archived = !this.feed_ui.archived;
+                cx.notify()
+            })));
         }
 
         let mut chips = div().flex().flex_none().flex_wrap().gap(px(6.)).px(px(S3)).py(px(6.)).border_b_1().border_color(t.hair);
@@ -210,9 +239,36 @@ impl Joma {
         }
         let thread = self.feed_ui.thread.clone();
         let side = side_panel;
-        for it in &items {
-            let sel = thread.as_ref().is_some_and(|(c, m)| *c == it.conv && *m == it.msg);
-            list = list.child(self.feed_card_as(t, it, false, side, sel, cx));
+        // Undo the last "not for me".
+        if let Some((c, m)) = self.feed_ui.undo.clone() {
+            let title = self.model.conversations.get(&c).and_then(|cv| cv.messages.iter().find(|x| x.id == m)).and_then(|x| self.feed_ui.card(&x.id, &x.text)).map(|c| c.title).unwrap_or_default();
+            list = list.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.))
+                    .p(px(S2))
+                    .bg(t.raised)
+                    .text_size(px(t.size - 2.))
+                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(t.text).child(format!("Put away (not for me): {title}")))
+                    .child(button("feed-undo", G_UNDO, "undo", t, false).on_click(cx.listener(|this, _, _, cx| this.feed_undo(cx))))
+                    .child(button("feed-undo-x", Mark::None, "ok", t, false).on_click(cx.listener(|this, _, _, cx| {
+                        this.feed_ui.undo = None;
+                        cx.notify()
+                    }))),
+            );
+        }
+        if stories_view {
+            for e in self.feed_stories_list(t, cx) {
+                list = list.child(e);
+            }
+        } else if self.feed_ui.catchup {
+            list = list.child(self.feed_deck_view(t, cx));
+        } else {
+            let _ = &thread;
+            for e in self.feed_now(t, &items, side, cx) {
+                list = list.child(e);
+            }
         }
 
         // The panel follows its newest message.
@@ -225,6 +281,8 @@ impl Joma {
         }
         let right: Option<AnyElement> = if self.feed_ui.joma_open && ready {
             Some(self.joma_panel_view(t, cx))
+        } else if let Some(id) = self.feed_ui.story.clone() {
+            Some(self.story_panel(t, &id, cx))
         } else if let Some((c, m)) = thread {
             Some(self.feed_thread_panel(t, &c, &m, cx))
         } else if let (Some(c), Some((r, own)), false) = (channel.clone(), recipe, self.feed_ui.recipe_hidden || self.recipe_form.is_some()) {
@@ -301,7 +359,24 @@ impl Joma {
         if !compact && !c.channel.is_empty() {
             meta = meta.child(div().text_color(t.text).child(c.channel.clone()));
         }
-        meta = meta.child(div().child(when(it.ts)));
+        // When it happened (its sources' dates), then when it was posted.
+        let happened = c.when();
+        if !happened.is_empty() && !c.undated {
+            meta = meta.child(div().text_color(t.bright).child(happened));
+        }
+        meta = meta.child(div().child(format!("posted {}", when(it.ts))));
+        if c.undated {
+            let (cv, m) = (it.conv.clone(), it.msg.clone());
+            meta = meta.child(div().text_color(t.yellow).child("no date found")).child(
+                div()
+                    .id(SharedString::from(format!("old-{}", it.msg)))
+                    .text_color(t.cyan)
+                    .cursor_pointer()
+                    .hover(|d| d.text_color(t.accent))
+                    .child("mark as outdated")
+                    .on_click(cx.listener(move |this, _, _, cx| this.feed_outdated(&cv, &m, cx))),
+            );
+        }
         if !c.meta.is_empty() {
             meta = meta.child(div().child(c.meta.clone()));
         }
@@ -394,6 +469,9 @@ impl Joma {
             acts = acts.child(div().child(format!("{e} {n}")));
         }
         if !compact {
+            // Swipe's two ways (question 10): not for me, dive in.
+            let (cv, m) = (it.conv.clone(), it.msg.clone());
+            acts = acts.child(super::stories::act(format!("nfm-{}", it.msg), G_TIMES, "not for me".into(), false, t).on_click(cx.listener(move |this, _, _, cx| this.feed_not_for_me(&cv, &m, cx))));
             let (cv, m) = (it.conv.clone(), it.msg.clone());
             acts = acts.child(
                 div()
@@ -404,8 +482,8 @@ impl Joma {
                     .cursor_pointer()
                     .text_color(if sel { t.accent } else { t.muted })
                     .hover(|d| d.text_color(t.bright))
-                    .child(G_COMMENT.sized(14.))
-                    .child(if it.comments > 0 { it.comments.to_string() } else { "comment".into() })
+                    .child(G_FORWARD.sized(14.))
+                    .child(if it.comments > 0 { format!("dive in · {}", it.comments) } else { "dive in".into() })
                     .on_click(cx.listener(move |this, _, window, cx| this.feed_thread(&cv, &m, window, cx))),
             );
             let (cv, m) = (it.conv.clone(), it.msg.clone());
@@ -455,6 +533,8 @@ impl Joma {
             .gap(px(S3))
             .p(px(if compact { 8. } else { 12. }))
             .bg(t.bar)
+            .rounded(px(radius()))
+            .overflow_hidden()
             .border_1()
             .border_color(if sel { t.accent } else { t.hair })
             .children(picture)
@@ -464,10 +544,9 @@ impl Joma {
 
     /// A card's comments, and the field to add one.
     pub(super) fn feed_thread_panel(&self, t: &Theme, conv: &str, msg: &str, cx: &mut Context<Self>) -> AnyElement {
-        let agent = self.feed.as_ref().map(|a| a.state.agent_uri.clone()).unwrap_or_default();
         let mut list = div().id("thread").flex().flex_col().flex_1().min_h(px(0.)).overflow_y_scroll().gap(px(10.)).p(px(S3));
-        let replies: Vec<crate::model::Msg> = self.model.conversations.get(conv).map(|c| c.messages.iter().filter(|m| m.reply_to.as_deref() == Some(msg)).cloned().collect()).unwrap_or_default();
-        if replies.is_empty() {
+        let has = self.model.conversations.get(conv).is_some_and(|c| c.messages.iter().any(|m| m.reply_to.as_deref() == Some(msg)));
+        if !has {
             let channel = self.model.conversations.get(conv).is_some_and(|c| c.is_channel());
             let live = self.feed.as_ref().is_some_and(|a| a.state.live == conv);
             list = list.child(div().text_color(t.muted).text_size(px(t.size - 2.)).child(if channel {
@@ -479,6 +558,44 @@ impl Joma {
             }));
         }
         let thinking = self.feed.as_ref().is_some_and(|a| a.thinking);
+        for b in self.feed_replies(t, conv, &[msg.to_owned()], cx) {
+            list = list.child(b);
+        }
+        if thinking {
+            list = list.child(div().text_color(t.magenta).text_size(px(t.size - 2.)).child("@joma is thinking…"));
+        }
+        let (c2, m2) = (conv.to_owned(), msg.to_owned());
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(px(340.))
+            .border_l_1()
+            .border_color(t.hair)
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .h(px(44.))
+                    .pl(px(S3))
+                    .pr(px(CLOSE_W))
+                    .border_b_1()
+                    .border_color(t.hair)
+                    .child(div().flex_1().text_color(t.bright).font_weight(FontWeight::BOLD).child("Comments"))
+                    .child(button("thread-close", Mark::None, "hide", t, false).on_click(cx.listener(move |this, _, window, cx| this.feed_thread(&c2, &m2, window, cx)))),
+            )
+            .child(list)
+            .child(div().flex_none().p(px(S2)).border_t_1().border_color(t.hair).child(self.input.clone()))
+            .into_any_element()
+    }
+
+    /// The replies to any of `ids` in `conv`, oldest first: comments, @joma's answers,
+    /// recipe changes with undo, cards.
+    pub(super) fn feed_replies(&self, t: &Theme, conv: &str, ids: &[String], cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let agent = self.feed.as_ref().map(|a| a.state.agent_uri.clone()).unwrap_or_default();
+        let replies: Vec<crate::model::Msg> = self.model.conversations.get(conv).map(|c| c.messages.iter().filter(|m| m.reply_to.as_ref().is_some_and(|r| ids.contains(r))).cloned().collect()).unwrap_or_default();
+        let mut out = vec![];
         for m in replies {
             let bare = crate::model::bare_uri(&m.author).to_owned();
             let is_joma = !agent.is_empty() && bare == agent;
@@ -508,7 +625,7 @@ impl Joma {
                     block = block.child(box_);
                 }
                 Some(card) => {
-                    let it = Item { conv: conv.to_owned(), msg: m.id.clone(), ts: m.ts, card, reactions: m.reactions.clone(), comments: 0 };
+                    let it = Item { conv: conv.to_owned(), msg: m.id.clone(), ts: m.ts, card, reactions: m.reactions.clone(), comments: 0, versions: vec![] };
                     block = block.child(self.feed_card(t, &it, true, false, cx));
                 }
                 None => {
@@ -523,35 +640,9 @@ impl Joma {
                     }
                 }
             }
-            list = list.child(block);
+            out.push(block.into_any_element());
         }
-        if thinking {
-            list = list.child(div().text_color(t.magenta).text_size(px(t.size - 2.)).child("@joma is thinking…"));
-        }
-        let (c2, m2) = (conv.to_owned(), msg.to_owned());
-        div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .w(px(340.))
-            .border_l_1()
-            .border_color(t.hair)
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .h(px(44.))
-                    .pl(px(S3))
-                    .pr(px(CLOSE_W))
-                    .border_b_1()
-                    .border_color(t.hair)
-                    .child(div().flex_1().text_color(t.bright).font_weight(FontWeight::BOLD).child("Comments"))
-                    .child(button("thread-close", Mark::None, "hide", t, false).on_click(cx.listener(move |this, _, window, cx| this.feed_thread(&c2, &m2, window, cx)))),
-            )
-            .child(list)
-            .child(div().flex_none().p(px(S2)).border_t_1().border_color(t.hair).child(self.input.clone()))
-            .into_any_element()
+        out
     }
 
     /// A channel's recipe on the right of its page.
@@ -683,7 +774,7 @@ impl Joma {
                 // In a chat a card has its comments: it works as a thread.
                 let comments = self.model.conversations.get(conv).map_or(0, |c| c.messages.iter().filter(|x| x.reply_to.as_deref() == Some(m.id.as_str())).count());
                 let sel = self.feed_ui.thread.as_ref().is_some_and(|(c, x)| c == conv && *x == m.id);
-                let it = Item { conv: conv.to_owned(), msg: m.id.clone(), ts: m.ts, card, reactions: m.reactions.clone(), comments };
+                let it = Item { conv: conv.to_owned(), msg: m.id.clone(), ts: m.ts, card, reactions: m.reactions.clone(), comments, versions: vec![] };
                 div().w(px(width)).child(self.feed_card_as(t, &it, false, width < 520., sel, cx)).into_any_element()
             }
         };

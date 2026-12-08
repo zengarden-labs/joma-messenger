@@ -45,8 +45,10 @@ account from this machine: two clicks when your other devices keep it, else typi
 ## Settings
 The sliders icon at the bottom of the rail opens a page in place of the list and the
 conversation (the icon again, ✕ or Esc closes it), with sections on the left:
-**audio**, **video**, **desktop share**, **about** (version, account, keys). Colours,
-the font and the window's corners come from Omarchy, so there is no interface section. Audio and video: microphone, speakers and the device that rings;
+**audio**, **video**, **desktop share**, **about** (version, account, keys, corners).
+Colours, the font and the window's corners come from Omarchy, so there is no interface
+section; **corners** in about makes Joma's own panels, buttons and cards rounded to try
+that look (square is Joma's; the phone follows it; `joma corners square|rounded`). Audio and video: microphone, speakers and the device that rings;
 noise and echo removal (auto, Jami's, the system's, off) and automatic gain; the camera,
 its resolution and frame rate; call quality (auto lets Jami adapt; low, medium, high
 fix the video bitrate at 0.5, 1.5 or 4 Mb/s, applied again at every start since the
@@ -388,6 +390,41 @@ for each role (scout, writer, chat: haiku, sonnet, opus) and the usage per chann
 model. @joma thinks with Claude Code, installed and signed in here: runs count against that
 account. `joma feed` drives all of it.
 
+**Dates, news and stories** (discussion 2026-12-08-timeline). Every source keeps the date
+it was published; when a feed or a web search gives none, @joma reads it from the page. A
+card says when it happened and when its sources came out ("Dec 7 · 3 sources, Dec 5–7")
+and when it was posted. Items older than the channel's window (**news is at most N days
+old**, a week by default) are never posted as news: they go to the channel's archive and
+into stories. A card whose sources have no date at all says **no date found** with **mark
+as outdated** (🕰): `joma feed undated` counts how many come and how many were old, before
+deciding to drop them.
+
+There are two sizes. **News**: one thing, or a few sources telling the same thing.
+**Stories**: an event with a dated timeline that grows. A run gives @joma the open
+stories: what fits one becomes an entry of it, placed at its own date, and the story comes
+back to the top as updated instead of a second card. An entry dated before what the story
+already told is a late find, ◷ in blue for good; new entries are ★ in amber until you read
+them; corrections ✎. Each update says what it changed, and a story opens with what changed
+since you read it. Stories also come from **ask for research** (a question; the research
+model, opus by default, with its cost said first) and **follow a topic** (a story @joma
+looks at again every week or month), from every channel's runs, and from a channel's week
+(its **digest**: week, month or off). Stories can be archived (they stop updating),
+deleted, or merged; @joma suggests a merge when two look alike, never on its own.
+
+The Feed tab has **now** (the timeline, newest first, a separator per day) and
+**stories** (followed topics and research, stories, weeks). On each card **not for me**
+puts it away (👎, which teaches the channel; **undo** above the list) and **dive in** opens
+a story on the right, or a news card's comments. **catch up** shows one card at a time:
+← not for me, → dive in, ↓ later. A story on the right: what changed, its summary, the
+timeline with each source's date, who follows it, how often @joma looks again, **look
+now**, archive, merge into…, delete, then its room: comments on any of its versions, and
+**expand**, **what came before?**, **other side**, **correct this**, which ask @joma; what it
+adds or corrects goes into the timeline. In @joma's chat: `research <question>`, `follow
+<topic>` (then `go`), `stories`, `archive|unarchive <story>`, `merge <a> into <b>`, `delete
+story <s>`, `undated`. `joma feed stories|story|research|follow|merge|every|not-for-me|
+outdated|undo|undated|deck`, `joma feed archive|unarchive|delete|refresh story <s>`, `joma
+ui feed-now|feed-stories|feed-catchup|story:<id>`.
+
 ## Files
 Paste a picture (Ctrl+V), paste files copied in the file manager, or drop files on the
 conversation: they wait above the composer (✕ removes one) and Enter sends them, after
@@ -553,6 +590,11 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.6.0.dev6 (2026-12-08): dates on every source (read from the page when missing),
+  old items never posted as news, undated ones marked with "mark as outdated"; news and
+  stories: timelines that grow, late finds (◷) at their date, corrections, research,
+  followed topics, weekly digests, archive, merge; the Feed tab's now, stories and catch
+  up, not for me with undo, dive in; corners square or rounded (`joma corners`).
 - 0.6.0.dev5 (2026-12-03): cards in any chat (the card button beside attachments): reacted
   to and commented on, their comments a thread on the right; the live chat is a plain chat
   again (no thread list), @joma answering in it and in its cards' comments; `joma card`;
