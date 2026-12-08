@@ -117,3 +117,14 @@ A card gets its size (bit, story, report) and when the event happened. Each link
 First the dates and freshness (1, 2): they are small and fix today's old news. Then stories that grow, late finds and the update log (4, 5, 8). Then Now and Stories with swiping on the desktop, and on the phone in the Flutter app. Then reports and tracked topics (6, 7), then research and the story room (11, 12).
 
 - [ ] A: Revisit the plan and implement everything on desktop and mobile. The mobile mock-ups have rounded icons all over, and the desktop mock-up too: harmonize, one look and feel. For now the squared identity on both, with an option to round corners to test looks.
+
+# Built (2026-12-08)
+
+Desktop 0.6.0-dev.6 and Android 0.1.0.dev12, as answered: news and stories only (stories
+from a channel, a followed topic, research or a channel's week); dates on every source,
+a week by default, old items only as story entries (◷ found late); undated news posted
+with "mark as outdated" (`joma feed undated` counts them); archive, delete, merge
+(suggested, never forced); now, stories, catch up, not for me with undo, dive in; corners
+square on both with a rounded option (the phone follows the desktop). D-30 and D-31
+proposed. Not yet: splitting a story; archive and merge from the phone go through
+@joma's chat.
