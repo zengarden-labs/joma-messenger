@@ -22,8 +22,8 @@ pub struct FeedUi {
     pub joma_reply: Option<String>,
     /// Messages the @joma panel showed last (it follows the newest).
     pub joma_seen: usize,
-    /// The recipe is hidden on a channel's page.
-    pub recipe_hidden: bool,
+    /// The channel's recipe is open on the right (from "edit channel" only).
+    pub recipe_open: bool,
     /// Only what we liked.
     pub liked: bool,
     /// The comments shown on the right: (conversation, card message).
@@ -367,6 +367,7 @@ impl Joma {
 
     pub fn feed_select(&mut self, channel: Option<String>, cx: &mut Context<Self>) {
         self.feed_ui.channel = channel;
+        self.feed_ui.recipe_open = false;
         self.feed_ui.thread = None;
         self.feed_ui.story = None;
         self.recipe_form = None;
@@ -564,6 +565,31 @@ impl Joma {
         }
         if let Some(chat) = self.feed.as_ref().map(|a| a.state.chat.clone()) {
             self.mark_read_pub(&chat);
+        }
+        cx.notify();
+    }
+
+    /// The Feed tab's panel on the right, if one is open.
+    pub fn feed_side_open(&self) -> bool {
+        self.tab == crate::app::Tab::Feed && (self.feed_ui.joma_open || self.feed_ui.story.is_some() || self.feed_ui.thread.is_some() || self.feed_ui.recipe_open && self.feed_ui.channel.is_some())
+    }
+
+    /// Close the Feed tab's panel on the right (the window's ✕ does this first).
+    pub fn feed_close_side(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.feed_ui.joma_open {
+            return self.joma_panel_close(window, cx);
+        }
+        if self.feed_ui.story.is_some() {
+            self.feed_story_seen();
+            self.feed_ui.story = None;
+            self.feed_ui.thread = None;
+        } else if self.feed_ui.thread.is_some() {
+            self.feed_ui.thread = None;
+            if self.mode == Mode::Comment {
+                self.set_mode(Mode::Chat, window, cx);
+            }
+        } else {
+            self.feed_ui.recipe_open = false;
         }
         cx.notify();
     }

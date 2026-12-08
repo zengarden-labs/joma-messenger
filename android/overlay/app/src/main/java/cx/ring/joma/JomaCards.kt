@@ -99,6 +99,10 @@ object JomaCards {
             Entry(it.optLong("date"), it.optString("title"), it.optString("text"), links(it.optJSONArray("links")), it.optLong("found"), it.optString("mark"))
         }
 
+    /** A day and a time, always with the day: "Dec 8 13:08" (milliseconds). */
+    @JvmStatic
+    fun stamp(ms: Long): String = day(ms / 1000) + " " + SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(ms))
+
     /** "Dec 7", with the year when it is not this one (seconds). */
     @JvmStatic
     fun day(t: Long): String {
@@ -376,8 +380,8 @@ object JomaCards {
         val sub = listOfNotNull(
             c.sourceName.takeIf { it.isNotBlank() && !c.isStory },
             c.channel.takeIf { it.isNotBlank() },
-            whenLine(c).takeIf { it.isNotBlank() },
-            "posted " + time(i.timestamp),
+            whenLine(c).takeIf { it.isNotBlank() }?.let { if (c.isStory || c.undated) it else "published $it" },
+            (if (c.isStory) "updated " else "found ") + stamp(i.timestamp),
         ).joinToString(" · ")
         val names = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL

@@ -374,8 +374,13 @@ class JomaFeedActivity : AppCompatActivity() {
             setPadding(dp(6), dp(1), dp(6), dp(1))
             background = GradientDrawable().apply { setColor(green); cornerRadius = JomaPalette.radius(context) }
         } else JomaCards.tag(this, c.sourceKind))
-        val sub = listOfNotNull(names[channelOf(it)], JomaCards.whenLine(c).takeIf { s -> s.isNotBlank() }).joinToString(" · ")
-        head.addView(text(sub, 12f, quiet).apply { setPadding(dp(8), 0, 0, 0); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))
+        // Dates on every card: news, when published and found; a story, its last update.
+        val sub = listOfNotNull(
+            names[channelOf(it)],
+            JomaCards.whenLine(c).takeIf { s -> s.isNotBlank() && !c.isStory }?.let { s -> if (c.undated) s else "published $s" },
+            (if (c.isStory) "updated " else "found ") + JomaCards.stamp(it.msg.timestamp),
+        ).joinToString(" · ")
+        head.addView(text(sub, 12f, quiet).apply { setPadding(dp(8), 0, 0, 0); maxLines = 2 }, LinearLayout.LayoutParams(0, -2, 1f))
         if (c.isStory && fresh(it)) head.addView(text("new", 12f, 0xFFE8C26A.toInt()))
         f.addView(head)
         f.addView(text(c.title, 16f, bright, true).apply { setPadding(0, dp(8), 0, 0) })
@@ -523,7 +528,7 @@ class JomaFeedActivity : AppCompatActivity() {
         fun add(v: View, top: Int = 6) = list.addView(v.apply { setPadding(pad, dp(top), pad, 0) })
         add(text("◇ " + JomaCards.originName(c.origin) + (names[channelOf(it)]?.let { n -> " · $n" } ?: "") + if (c.archived) " · archived" else "", 12f, green), 10)
         add(text(c.title, 19f, bright, true))
-        add(text(JomaCards.whenLine(c), 12f, quiet), 4)
+        add(text(JomaCards.whenLine(c) + " · updated " + JomaCards.stamp(it.msg.timestamp), 12f, quiet), 4)
         // What changed: since you read it, or this update.
         val since = storySince
         val newer = c.entries.filter { e -> since > 0 && e.found > since }

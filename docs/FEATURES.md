@@ -423,7 +423,14 @@ adds or corrects goes into the timeline. In @joma's chat: `research <question>`,
 <topic>` (then `go`), `stories`, `archive|unarchive <story>`, `merge <a> into <b>`, `delete
 story <s>`, `undated`. `joma feed stories|story|research|follow|merge|every|not-for-me|
 outdated|undo|undated|deck`, `joma feed archive|unarchive|delete|refresh story <s>`, `joma
-ui feed-now|feed-stories|feed-catchup|story:<id>`.
+ui feed-now|feed-stories|feed-catchup|feed-channel:<name>|feed-recipe|story:<id>`.
+
+A channel's recipe opens only from **edit channel** in its header (picking a channel or a
+chip shows its posts); the recipe has **edit** (the form), **@joma** (change it by
+talking) and **hide**. Every panel on the right has **hide**, and the window's ✕ above a
+panel closes that panel, not the window. Every card says its dates: news **published**
+(its sources) and **found** (when @joma posted it), stories **updated** (the last update),
+with the day always written, here and on the phone.
 
 ## Files
 Paste a picture (Ctrl+V), paste files copied in the file manager, or drop files on the
@@ -603,6 +610,10 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.6.0.dev8 (2026-12-08): a channel's recipe opens only from **edit channel** (with
+  edit, @joma, hide); the window's ✕ over a Feed panel closes the panel; every card says
+  its dates (news published and found, stories updated, always with the day), on the
+  phone too (Android 0.1.0.dev13); `joma ui feed-channel:<name>|feed-recipe`.
 - 0.6.0.dev7 (2026-12-08): the Feed's cards keep their height again (news in Now were
   squeezed and cut, unreadable, in 0.6.0.dev6).
 - 0.6.0.dev6 (2026-12-08): dates on every source (read from the page when missing),

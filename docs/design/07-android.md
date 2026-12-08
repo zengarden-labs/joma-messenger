@@ -199,6 +199,10 @@ chat cards show when, a story's origin and last entries, and mark as outdated. C
 cards were not drawn there). Not yet: archive, merge, delete and how often from the
 phone (they go through @joma's chat).
 
+0.1.0.dev13 (2026-12-08): dates on every card, in chats and in the Feed: news
+"published <sources' day> · found <day time>", stories "updated <day time>"
+(`JomaCards.stamp`).
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its

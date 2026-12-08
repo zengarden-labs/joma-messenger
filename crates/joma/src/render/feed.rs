@@ -126,7 +126,7 @@ impl Joma {
         let recipe = channel.as_ref().and_then(|c| self.feed_recipe(c));
         let own = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.state.channel(c).is_some()));
         let busy = channel.as_ref().is_some_and(|c| self.feed.as_ref().is_some_and(|a| a.busy.contains(c)));
-        let side_panel = self.feed_ui.joma_open || self.feed_ui.thread.is_some() || self.feed_ui.story.is_some() || recipe.is_some() && !self.feed_ui.recipe_hidden;
+        let side_panel = self.feed_ui.joma_open || self.feed_ui.thread.is_some() || self.feed_ui.story.is_some() || recipe.is_some() && self.feed_ui.recipe_open;
 
         // Now or Stories (question 9).
         let views = div()
@@ -150,20 +150,22 @@ impl Joma {
         };
         head = head.child(div().flex_1().min_w(px(0.)).truncate().text_size(px(t.size - 2.)).text_color(t.muted).child(sub));
         if let (Some(c), true) = (channel.clone(), own) {
-            // Beside a panel the column is narrow: icons, their names in tooltips.
-            let l = |s: &'static str| if side_panel { "" } else { s };
+            // A channel's header has many buttons: run and invite are icons (names in
+            // tooltips), so edit channel and catch up stay clear of the window's ✕.
+            let l = |s: &'static str| if side_panel || s != "running…" { "" } else { s };
             head = head.child(button("feed-run", G_REFRESH, if busy { l("running…") } else { l("run now") }, t, busy).tooltip(tip(t, "run now")).on_click(cx.listener(move |this, _, _, cx| this.feed_run(&c, cx))));
             head = head.child(button("feed-invite", G_USER_PLUS, l("invite"), t, self.feed_ui.inviting).tooltip(tip(t, "let a contact follow it")).on_click(cx.listener(|this, _, _, cx| {
                 this.feed_ui.inviting = !this.feed_ui.inviting;
                 cx.notify()
             })));
             let name = rows.iter().find(|r| Some(&r.conv) == channel.as_ref()).map(|r| r.name.clone()).unwrap_or_default();
-            head = head.child(button("feed-edit", G_PENCIL, l("edit"), t, false).tooltip(tip(t, "edit it with @joma")).on_click(cx.listener(move |this, _, window, cx| this.joma_panel(&format!("About “{name}”: "), window, cx))));
+            let _ = name;
         }
+        // The recipe opens only from here (edit channel), never by picking a channel.
         if channel.is_some() && recipe.is_some() {
-            let shown = !self.feed_ui.recipe_hidden;
-            head = head.child(button("feed-recipe", G_FILE, if side_panel { "" } else { "recipe" }, t, shown).tooltip(tip(t, if shown { "hide the recipe" } else { "show the recipe" })).on_click(cx.listener(|this, _, _, cx| {
-                this.feed_ui.recipe_hidden = !this.feed_ui.recipe_hidden;
+            let shown = self.feed_ui.recipe_open;
+            head = head.child(button("feed-edit", G_PENCIL, if side_panel { "" } else { "edit channel" }, t, shown).tooltip(tip(t, if shown { "hide the recipe" } else { "the channel's recipe: edit it, or change it with @joma" })).on_click(cx.listener(|this, _, _, cx| {
+                this.feed_ui.recipe_open = !this.feed_ui.recipe_open;
                 cx.notify()
             })));
         }
@@ -285,7 +287,7 @@ impl Joma {
             Some(self.story_panel(t, &id, cx))
         } else if let Some((c, m)) = thread {
             Some(self.feed_thread_panel(t, &c, &m, cx))
-        } else if let (Some(c), Some((r, own)), false) = (channel.clone(), recipe, self.feed_ui.recipe_hidden || self.recipe_form.is_some()) {
+        } else if let (Some(c), Some((r, own)), false) = (channel.clone(), recipe, !self.feed_ui.recipe_open || self.recipe_form.is_some()) {
             Some(self.recipe_panel(t, &c, &r, own, cx))
         } else {
             None
@@ -359,12 +361,12 @@ impl Joma {
         if !compact && !c.channel.is_empty() {
             meta = meta.child(div().text_color(t.text).child(c.channel.clone()));
         }
-        // When it happened (its sources' dates), then when it was posted.
+        // When it was published (its sources' dates), then when @joma found it.
         let happened = c.when();
         if !happened.is_empty() && !c.undated {
-            meta = meta.child(div().text_color(t.bright).child(happened));
+            meta = meta.child(div().text_color(t.bright).child(format!("published {happened}")));
         }
-        meta = meta.child(div().child(format!("posted {}", when(it.ts))));
+        meta = meta.child(div().child(format!("found {}", super::stamp(it.ts))));
         if c.undated {
             let (cv, m) = (it.conv.clone(), it.msg.clone());
             meta = meta.child(div().text_color(t.yellow).child("no date found")).child(
@@ -652,13 +654,19 @@ impl Joma {
         let h = |name: &'static str| div().pt(px(S2)).text_size(px(t.size - 3.)).text_color(t.muted).child(name.to_uppercase());
         let mut p = div().id("recipe").flex().flex_col().flex_none().w(px(340.)).gap(px(4.)).p(px(S3)).pr(px(CLOSE_W)).border_l_1().border_color(t.hair).overflow_y_scroll().text_size(px(t.size - 1.));
         let c = conv.to_owned();
+        let name = self.feed_channels().into_iter().find(|r| r.conv == conv).map(|r| r.name).unwrap_or_default();
         p = p.child(
             div()
                 .flex()
                 .items_center()
                 .gap(px(6.))
                 .child(div().flex_1().text_color(t.bright).font_weight(FontWeight::BOLD).child("Recipe"))
-                .when(own, |d| d.child(button("recipe-edit", G_PENCIL, "edit", t, false).tooltip(tip(t, "edit the recipe's fields")).on_click(cx.listener(move |this, _, window, cx| this.recipe_form_open(&c, window, cx))))),
+                .when(own, |d| d.child(button("recipe-edit", G_PENCIL, "edit", t, false).tooltip(tip(t, "edit the recipe's fields")).on_click(cx.listener(move |this, _, window, cx| this.recipe_form_open(&c, window, cx)))))
+                .child(button("recipe-joma", G_COMMENT, "", t, false).tooltip(tip(t, "change it with @joma")).on_click(cx.listener(move |this, _, window, cx| this.joma_panel(&format!("About “{name}”: "), window, cx))))
+                .child(button("recipe-close", Mark::None, "hide", t, false).on_click(cx.listener(|this, _, _, cx| {
+                    this.feed_ui.recipe_open = false;
+                    cx.notify()
+                }))),
         );
         if !r.prompt.is_empty() {
             p = p.child(h("about")).child(div().text_color(t.text).child(r.prompt.clone()));

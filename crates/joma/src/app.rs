@@ -5729,6 +5729,15 @@ impl Joma {
                 self.feed_ui.stories = what == "feed-stories";
                 self.feed_ui.catchup = what == "feed-catchup";
             }
+            // A channel by name (its page, the recipe closed), and its recipe.
+            s if s.starts_with("feed-channel:") => {
+                let name = s["feed-channel:".len()..].to_lowercase();
+                self.settings = None;
+                self.tab = Tab::Feed;
+                let conv = self.feed_channels().into_iter().find(|r| r.name.to_lowercase() == name).map(|r| r.conv);
+                self.feed_select(conv, cx);
+            }
+            "feed-recipe" => self.feed_ui.recipe_open = !self.feed_ui.recipe_open,
             s if s.starts_with("story:") => {
                 let id = s[6..].to_owned();
                 let keep = self.feed_ui.archived;

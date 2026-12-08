@@ -96,7 +96,7 @@ impl Joma {
             meta = meta.child(div().text_color(t.text).child(c.channel.clone()));
         }
         meta = meta.child(div().child(format!("{} entries", c.entries.len())));
-        meta = meta.child(div().child(format!("updated {}", when(it.ts))));
+        meta = meta.child(div().child(format!("updated {}", super::stamp(it.ts))));
         if c.archived {
             meta = meta.child(div().text_color(t.yellow).child("archived"));
         } else if unread && read > 0 {

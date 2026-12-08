@@ -50,6 +50,12 @@ pub fn when(ts: i64) -> String {
     }
 }
 
+/// A day and a time, always with the day ("Dec 8 13:08"): the dates on feed items.
+pub fn stamp(ts: i64) -> String {
+    let (hm, _, _) = local_time(ts);
+    format!("{} {hm}", crate::feed::day(ts))
+}
+
 /// A stable colour per author.
 fn author_color(t: &Theme, uri: &str) -> Hsla {
     let palette = [t.cyan, t.magenta, t.green, t.yellow, t.red];
@@ -424,9 +430,16 @@ impl Render for Joma {
                 .text_color(t.text)
                 .cursor_pointer()
                 .hover(move |d| d.bg(red).text_color(gpui::white()))
-                .tooltip(tip(&t, if self.quick.close_quits { "quit Joma" } else { "hide · Joma stays in the bar" }))
+                .tooltip(tip(&t, if self.feed_side_open() { "close the panel" } else if self.quick.close_quits { "quit Joma" } else { "hide · Joma stays in the bar" }))
                 .child(G_TIMES)
-                .on_click(cx.listener(|this, _, _, cx| this.close_window(cx)))
+                .on_click(cx.listener(|this, _, window, cx| {
+                    // Over a panel of the Feed tab it closes the panel, not the window.
+                    if this.feed_side_open() {
+                        this.feed_close_side(window, cx)
+                    } else {
+                        this.close_window(cx)
+                    }
+                }))
         });
         div()
             .id("joma")
