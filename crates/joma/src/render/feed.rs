@@ -527,14 +527,16 @@ impl Joma {
             }
             body = body.child(menu);
         }
+        // flex_none: in the scrolling list a card keeps its height (it shrank to fit and
+        // was cut before).
         div()
             .flex()
+            .flex_none()
             .when(stacked, |d| d.flex_col())
             .gap(px(S3))
             .p(px(if compact { 8. } else { 12. }))
             .bg(t.bar)
             .rounded(px(radius()))
-            .overflow_hidden()
             .border_1()
             .border_color(if sel { t.accent } else { t.hair })
             .children(picture)

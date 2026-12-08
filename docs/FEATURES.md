@@ -603,6 +603,8 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## Log
+- 0.6.0.dev7 (2026-12-08): the Feed's cards keep their height again (news in Now were
+  squeezed and cut, unreadable, in 0.6.0.dev6).
 - 0.6.0.dev6 (2026-12-08): dates on every source (read from the page when missing),
   old items never posted as news, undated ones marked with "mark as outdated"; news and
   stories: timelines that grow, late finds (◷) at their date, corrections, research,

@@ -77,7 +77,7 @@ impl Joma {
             let (d, label) = day_label(it.ts);
             if last != Some(d) {
                 last = Some(d);
-                out.push(div().flex().items_center().gap(px(8.)).pt(px(if out.is_empty() { 0. } else { S2 })).text_size(px(t.size - 3.)).text_color(t.muted).child(label.to_uppercase()).child(div().flex_1().h(px(1.)).bg(t.hair)).into_any_element());
+                out.push(div().flex().flex_none().items_center().gap(px(8.)).pt(px(if out.is_empty() { 0. } else { S2 })).text_size(px(t.size - 3.)).text_color(t.muted).child(label.to_uppercase()).child(div().flex_1().h(px(1.)).bg(t.hair)).into_any_element());
             }
             let sel = thread.as_ref().is_some_and(|(c, m)| *c == it.conv && (*m == it.msg || it.versions.contains(m)));
             out.push(if it.card.is_story() { self.story_card(t, it, sel, cx) } else { self.feed_card_as(t, it, false, side, sel, cx) });
@@ -146,6 +146,7 @@ impl Joma {
         div()
             .id(SharedString::from(format!("story-{}", it.msg)))
             .flex()
+            .flex_none()
             .gap(px(S3))
             .p(px(12.))
             .bg(t.bar)
