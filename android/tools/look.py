@@ -78,10 +78,11 @@ def main():
          "        // joma: the bar at the bottom, like the desktop's compact panel.\n"
          "        cx.ring.joma.JomaBar.install(jomaBar, fragmentContainer, listOf(\n"
          "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_chat, \"chats\", true) { cx.ring.joma.JomaRows.contacts = false; conversationFilterBar.conversationFilters.check(R.id.filter_all); mSmartListFragment?.getRecyclerView()?.adapter?.notifyDataSetChanged() },\n"
+         "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_feed, \"feed\", false) { startActivity(Intent(requireContext(), cx.ring.joma.JomaFeedActivity::class.java)) },\n"
          "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_users, \"contacts\", true) { cx.ring.joma.JomaRows.contacts = true; conversationFilterBar.conversationFilters.check(R.id.filter_contacts); mSmartListFragment?.getRecyclerView()?.adapter?.notifyDataSetChanged() },\n"
          "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_folder, \"files\", false) { startActivity(Intent(requireContext(), cx.ring.joma.JomaFilesActivity::class.java)) },\n"
          "            cx.ring.joma.JomaBar.Item(R.drawable.joma_ic_settings, \"settings\", false) { (activity as? HomeActivity)?.goToAdvancedSettings() },\n"
-         "        ), if (conversationFilter.value == ConversationFilter.Contacts) 1 else 0) { cx.ring.joma.JomaBar.clickNavigation(searchBar) }\n"
+         "        ), if (conversationFilter.value == ConversationFilter.Contacts) 2 else 0) { cx.ring.joma.JomaBar.clickNavigation(searchBar) }\n"
          "        cx.ring.joma.JomaRows.contacts = conversationFilter.value == ConversationFilter.Contacts\n")
     edit(work / "app/src/main/java/cx/ring/viewholders/SmartListViewHolder.kt",
          "                    else DateUtils.getRelativeTimeSpanString(lastInteraction, System.currentTimeMillis(), 0L, DateUtils.FORMAT_ABBREV_ALL)\n",
@@ -166,6 +167,12 @@ def main():
          "            jomaDevicesRow.setOnClickListener { (activity as? cx.ring.client.HomeActivity)?.goToAccountSettings() }\n")
     edit(work / "app/src/main/AndroidManifest.xml",
          '        <activity\n            android:name=".client.LogsActivity"',
+         '        <activity\n'
+         '            android:name="cx.ring.joma.JomaFeedActivity"\n'
+         '            android:exported="false"\n'
+         '            android:label="Feed"\n'
+         '            android:windowSoftInputMode="adjustResize"\n'
+         '            android:theme="@style/AppTheme" />\n'
          '        <activity\n'
          '            android:name="cx.ring.joma.JomaFilesActivity"\n'
          '            android:exported="false"\n'

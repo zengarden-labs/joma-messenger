@@ -93,12 +93,26 @@ object JomaPalette {
         // Only from our own account (another of our devices).
         if (own == null || !from.contains(own.removePrefix("jami:").removePrefix("ring:"))) return
         val name = try { JSONObject(json).optString("name") } catch (_: Exception) { "" }
-        if (name.isEmpty() || JomaPaletteTable.themes.none { it.name == name }) return
+        val corners = try { JSONObject(json).optString("corners") } catch (_: Exception) { "" }
         val p = prefs(c)
+        // Square or rounded corners follow the desktop (discussion 2026-12-08-timeline, Q15).
+        if (corners.isNotEmpty() && p.getString(CORNERS, "square") != corners) {
+            p.edit().putString(CORNERS, corners).apply()
+            if (name.isEmpty() || p.getString(DESKTOP, "") == name) return restart(c)
+        }
+        if (name.isEmpty() || JomaPaletteTable.themes.none { it.name == name }) return
         if (p.getString(DESKTOP, "") == name) return
         p.edit().putString(DESKTOP, name).apply()
         if (choice(c) == "desktop") restart(c)
     }
+
+    private const val CORNERS = "corners"
+
+    /** Corners of joma's own cards and buttons: 0 (square, joma's look) or 6 dp when the
+     *  desktop says "rounded". */
+    @JvmStatic
+    fun radius(c: Context): Float =
+        if (prefs(c).getString(CORNERS, "square") == "rounded") 6 * c.resources.displayMetrics.density else 0f
 
     private fun restart(c: Context) {
         android.os.Handler(c.mainLooper).post {

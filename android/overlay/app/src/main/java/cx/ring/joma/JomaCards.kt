@@ -45,8 +45,16 @@ import java.util.Locale
 
 object JomaCards {
     const val MARK = "⟦joma⟧"
+    /** Reactions @joma reads: not for me, outdated (no date found), later (in Catch up). */
+    const val NOT_FOR_ME = "👎"
+    const val OUTDATED = "🕰"
+    const val LATER = "👀"
 
-    class Link(val title: String, val url: String, val kind: String)
+    class Link(val title: String, val url: String, val kind: String, val date: Long = 0)
+
+    /** A story's timeline entry: [mark] is "new" (★), "late" (◷, found after later
+     *  events), "fix" (✎ a correction) or "". Times in seconds. */
+    class Entry(val date: Long, val title: String, val text: String, val links: List<Link>, val found: Long, val mark: String)
 
     class Card(
         val kind: String,
@@ -65,14 +73,75 @@ object JomaCards {
         val channel: String,
         val asked: Boolean,
         val recipe: JSONObject?,
-    )
+        /** When it happened (seconds), 0 when no source had a date. */
+        val date: Long = 0,
+        val undated: Boolean = false,
+        /** A story's id (all its versions share it), its origin and timeline. */
+        val story: String = "",
+        val origin: String = "",
+        val entries: List<Entry> = emptyList(),
+        val log: List<String> = emptyList(),
+        val updated: Long = 0,
+        val archived: Boolean = false,
+    ) {
+        val isStory get() = kind == "story" && story.isNotEmpty()
+    }
 
     private val parsed = HashMap<String, Card?>()
     private val openComments = mutableSetOf<String>()
     private val openText = mutableSetOf<String>()
 
     private fun links(a: org.json.JSONArray?): List<Link> =
-        (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }.map { Link(it.optString("title"), it.optString("url"), it.optString("kind")) }
+        (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }.map { Link(it.optString("title"), it.optString("url"), it.optString("kind"), it.optLong("date")) }
+
+    private fun entries(a: org.json.JSONArray?): List<Entry> =
+        (0 until (a?.length() ?: 0)).mapNotNull { a?.optJSONObject(it) }.map {
+            Entry(it.optLong("date"), it.optString("title"), it.optString("text"), links(it.optJSONArray("links")), it.optLong("found"), it.optString("mark"))
+        }
+
+    /** "Dec 7", with the year when it is not this one (seconds). */
+    @JvmStatic
+    fun day(t: Long): String {
+        if (t <= 0) return ""
+        val d = Date(t * 1000)
+        val same = SimpleDateFormat("yyyy", Locale.ENGLISH).let { it.format(d) == it.format(Date()) }
+        return SimpleDateFormat(if (same) "MMM d" else "MMM d yyyy", Locale.ENGLISH).format(d)
+    }
+
+    /** When it happened: "Dec 8 · 3 entries, May 22–Dec 8", "Dec 7", or "no date found". */
+    @JvmStatic
+    fun whenLine(c: Card): String {
+        if (c.isStory && c.entries.isNotEmpty()) {
+            val first = c.entries.minOf { it.date }
+            val last = c.entries.maxOf { it.date }
+            return "${day(last)} · ${c.entries.size} ${if (c.entries.size == 1) "entry" else "entries"}" + if (first != last) ", ${day(first)}–${day(last)}" else ""
+        }
+        if (c.date > 0) return day(c.date)
+        return if (c.undated) "no date found" else ""
+    }
+
+    /** What a story is: story, followed topic, research, week. */
+    @JvmStatic
+    fun originName(o: String): String = when (o) {
+        "topic" -> "followed topic"
+        "question" -> "research"
+        "digest" -> "week"
+        else -> "story"
+    }
+
+    /** The mark shown: late and fix for good, new while unread ([fresh]). */
+    @JvmStatic
+    fun shownMark(mark: String, fresh: Boolean): String = when {
+        mark == "late" || mark == "fix" -> mark
+        mark == "new" && fresh -> "new"
+        else -> ""
+    }
+
+    @JvmStatic
+    fun markGlyph(m: String): String = when (m) { "new" -> "★"; "late" -> "◷"; "fix" -> "✎"; else -> "·" }
+
+    @JvmStatic
+    fun markColor(m: String, quiet: Int): Int = when (m) { "new" -> 0xFFE8C26A.toInt(); "late" -> 0xFF5FC4C0.toInt(); "fix" -> 0xFFD08AC8.toInt(); else -> quiet }
 
     private fun strings(a: org.json.JSONArray?): List<String> = (0 until (a?.length() ?: 0)).map { a!!.optString(it) }
 
@@ -90,6 +159,8 @@ object JomaCards {
                 links(o.optJSONArray("links")), links(o.optJSONArray("wiki")),
                 strings(o.optJSONArray("plus")), strings(o.optJSONArray("minus")),
                 o.optString("channel"), o.optBoolean("asked"), o.optJSONObject("recipe"),
+                o.optLong("date"), o.optBoolean("undated"), o.optString("story"), o.optString("origin"),
+                entries(o.optJSONArray("entries")), strings(o.optJSONArray("log")), o.optLong("updated"), o.optBoolean("archived"),
             )
         } catch (e: Exception) {
             null
@@ -118,7 +189,7 @@ object JomaCards {
             "draft" -> "📝 draft: ${c.title}"
             "recipe" -> "📜 recipe of ${c.channel}"
             "change" -> "♻ ${c.channel}: recipe changed"
-            else -> "🗞 ${c.title}"
+            else -> if (c.isStory) "📚 ${c.title}" else "🗞 ${c.title}"
         }
     }
 
@@ -174,7 +245,8 @@ object JomaCards {
         else -> "◎ Web" to 0xFFB193F7.toInt()
     }
 
-    private fun tag(ctx: Context, kind: String): TextView {
+    @JvmStatic
+    fun tag(ctx: Context, kind: String): TextView {
         val (label, color) = sourceTag(kind)
         return TextView(ctx).apply {
             text = label
@@ -182,18 +254,20 @@ object JomaCards {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(ctx, 6), dp(ctx, 1), dp(ctx, 6), dp(ctx, 1))
-            background = GradientDrawable().apply { setColor(color); cornerRadius = dp(ctx, 4).toFloat() }
+            background = GradientDrawable().apply { setColor(color); cornerRadius = JomaPalette.radius(ctx) }
         }
     }
 
-    private fun label(ctx: Context, s: String, sizeSp: Float, color: Int, bold: Boolean = false): TextView = TextView(ctx).apply {
+    @JvmStatic
+    fun label(ctx: Context, s: String, sizeSp: Float, color: Int, bold: Boolean = false): TextView = TextView(ctx).apply {
         text = s
         setTextColor(color)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
 
-    private fun open(ctx: Context, url: String) {
+    @JvmStatic
+    fun open(ctx: Context, url: String) {
         if (!url.startsWith("http")) return
         try {
             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -267,7 +341,7 @@ object JomaCards {
         setPadding(dp(ctx, 14), dp(ctx, 12), dp(ctx, 14), dp(ctx, 10))
         background = GradientDrawable().apply {
             setColor(attr(ctx, R.attr.jc_joma_panel))
-            cornerRadius = dp(ctx, 14).toFloat()
+            cornerRadius = JomaPalette.radius(ctx)
             setStroke(dp(ctx, 1), border)
         }
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -300,9 +374,10 @@ object JomaCards {
         val who = label(ctx, "", 14f, bright, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         author(ctx, i, who, avatar, disposables)
         val sub = listOfNotNull(
-            c.sourceName.takeIf { it.isNotBlank() },
+            c.sourceName.takeIf { it.isNotBlank() && !c.isStory },
             c.channel.takeIf { it.isNotBlank() },
-            time(i.timestamp),
+            whenLine(c).takeIf { it.isNotBlank() },
+            "posted " + time(i.timestamp),
         ).joinToString(" · ")
         val names = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -314,6 +389,7 @@ object JomaCards {
         head.addView(names)
         head.addView(tag(ctx, if (c.kind == "story") "story" else c.sourceKind))
         f.addView(head)
+        if (c.isStory) f.addView(label(ctx, "◇ " + originName(c.origin) + if (c.archived) " · archived" else "", 12f, 0xFF8FBF6A.toInt()).apply { setPadding(0, dp(ctx, 8), 0, 0) })
         f.addView(space(ctx, 10))
 
         // Title (opens the link).
@@ -323,7 +399,7 @@ object JomaCards {
         if (c.image.startsWith("http")) {
             val box = FrameLayout(ctx).apply {
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(ctx, 10) }
-                background = GradientDrawable().apply { cornerRadius = dp(ctx, 12).toFloat(); setColor(attr(ctx, R.attr.jc_joma_raised)) }
+                background = GradientDrawable().apply { cornerRadius = JomaPalette.radius(ctx); setColor(attr(ctx, R.attr.jc_joma_raised)) }
                 clipToOutline = true
                 setOnClickListener { open(ctx, c.url) }
             }
@@ -365,6 +441,22 @@ object JomaCards {
             })
         }
         if (c.why.isNotBlank()) f.addView(label(ctx, "✦ ${c.why}", 13f, lavender).apply { setPadding(0, dp(ctx, 8), 0, 0) })
+
+        // A story: what this update changed, then its last entries (the Feed shows all).
+        if (c.isStory) {
+            for (l in c.log.take(3)) f.addView(label(ctx, l, 12f, quiet).apply { setPadding(0, dp(ctx, 6), 0, 0) })
+            for (e in c.entries.takeLast(3).reversed()) {
+                val m = shownMark(e.mark, false)
+                f.addView(label(ctx, "${markGlyph(m)} ${day(e.date)}  ${e.title}", 13f, if (m.isEmpty()) bright else markColor(m, quiet)).apply {
+                    setPadding(0, dp(ctx, 4), 0, 0); maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+                })
+            }
+        }
+        // No source had a date: say so, and let the reader mark it as old.
+        if (c.undated && c.kind == "post") f.addView(label(ctx, "no date found · mark as outdated", 12f, quiet).apply {
+            setPadding(0, dp(ctx, 8), 0, 0)
+            setOnClickListener { presenter.sendReaction(i, OUTDATED); text = "marked as outdated" }
+        })
 
         // A story's sources, then the terms to look up.
         if (c.links.isNotEmpty()) {
@@ -469,7 +561,7 @@ object JomaCards {
             f.addView(label(ctx, "Write a comment…", 14f, quiet).apply {
                 setPadding(dp(ctx, 12), dp(ctx, 8), dp(ctx, 12), dp(ctx, 8))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(ctx, 6) }
-                background = GradientDrawable().apply { cornerRadius = dp(ctx, 18).toFloat(); setColor(attr(ctx, R.attr.jc_joma_raised)) }
+                background = GradientDrawable().apply { cornerRadius = JomaPalette.radius(ctx); setColor(attr(ctx, R.attr.jc_joma_raised)) }
                 setOnClickListener { presenter.startReplyTo(i) }
             })
         }
@@ -508,7 +600,7 @@ object JomaCards {
         fun btn(text: String, main: Boolean, click: () -> Unit) = label(ctx, text, 14f, if (main) 0xFF151413.toInt() else bright, main).apply {
             setPadding(dp(ctx, 14), dp(ctx, 7), dp(ctx, 14), dp(ctx, 7))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(ctx, 8) }
-            background = GradientDrawable().apply { cornerRadius = dp(ctx, 16).toFloat(); setColor(if (main) attr(ctx, R.attr.jc_joma_accent) else attr(ctx, R.attr.jc_joma_raised)) }
+            background = GradientDrawable().apply { cornerRadius = JomaPalette.radius(ctx); setColor(if (main) attr(ctx, R.attr.jc_joma_accent) else attr(ctx, R.attr.jc_joma_raised)) }
             setOnClickListener { click() }
         }
         buttons.addView(btn("create", true) { presenter.sendTextMessage("create", i) })

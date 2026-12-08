@@ -556,6 +556,19 @@ Cards (the feed's posts and stories, @joma's drafts, cards posted in chats) show
 posts: the author, the source, a picture, the text, 💬 👍 👎; 💬 opens the comments under
 the card and "Write a comment…" answers it (0.1.0.dev11).
 
+**Feed** (the second icon in the bar, 0.1.0.dev12): @joma's channels and live chat as on
+the desktop. **now** lists news and stories by day, channel chips on top (tap shows one,
+long press hides one); swipe a card left for not for me (👎 after a few seconds, **undo**
+in the bar below), right to dive in. **stories** groups followed topics and research,
+stories and weeks, with **+ ask for research** and **+ follow a topic** (they write to
+@joma's live chat, which says the cost first: answer "go" there) and the archived ones.
+**catch up** shows one card at a time (not for me, later, dive in). A story shows what is
+new since you read it, the timeline (★ new, ◷ found late, ✎ corrected) with its sources'
+dates, the comments of all its versions and expand / what came before? / other side /
+correct this, which ask @joma. A card says when it happened; "no date found · mark as
+outdated" marks an undated one. Cards and buttons are square, rounded when the desktop's
+**corners** setting says so.
+
 `android/build.sh` builds **joma for Android**: an APK (arm64) at
 `~/builds/joma-android/joma-<version>.apk` (for example `joma-0.1.0.dev2.apk`), installed by hand (open it on the phone and allow
 installing from that app; Play Protect warns about an unknown developer). It is the

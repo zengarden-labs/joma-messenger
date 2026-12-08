@@ -181,6 +181,24 @@ opens the comments under the card, "Write a comment…" uses Jami's reply bar. D
 create / try once / change it. The chat list and notifications show a card in words.
 Not yet: posting a card from the phone, a Feed tab, day separators above card rows.
 
+0.1.0.dev12 (2026-12-08, discussion 2026-12-08-timeline): `JomaFeedActivity.kt`, opened
+from the bar's feed icon: it searches every conversation whose description starts with
+"joma channel" or "joma live" (all messages, `searchConversation` without a query), keeps
+the cards and the replies (comments), and shows the newest version of each story. Now
+(day groups, channel chips, swipe with a touch listener: left not for me, right dive
+in), Stories (groups by origin, archived toggle), Catch up (deck), a story's page (what
+changed since read, timeline, comments, asks sent as "@joma …" replies to the newest
+version, a field for comments). Not for me hides at once and sends 👎 when the undo bar
+goes; later sends 👀; mark as outdated 🕰. Read times, hidden cards, seen cards and hidden
+channels are preferences (`joma_feed`). Research and follow write "research: q" /
+"follow: t" in the live chat and open it (the cost is answered there). `JomaCards.Card`
+reads the new fields (date, undated, story, origin, entries, log, updated, archived);
+chat cards show when, a story's origin and last entries, and mark as outdated. Corners:
+`JomaPalette.radius()` is 0 unless the desktop's theme message says `corners: rounded`
+(6 dp). Verified in the emulator: the screens open (no channels on its test account, so
+cards were not drawn there). Not yet: archive, merge, delete and how often from the
+phone (they go through @joma's chat).
+
 ## Decisions (to revisit after testing on the phone)
 
 - A-1 Build on Jami Android's whole app and reskin it, rather than new screens on its
