@@ -35,6 +35,13 @@ android {
         }
     }
 
+    // Plugins bring libraries for other ABIs (libdartjni.so); with an x86_64 one in the
+    // APK, an x86_64 device (the emulator) runs it natively and finds no Flutter engine
+    // instead of using its ARM translation.
+    packaging {
+        jniLibs.excludes += listOf("lib/x86_64/**", "lib/x86/**", "lib/armeabi-v7a/**")
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

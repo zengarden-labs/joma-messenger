@@ -12,8 +12,11 @@ part 'joma.freezed.dart';
 // These functions are ignored because they are not marked as `pub`: `event`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
-/// Start libjami (once per process) with its folders; its signals come on the stream.
-Stream<JomaEvent> start({required AppPaths paths}) =>
+/// libjami's signals, from [`start`] on. Call once, before [`start`].
+Stream<JomaEvent> events() => RustLib.instance.api.crateApiJomaEvents();
+
+/// Start libjami (once per process) with its folders; returns once it runs.
+Future<void> start({required AppPaths paths}) =>
     RustLib.instance.api.crateApiJomaStart(paths: paths);
 
 Future<List<Account>> accounts() => RustLib.instance.api.crateApiJomaAccounts();

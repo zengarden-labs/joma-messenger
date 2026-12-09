@@ -46,10 +46,14 @@ class JomaModel extends ChangeNotifier {
       cache: '${cache.path}/jami',
       device: Platform.localHostname == 'localhost' ? 'Joma phone' : Platform.localHostname,
     );
-    _events = joma.start(paths: paths).listen(_on, onError: (Object e) {
+    _events = joma.events().listen(_on);
+    try {
+      await joma.start(paths: paths);
+    } catch (e) {
       error = '$e';
       notifyListeners();
-    });
+      return;
+    }
     started = true;
     await refresh();
   }

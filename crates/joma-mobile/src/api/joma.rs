@@ -75,11 +75,13 @@ fn event(e: Event) -> Option<JomaEvent> {
 
 static EVENTS: OnceLock<StreamSink<JomaEvent>> = OnceLock::new();
 
-/// Start libjami (once per process) with its folders; its signals come on the stream.
-pub fn start(paths: AppPaths, sink: StreamSink<JomaEvent>) -> Result<()> {
-    if EVENTS.set(sink).is_err() {
-        bail!("Joma is already started");
-    }
+/// libjami's signals, from [`start`] on. Call once, before [`start`].
+pub fn events(sink: StreamSink<JomaEvent>) -> Result<()> {
+    EVENTS.set(sink).map_err(|_| anyhow!("already listening"))
+}
+
+/// Start libjami (once per process) with its folders; returns once it runs.
+pub fn start(paths: AppPaths) -> Result<()> {
     for d in [&paths.files, &paths.config, &paths.cache] {
         std::fs::create_dir_all(d).with_context(|| format!("cannot make {d}"))?;
     }
