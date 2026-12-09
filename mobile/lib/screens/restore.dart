@@ -1,0 +1,124 @@
+// Restore an account from the GitHub backup (D-24): sign in with GitHub (device flow),
+// pick the account in index.json, type the backup's password. Android's and iOS's
+// restore, on the shared crates (joma-backup decrypts, libjami imports).
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../github.dart' as gh;
+import '../model.dart';
+import '../src/rust/api/joma.dart' as joma;
+
+class RestoreScreen extends StatefulWidget {
+  const RestoreScreen({super.key, required this.model});
+  final JomaModel model;
+
+  @override
+  State<RestoreScreen> createState() => _RestoreScreenState();
+}
+
+class _RestoreScreenState extends State<RestoreScreen> {
+  gh.DeviceCode? code;
+  String? token, login, error;
+  List<gh.BackupEntry>? entries;
+  gh.BackupEntry? picked;
+  bool busy = false;
+  final password = TextEditingController();
+
+  Future<void> _run(Future<void> Function() f) async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await f();
+    } on gh.NoRepo catch (e) {
+      error = 'Joma cannot see github.com/${e.login}/${gh.backupRepo}: '
+          'give Joma\'s GitHub App access to it.';
+    } catch (e) {
+      error = '$e';
+    }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> _signIn() => _run(() async {
+        final c = await gh.deviceCode();
+        setState(() => code = c);
+        await launchUrl(c.uri, mode: LaunchMode.externalApplication);
+        final t = await gh.token(c);
+        final (l, list) = await gh.backups(t);
+        setState(() {
+          token = t;
+          login = l;
+          entries = list;
+          code = null;
+          if (list.length == 1) picked = list.first;
+        });
+      });
+
+  Future<void> _restore() => _run(() async {
+        final e = picked!;
+        final data = await gh.backupFile(login!, e.file, token!);
+        await joma.restore(data: data, password: password.text, scratch: await widget.model.scratch());
+        password.clear();
+        await widget.model.refresh();
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Restore from your backup')),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          if (entries == null && code == null) ...[
+            Text('Joma keeps your accounts in a private GitHub repository. '
+                'Sign in with GitHub to bring one to this phone.', style: t.bodyLarge),
+            const SizedBox(height: 24),
+            FilledButton(onPressed: busy ? null : _signIn, child: const Text('Sign in with GitHub')),
+          ],
+          if (code != null) ...[
+            Text('Type this code on GitHub:', style: t.bodyLarge),
+            const SizedBox(height: 12),
+            SelectableText(code!.user, style: t.displaySmall, key: const Key('user-code')),
+            const SizedBox(height: 12),
+            OutlinedButton(
+                onPressed: () => launchUrl(code!.uri, mode: LaunchMode.externalApplication),
+                child: Text('Open ${code!.uri.host}')),
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(),
+          ],
+          if (entries != null) ...[
+            Text('Backed up in $login/${gh.backupRepo}', style: t.titleMedium),
+            if (entries!.isEmpty) const Text('Nothing backed up yet.'),
+            for (final e in entries!)
+              RadioListTile<gh.BackupEntry>(
+                value: e,
+                groupValue: picked,
+                onChanged: busy ? null : (v) => setState(() => picked = v),
+                title: Text(e.label.isEmpty ? e.jami.substring(0, 8) : e.label),
+                subtitle: Text(e.jami, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: password,
+              obscureText: true,
+              enabled: !busy,
+              decoration: const InputDecoration(labelText: "The backup's password"),
+              onSubmitted: (_) => picked == null || busy ? null : _restore(),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+                onPressed: picked == null || busy ? null : _restore, child: const Text('Restore')),
+            if (busy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator()),
+          ],
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            ),
+        ],
+      ),
+    );
+  }
+}

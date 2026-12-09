@@ -1,0 +1,16 @@
+[package]
+name = "joma-mobile"
+description = "The Flutter app's Rust side (mobile/, D-29): libjami and the backup through flutter_rust_bridge"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+joma-jami = { path = "../joma-jami" }
+joma-backup = { path = "../joma-backup" }
+anyhow.workspace = true
+serde_json.workspace = true
+flutter_rust_bridge = "=2.13.0"

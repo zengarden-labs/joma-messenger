@@ -8,98 +8,263 @@ use crate::{Details, Media, SwarmMessage};
 #[derive(Debug, Clone)]
 pub enum Event {
     AccountsChanged,
-    Registration { account: String, state: String },
-    AccountDetails { account: String },
-    ContactAdded { account: String, uri: String, confirmed: bool },
-    ContactRemoved { account: String, uri: String },
-    TrustRequest { account: String, conversation: String, from: String },
-    NameFound { account: String, query: String, state: i64, address: String, name: String },
+    Registration {
+        account: String,
+        state: String,
+    },
+    AccountDetails {
+        account: String,
+    },
+    ContactAdded {
+        account: String,
+        uri: String,
+        confirmed: bool,
+    },
+    ContactRemoved {
+        account: String,
+        uri: String,
+    },
+    TrustRequest {
+        account: String,
+        conversation: String,
+        from: String,
+    },
+    NameFound {
+        account: String,
+        query: String,
+        state: i64,
+        address: String,
+        name: String,
+    },
     /// A peer's profile; `vcard` is the path of the vCard file the daemon saved.
-    ProfileReceived { account: String, from: String, vcard: String },
+    ProfileReceived {
+        account: String,
+        from: String,
+        vcard: String,
+    },
     /// [`crate::register_name`] finished: `state` 0 success, 1 invalid name, 2 invalid
     /// credentials, 3 already taken, 4 and above an error.
-    NameRegistered { account: String, state: i64, name: String },
-    Composing { account: String, conversation: String, from: String, composing: bool },
-    MessageStatus { account: String, conversation: String, peer: String, message: String, state: i64 },
-    SwarmLoaded { request: u32, account: String, conversation: String, messages: Vec<SwarmMessage> },
-    MessageReceived { account: String, conversation: String, message: SwarmMessage },
-    MessageUpdated { account: String, conversation: String, message: SwarmMessage },
+    NameRegistered {
+        account: String,
+        state: i64,
+        name: String,
+    },
+    Composing {
+        account: String,
+        conversation: String,
+        from: String,
+        composing: bool,
+    },
+    MessageStatus {
+        account: String,
+        conversation: String,
+        peer: String,
+        message: String,
+        state: i64,
+    },
+    SwarmLoaded {
+        request: u32,
+        account: String,
+        conversation: String,
+        messages: Vec<SwarmMessage>,
+    },
+    MessageReceived {
+        account: String,
+        conversation: String,
+        message: SwarmMessage,
+    },
+    MessageUpdated {
+        account: String,
+        conversation: String,
+        message: SwarmMessage,
+    },
     /// An emoji was put on `message` (`reaction`: id, author, body), or taken back.
-    ReactionAdded { account: String, conversation: String, message: String, reaction: Details },
-    ReactionRemoved { account: String, conversation: String, message: String, reaction: String },
-    ConversationReady { account: String, conversation: String },
-    ConversationRemoved { account: String, conversation: String },
-    ConversationRequest { account: String, conversation: String, metadata: Details },
-    MemberEvent { account: String, conversation: String, member: String, event: i64 },
-    ConversationProfile { account: String, conversation: String, profile: Details },
-    CallState { account: String, call: String, state: String, code: i64 },
-    IncomingCall { account: String, call: String, from: String, media: Vec<Media> },
+    ReactionAdded {
+        account: String,
+        conversation: String,
+        message: String,
+        reaction: Details,
+    },
+    ReactionRemoved {
+        account: String,
+        conversation: String,
+        message: String,
+        reaction: String,
+    },
+    ConversationReady {
+        account: String,
+        conversation: String,
+    },
+    ConversationRemoved {
+        account: String,
+        conversation: String,
+    },
+    ConversationRequest {
+        account: String,
+        conversation: String,
+        metadata: Details,
+    },
+    MemberEvent {
+        account: String,
+        conversation: String,
+        member: String,
+        event: i64,
+    },
+    ConversationProfile {
+        account: String,
+        conversation: String,
+        profile: Details,
+    },
+    CallState {
+        account: String,
+        call: String,
+        state: String,
+        code: i64,
+    },
+    IncomingCall {
+        account: String,
+        call: String,
+        from: String,
+        media: Vec<Media>,
+    },
     /// An in-call message: MIME type to payload.
-    CallMessage { account: String, call: String, from: String, payloads: Details },
+    CallMessage {
+        account: String,
+        call: String,
+        from: String,
+        payloads: Details,
+    },
     /// A message straight from a peer's device, outside any call or conversation (it is
     /// not kept in the history).
-    AccountMessage { account: String, from: String, payloads: Details },
-    MediaChangeRequested { account: String, call: String, media: Vec<Media> },
-    MediaNegotiation { call: String, event: String, media: Vec<Media> },
-    DecodingStarted { id: String, width: i64, height: i64, mixer: bool },
-    DecodingStopped { id: String },
-    PeerServices { request: u32, account: String, peer: String, status: i64, services: String },
-    TunnelOpened { account: String, tunnel: String, port: u16 },
-    TunnelClosed { account: String, tunnel: String, reason: String },
+    AccountMessage {
+        account: String,
+        from: String,
+        payloads: Details,
+    },
+    MediaChangeRequested {
+        account: String,
+        call: String,
+        media: Vec<Media>,
+    },
+    MediaNegotiation {
+        call: String,
+        event: String,
+        media: Vec<Media>,
+    },
+    DecodingStarted {
+        id: String,
+        width: i64,
+        height: i64,
+        mixer: bool,
+    },
+    DecodingStopped {
+        id: String,
+    },
+    PeerServices {
+        request: u32,
+        account: String,
+        peer: String,
+        status: i64,
+        services: String,
+    },
+    TunnelOpened {
+        account: String,
+        tunnel: String,
+        port: u16,
+    },
+    TunnelClosed {
+        account: String,
+        tunnel: String,
+        reason: String,
+    },
     /// A subscribed contact's presence: online when any of its devices is reachable.
-    Presence { account: String, uri: String, online: bool },
+    Presence {
+        account: String,
+        uri: String,
+        online: bool,
+    },
     /// A file transfer moved on (`code` is libjami's `DataTransferEventCode`).
-    Transfer { account: String, conversation: String, interaction: String, file: String, code: i64 },
-    ConversationError { account: String, conversation: String, code: i64, what: String },
+    Transfer {
+        account: String,
+        conversation: String,
+        interaction: String,
+        file: String,
+        code: i64,
+    },
+    ConversationError {
+        account: String,
+        conversation: String,
+        code: i64,
+        what: String,
+    },
     /// The account's devices changed: device id to name.
-    KnownDevices { account: String, devices: Details },
+    KnownDevices {
+        account: String,
+        devices: Details,
+    },
     /// Linking this device to an account moved on (`state`: [`crate::AUTH_TOKEN`]…).
-    DeviceAuth { account: String, state: i64, detail: Details },
+    DeviceAuth {
+        account: String,
+        state: i64,
+        detail: Details,
+    },
     /// Sending the account to a new device moved on.
-    AddDevice { account: String, op: u32, state: i64, detail: Details },
-    DeviceRevoked { account: String, device: String, status: i64 },
-    Other { signal: String, args: Vec<Value> },
+    AddDevice {
+        account: String,
+        op: u32,
+        state: i64,
+        detail: Details,
+    },
+    DeviceRevoked {
+        account: String,
+        device: String,
+        status: i64,
+    },
+    Other {
+        signal: String,
+        args: Vec<Value>,
+    },
 }
 
 impl Event {
     /// The account the event is about, when it names one.
     pub fn account(&self) -> Option<&str> {
         match self {
-            Event::Registration { account, .. } |
-            Event::AccountDetails { account, .. } |
-            Event::ContactAdded { account, .. } |
-            Event::ContactRemoved { account, .. } |
-            Event::TrustRequest { account, .. } |
-            Event::NameFound { account, .. } |
-            Event::ProfileReceived { account, .. } |
-            Event::NameRegistered { account, .. } |
-            Event::Composing { account, .. } |
-            Event::MessageStatus { account, .. } |
-            Event::SwarmLoaded { account, .. } |
-            Event::MessageReceived { account, .. } |
-            Event::MessageUpdated { account, .. } |
-            Event::ReactionAdded { account, .. } |
-            Event::ReactionRemoved { account, .. } |
-            Event::ConversationReady { account, .. } |
-            Event::ConversationRemoved { account, .. } |
-            Event::ConversationRequest { account, .. } |
-            Event::MemberEvent { account, .. } |
-            Event::ConversationProfile { account, .. } |
-            Event::CallState { account, .. } |
-            Event::IncomingCall { account, .. } |
-            Event::CallMessage { account, .. } |
-            Event::AccountMessage { account, .. } |
-            Event::MediaChangeRequested { account, .. } |
-            Event::PeerServices { account, .. } |
-            Event::TunnelOpened { account, .. } |
-            Event::TunnelClosed { account, .. } |
-            Event::Presence { account, .. } |
-            Event::Transfer { account, .. } |
-            Event::ConversationError { account, .. } |
-            Event::KnownDevices { account, .. } |
-            Event::DeviceAuth { account, .. } |
-            Event::AddDevice { account, .. } |
-            Event::DeviceRevoked { account, .. } => Some(account),
+            Event::Registration { account, .. }
+            | Event::AccountDetails { account, .. }
+            | Event::ContactAdded { account, .. }
+            | Event::ContactRemoved { account, .. }
+            | Event::TrustRequest { account, .. }
+            | Event::NameFound { account, .. }
+            | Event::ProfileReceived { account, .. }
+            | Event::NameRegistered { account, .. }
+            | Event::Composing { account, .. }
+            | Event::MessageStatus { account, .. }
+            | Event::SwarmLoaded { account, .. }
+            | Event::MessageReceived { account, .. }
+            | Event::MessageUpdated { account, .. }
+            | Event::ReactionAdded { account, .. }
+            | Event::ReactionRemoved { account, .. }
+            | Event::ConversationReady { account, .. }
+            | Event::ConversationRemoved { account, .. }
+            | Event::ConversationRequest { account, .. }
+            | Event::MemberEvent { account, .. }
+            | Event::ConversationProfile { account, .. }
+            | Event::CallState { account, .. }
+            | Event::IncomingCall { account, .. }
+            | Event::CallMessage { account, .. }
+            | Event::AccountMessage { account, .. }
+            | Event::MediaChangeRequested { account, .. }
+            | Event::PeerServices { account, .. }
+            | Event::TunnelOpened { account, .. }
+            | Event::TunnelClosed { account, .. }
+            | Event::Presence { account, .. }
+            | Event::Transfer { account, .. }
+            | Event::ConversationError { account, .. }
+            | Event::KnownDevices { account, .. }
+            | Event::DeviceAuth { account, .. }
+            | Event::AddDevice { account, .. }
+            | Event::DeviceRevoked { account, .. } => Some(account),
             _ => None,
         }
     }
@@ -138,24 +303,15 @@ impl Event {
             "AccountDetailsChanged" | "VolatileDetailsChanged" => Event::AccountDetails { account: s(a, 0) },
             "ContactAdded" => Event::ContactAdded { account: s(a, 0), uri: s(a, 1), confirmed: b(a, 2) },
             "ContactRemoved" => Event::ContactRemoved { account: s(a, 0), uri: s(a, 1) },
-            "IncomingTrustRequest" => {
-                Event::TrustRequest { account: s(a, 0), conversation: s(a, 1), from: s(a, 2) }
+            "IncomingTrustRequest" => Event::TrustRequest { account: s(a, 0), conversation: s(a, 1), from: s(a, 2) },
+            "RegisteredNameFound" => {
+                Event::NameFound { account: s(a, 0), query: s(a, 1), state: n(a, 2), address: s(a, 3), name: s(a, 4) }
             }
-            "RegisteredNameFound" => Event::NameFound {
-                account: s(a, 0),
-                query: s(a, 1),
-                state: n(a, 2),
-                address: s(a, 3),
-                name: s(a, 4),
-            },
             "NameRegistrationEnded" => Event::NameRegistered { account: s(a, 0), state: n(a, 1), name: s(a, 2) },
             "ProfileReceived" => Event::ProfileReceived { account: s(a, 0), from: s(a, 1), vcard: s(a, 2) },
-            "ComposingStatusChanged" => Event::Composing {
-                account: s(a, 0),
-                conversation: s(a, 1),
-                from: s(a, 2),
-                composing: n(a, 3) != 0,
-            },
+            "ComposingStatusChanged" => {
+                Event::Composing { account: s(a, 0), conversation: s(a, 1), from: s(a, 2), composing: n(a, 3) != 0 }
+            }
             "AccountMessageStatusChanged" => Event::MessageStatus {
                 account: s(a, 0),
                 conversation: s(a, 1),
@@ -175,19 +331,20 @@ impl Event {
             "SwarmMessageUpdated" => {
                 Event::MessageUpdated { account: s(a, 0), conversation: s(a, 1), message: de(a, 2) }
             }
-            "ReactionAdded" => Event::ReactionAdded { account: s(a, 0), conversation: s(a, 1), message: s(a, 2), reaction: de(a, 3) },
-            "ReactionRemoved" => Event::ReactionRemoved { account: s(a, 0), conversation: s(a, 1), message: s(a, 2), reaction: s(a, 3) },
+            "ReactionAdded" => {
+                Event::ReactionAdded { account: s(a, 0), conversation: s(a, 1), message: s(a, 2), reaction: de(a, 3) }
+            }
+            "ReactionRemoved" => {
+                Event::ReactionRemoved { account: s(a, 0), conversation: s(a, 1), message: s(a, 2), reaction: s(a, 3) }
+            }
             "ConversationReady" => Event::ConversationReady { account: s(a, 0), conversation: s(a, 1) },
             "ConversationRemoved" => Event::ConversationRemoved { account: s(a, 0), conversation: s(a, 1) },
             "ConversationRequestReceived" => {
                 Event::ConversationRequest { account: s(a, 0), conversation: s(a, 1), metadata: de(a, 2) }
             }
-            "ConversationMemberEvent" => Event::MemberEvent {
-                account: s(a, 0),
-                conversation: s(a, 1),
-                member: s(a, 2),
-                event: n(a, 3),
-            },
+            "ConversationMemberEvent" => {
+                Event::MemberEvent { account: s(a, 0), conversation: s(a, 1), member: s(a, 2), event: n(a, 3) }
+            }
             "ConversationProfileUpdated" => {
                 Event::ConversationProfile { account: s(a, 0), conversation: s(a, 1), profile: de(a, 2) }
             }

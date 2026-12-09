@@ -1,0 +1,245 @@
+//! What the Flutter app calls. Functions run on flutter_rust_bridge's worker threads
+//! and are `Future`s in Dart; libjami's signals arrive on the stream [`start`] returns.
+
+use std::sync::OnceLock;
+
+use anyhow::{anyhow, bail, Context, Result};
+use joma_jami::{Event, SwarmMessage};
+
+use crate::frb_generated::StreamSink;
+
+/// Where libjami keeps its files on the phone, and the name other devices see.
+pub struct AppPaths {
+    pub files: String,
+    pub config: String,
+    pub cache: String,
+    pub device: String,
+}
+
+pub struct Message {
+    pub id: String,
+    /// libjami's kind: `text/plain`, `application/data-transfer+json`, `member`, …
+    pub kind: String,
+    pub author: String,
+    pub text: String,
+    /// Seconds since the epoch.
+    pub timestamp: i64,
+}
+
+impl From<&SwarmMessage> for Message {
+    fn from(m: &SwarmMessage) -> Self {
+        Message {
+            id: m.id.clone(),
+            kind: m.kind.clone(),
+            author: m.author().into(),
+            text: m.text().into(),
+            timestamp: m.timestamp(),
+        }
+    }
+}
+
+/// libjami's signals the app uses; the rest are dropped here.
+pub enum JomaEvent {
+    AccountsChanged,
+    Registration { account: String, state: String },
+    ConversationReady { account: String, conversation: String },
+    ConversationRequest { account: String, conversation: String },
+    ConversationRemoved { account: String, conversation: String },
+    Loaded { account: String, conversation: String, messages: Vec<Message> },
+    Message { account: String, conversation: String, message: Message },
+    NameFound { account: String, address: String, name: String },
+}
+
+fn event(e: Event) -> Option<JomaEvent> {
+    Some(match e {
+        Event::AccountsChanged => JomaEvent::AccountsChanged,
+        Event::Registration { account, state } => JomaEvent::Registration { account, state },
+        Event::ConversationReady { account, conversation } => JomaEvent::ConversationReady { account, conversation },
+        Event::ConversationRequest { account, conversation, .. } => {
+            JomaEvent::ConversationRequest { account, conversation }
+        }
+        Event::ConversationRemoved { account, conversation } => {
+            JomaEvent::ConversationRemoved { account, conversation }
+        }
+        Event::SwarmLoaded { account, conversation, messages, .. } => {
+            JomaEvent::Loaded { account, conversation, messages: messages.iter().map(Message::from).collect() }
+        }
+        Event::MessageReceived { account, conversation, message } => {
+            JomaEvent::Message { account, conversation, message: Message::from(&message) }
+        }
+        // state 0: found.
+        Event::NameFound { account, state: 0, address, name, .. } => JomaEvent::NameFound { account, address, name },
+        _ => return None,
+    })
+}
+
+static EVENTS: OnceLock<StreamSink<JomaEvent>> = OnceLock::new();
+
+/// Start libjami (once per process) with its folders; its signals come on the stream.
+pub fn start(paths: AppPaths, sink: StreamSink<JomaEvent>) -> Result<()> {
+    if EVENTS.set(sink).is_err() {
+        bail!("Joma is already started");
+    }
+    for d in [&paths.files, &paths.config, &paths.cache] {
+        std::fs::create_dir_all(d).with_context(|| format!("cannot make {d}"))?;
+    }
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    joma_jami::set_app_paths(&paths.files, &paths.config, &paths.cache, &paths.device)?;
+    // No local media yet: calls come with the native plugins (D-29, question 3).
+    joma_jami::start(joma_jami::flags::NO_LOCAL_MEDIA, |e| {
+        if let (Some(sink), Some(e)) = (EVENTS.get(), event(e)) {
+            let _ = sink.add(e);
+        }
+    })
+}
+
+pub struct Account {
+    pub id: String,
+    /// The Jami id (40 hex digits).
+    pub uri: String,
+    pub display_name: String,
+    pub registered_name: String,
+}
+
+pub fn accounts() -> Result<Vec<Account>> {
+    joma_jami::accounts()?
+        .into_iter()
+        .map(|id| {
+            let d = joma_jami::account_details(&id)?;
+            let v = joma_jami::volatile_details(&id).unwrap_or_default();
+            let get = |m: &joma_jami::Details, k: &str| m.get(k).cloned().unwrap_or_default();
+            Ok(Account {
+                uri: get(&d, "Account.username").trim_start_matches("ring:").to_owned(),
+                display_name: get(&d, "Account.displayName"),
+                registered_name: get(&v, "Account.registeredName"),
+                id,
+            })
+        })
+        .collect()
+}
+
+/// What a backup file (`<jami id>.jomabk`) says about itself, before its password.
+pub struct BackupInfo {
+    pub account: String,
+    pub label: String,
+}
+
+pub fn backup_info(data: Vec<u8>) -> Result<BackupInfo> {
+    let (h, _, _) = joma_backup::header(&data)?;
+    Ok(BackupInfo { account: h.account, label: h.label })
+}
+
+/// Decrypt a backup and add its account (a new device of it). `scratch` is a private
+/// folder for the archive while libjami reads it. Returns the account's local id; the
+/// error is "wrong password" when it is.
+pub fn restore(data: Vec<u8>, password: String, scratch: String) -> Result<String> {
+    let (h, archive) = match joma_backup::open(&data, &password) {
+        Ok(x) => x,
+        Err(e) if e.downcast_ref::<joma_backup::WrongPassword>().is_some() => bail!("wrong password"),
+        Err(e) => return Err(e),
+    };
+    std::fs::create_dir_all(&scratch)?;
+    let path = std::path::Path::new(&scratch).join(format!("{}.gz", h.account));
+    std::fs::write(&path, &archive)?;
+    let id = joma_jami::import_archive(&path.to_string_lossy());
+    // libjami reads the archive while it loads the account, after addAccount returns.
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(30));
+        let _ = std::fs::remove_file(path);
+    });
+    id
+}
+
+pub struct Conversation {
+    pub id: String,
+    /// The conversation's own title, empty when it has none.
+    pub title: String,
+    /// The members other than this account (Jami ids).
+    pub peers: Vec<String>,
+}
+
+pub fn conversations(account: String) -> Result<Vec<Conversation>> {
+    let me = joma_jami::account_details(&account)?.get("Account.username").cloned().unwrap_or_default();
+    let me = me.trim_start_matches("ring:");
+    joma_jami::conversations(&account)?
+        .into_iter()
+        .map(|id| {
+            let infos = joma_jami::conversation_infos(&account, &id).unwrap_or_default();
+            let peers = joma_jami::conversation_members(&account, &id)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|m| m.get("uri").cloned())
+                .filter(|u| u != me)
+                .collect();
+            Ok(Conversation { title: infos.get("title").cloned().unwrap_or_default(), peers, id })
+        })
+        .collect()
+}
+
+/// Ask for the last `n` messages; they come as [`JomaEvent::Loaded`].
+pub fn load(account: String, conversation: String, n: u32) -> Result<u32> {
+    joma_jami::load_conversation(&account, &conversation, "", n)
+}
+
+pub fn send(account: String, conversation: String, text: String) -> Result<()> {
+    if text.trim().is_empty() {
+        return Err(anyhow!("nothing to send"));
+    }
+    joma_jami::send_message(&account, &conversation, &text, "")
+}
+
+/// Ask the name server for a Jami id's username; it comes as [`JomaEvent::NameFound`].
+pub fn lookup(account: String, uri: String) -> Result<()> {
+    joma_jami::lookup_address(&account, &uri).map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn msg(id: &str, text: &str) -> SwarmMessage {
+        let mut m = SwarmMessage { id: id.into(), kind: "text/plain".into(), ..Default::default() };
+        m.body.insert("body".into(), text.into());
+        m.body.insert("author".into(), "abc".into());
+        m.body.insert("timestamp".into(), "1765300000".into());
+        m
+    }
+
+    #[test]
+    fn signals_become_the_apps_events() {
+        let e =
+            event(Event::MessageReceived { account: "a".into(), conversation: "c".into(), message: msg("m1", "hi") });
+        let Some(JomaEvent::Message { message, .. }) = e else { panic!("not a message") };
+        assert_eq!((message.text.as_str(), message.author.as_str(), message.timestamp), ("hi", "abc", 1765300000));
+
+        let e = event(Event::SwarmLoaded {
+            request: 1,
+            account: "a".into(),
+            conversation: "c".into(),
+            messages: vec![msg("m2", "a"), msg("m1", "b")],
+        });
+        let Some(JomaEvent::Loaded { messages, .. }) = e else { panic!("not loaded") };
+        assert_eq!(messages.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["m2", "m1"]);
+
+        let found = |state| {
+            event(Event::NameFound {
+                account: "a".into(),
+                query: "q".into(),
+                state,
+                address: "x".into(),
+                name: "carol".into(),
+            })
+        };
+        assert!(matches!(found(0), Some(JomaEvent::NameFound { name, .. }) if name == "carol"));
+        assert!(found(2).is_none(), "a name not found is no event");
+        assert!(event(Event::Other { signal: "x".into(), args: vec![] }).is_none());
+    }
+
+    #[test]
+    fn a_wrong_password_says_so() {
+        let sealed = joma_backup::seal(b"archive", "right horse battery staple", "acct", "label", 0).unwrap();
+        assert_eq!(backup_info(sealed.clone()).unwrap().label, "label");
+        let e = restore(sealed, "wrong".into(), std::env::temp_dir().display().to_string()).unwrap_err();
+        assert_eq!(e.to_string(), "wrong password");
+    }
+}

@@ -1,0 +1,55 @@
+plugins {
+    id("com.android.application")
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+android {
+    namespace = "io.github.dzanaga.joma"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        // Joma's id (D-29, question 6). While the Flutter app grows, its builds carry
+        // ".flutter" so they install next to Android 0.1.x, the phone app in daily use.
+        applicationId = "io.github.dzanaga.joma"
+        applicationIdSuffix = ".flutter"
+        // libjami is built for arm64 only (android/build.sh libs).
+        ndk { abiFilters += listOf("arm64-v8a") }
+        minSdk = flutter.minSdkVersion
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    // libjoma_mobile.so (crates/joma-mobile with libjami in it), built by
+    // mobile/tools/build.sh outside the repository: -PjomaJniLibs=<dir>/jniLibs.
+    sourceSets {
+        getByName("main") {
+            (project.findProperty("jomaJniLibs") as String?)?.let { jniLibs.srcDir(it) }
+        }
+    }
+
+    buildTypes {
+        release {
+            // TODO: Add your own signing config for the release build.
+            // Signing with the debug keys for now, so `flutter run --release` works.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+flutter {
+    source = "../.."
+}

@@ -1,7 +1,28 @@
 fn main() {
     println!("cargo:rerun-if-changed=shim/jami_shim.cpp");
-    // jami.pc lists private requirements Arch does not ship .pc files for, so the paths
-    // are given directly.
+    println!("cargo:rerun-if-changed=shim/mobile.cpp");
+    println!("cargo:rerun-if-env-changed=JOMA_JAMI_STATIC");
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let mobile = os == "android" || os == "ios";
+    if mobile {
+        // A phone's libjami as static libraries (`android/build.sh libs`, `ios/build.sh
+        // libs`): <dir>/lib/*.a and <dir>/include/{jami,json,libavutil}.
+        let dir = std::env::var("JOMA_JAMI_STATIC").unwrap_or_else(|_| {
+            panic!("JOMA_JAMI_STATIC: set it to libjami's static build for {os} (android/build.sh libs)")
+        });
+        static_jami(&dir, &os);
+    } else if std::path::Path::new("/usr/include/jami/jami.h").exists() {
+        system_jami();
+    } else {
+        // A machine without libjami can still check the crates (mobile/tools/build.sh
+        // bridge runs the codegen on the build machine); linking a program fails.
+        println!("cargo:warning=no libjami here (/usr/include/jami): the shim is left out");
+    }
+}
+
+/// The system's libjami (Arch's jami-daemon). jami.pc lists private requirements Arch
+/// does not ship .pc files for, so the paths are given directly.
+fn system_jami() {
     cc::Build::new()
         .cpp(true)
         .std("c++20")
@@ -13,4 +34,43 @@ fn main() {
     println!("cargo:rustc-link-lib=dylib=jsoncpp");
     println!("cargo:rustc-link-lib=dylib=avutil");
     println!("cargo:rustc-link-lib=dylib=stdc++");
+}
+
+fn static_jami(dir: &str, os: &str) {
+    let lib = format!("{dir}/lib");
+    let mut b = cc::Build::new();
+    b.cpp(true)
+        .std("c++20")
+        .file("shim/jami_shim.cpp")
+        .file("shim/mobile.cpp")
+        .include(format!("{dir}/include/jami"))
+        .include(format!("{dir}/include"))
+        // The phones' libjami is newer than Arch's: exposed services are "shared" there.
+        .define("JOMA_JAMI_SHARED_SERVICES", None)
+        .warnings(false);
+    if os == "android" {
+        // libjami's archives were built against the NDK's libc++; linked statically, so
+        // the app needs no libc++_shared.so of its own.
+        b.cpp_link_stdlib("c++_static");
+    }
+    b.compile("joma_jami_shim");
+    println!("cargo:rustc-link-search=native={lib}");
+    let mut names: Vec<String> = std::fs::read_dir(&lib)
+        .unwrap_or_else(|e| panic!("{lib}: {e}"))
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter_map(|n| Some(n.strip_prefix("lib")?.strip_suffix(".a")?.to_owned()))
+        .collect();
+    names.sort();
+    // libjami-core first; LLD resolves archives in any order after that.
+    names.retain(|n| n != "jami-core");
+    println!("cargo:rustc-link-lib=static=jami-core");
+    for n in names {
+        println!("cargo:rustc-link-lib=static={n}");
+    }
+    if os == "android" {
+        println!("cargo:rustc-link-lib=dylib=c++abi");
+        for l in ["android", "log", "GLESv2", "EGL", "dl", "mediandk", "aaudio", "m"] {
+            println!("cargo:rustc-link-lib=dylib={l}");
+        }
+    }
 }

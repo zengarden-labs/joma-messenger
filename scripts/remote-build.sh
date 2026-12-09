@@ -2,8 +2,9 @@
 # Optional: build on another Linux machine ($JOMA_BUILD_HOST=user@host). Copies this
 # working tree (committed or not, without upstream/ and build output) and this machine's
 # current Omarchy theme there, runs the build, and brings the result back.
-# Usage: scripts/remote-build.sh android [prepare|daemon|apk]          (default apk)
+# Usage: scripts/remote-build.sh android [prepare|daemon|libs|apk]        (default apk)
 #        scripts/remote-build.sh ios [tools|fetch|contrib|daemon|libs]   (default all)
+#        scripts/remote-build.sh mobile [bridge|rust|apk]                (default apk)
 # The APK lands in ~/builds/joma-android/ here, as android/build.sh names it; libjami
 # for iOS in ~/builds/joma-ios/jami/ here, where ios/app looks for it.
 set -euo pipefail
@@ -21,6 +22,7 @@ rsync -a --delete \
     --exclude /target/ --exclude /upstream/ --exclude /.cargo/config.toml \
     --exclude /.claude/worktrees/ --exclude __pycache__/ \
     --exclude /ios/app/.build/ --exclude /ios/app/xtool/ \
+    --exclude /mobile/build/ --exclude /mobile/.dart_tool/ --exclude /mobile/android/.gradle/ \
     "$REPO/" "$HOST:$REMOTE_REPO/"
 
 case "$WHAT" in
@@ -62,5 +64,23 @@ case "$WHAT" in
             echo "$HOME/builds/joma-ios/jami"
         fi
         ;;
-    *) echo "unknown target: $WHAT (android, ios)" >&2; exit 2 ;;
+    mobile)
+        # The Flutter app (mobile/tools/build.sh); `bridge` brings the generated glue back,
+        # `apk` the APK (into ~/builds/joma-mobile/ here).
+        out="$(ssh "$HOST" "bash -lc 'export PATH=\$HOME/.cargo/bin:\$PATH; \
+            cd $REMOTE_REPO && mobile/tools/build.sh ${STEP:-apk}'" | tee /dev/stderr | tail -1)"
+        case "${STEP:-apk}" in
+            bridge)
+                mkdir -p "$REPO/mobile/lib/src/rust"
+                rsync -a --delete "$HOST:$REMOTE_REPO/mobile/lib/src/rust/" "$REPO/mobile/lib/src/rust/"
+                rsync -a "$HOST:$REMOTE_REPO/crates/joma-mobile/src/frb_generated.rs" "$REPO/crates/joma-mobile/src/"
+                ;;
+            apk)
+                mkdir -p "$HOME/builds/joma-mobile"
+                rsync -a "$HOST:$out" "$HOME/builds/joma-mobile/"
+                echo "$HOME/builds/joma-mobile/$(basename "$out")"
+                ;;
+        esac
+        ;;
+    *) echo "unknown target: $WHAT (android, ios, mobile)" >&2; exit 2 ;;
 esac

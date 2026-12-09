@@ -1,0 +1,26 @@
+name: joma
+description: "Joma on the phones (D-29): Flutter screens on Joma's Rust crates."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_rust_bridge: 2.13.0
+  freezed_annotation: ^3.0.0
+  http: ^1.2.0
+  path_provider: ^2.1.0
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  build_runner: ^2.4.0
+  freezed: ^3.0.0
+
+flutter:
+  uses-material-design: true

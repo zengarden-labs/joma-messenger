@@ -1,0 +1,5 @@
+# mobile/tools/build.sh bridge: crates/joma-mobile/src/api -> lib/src/rust (Dart) and
+# crates/joma-mobile/src/frb_generated.rs (Rust).
+rust_input: crate::api
+rust_root: ../crates/joma-mobile
+dart_output: lib/src/rust

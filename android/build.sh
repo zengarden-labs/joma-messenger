@@ -8,7 +8,7 @@
 #   3. lay android/overlay over it, generate the icons, apply android/patches;
 #   4. gradle assembleNoPushDebug for $ABIS (default arm64-v8a), copy the APK to
 #      $OUT/joma-<version>.apk.
-# Usage: android/build.sh [prepare|daemon|apk] (default apk).
+# Usage: android/build.sh [prepare|daemon|libs|apk] (default apk).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -113,12 +113,34 @@ gradle() {
     ./gradlew --no-daemon -Parchs="$ABIS" "$@"
 }
 
+# libjami as static libraries for the Flutter app (mobile/, D-29), like ios/build.sh's
+# libs step: libjami-core.a from the gradle CMake build, the contribs, and the headers
+# the shim (crates/joma-jami/shim) needs, into $OUT/jami/{lib,include}. joma-jami links
+# them when JOMA_JAMI_STATIC points there.
+libs() {
+    gradle buildCMakeRelWithDebInfo
+    local core contrib="$WORK/daemon/contrib/aarch64-linux-android"
+    core="$(ls -t "$WORK"/jami-android/app/.cxx/RelWithDebInfo/*/arm64-v8a/libjami-core.a | head -1)"
+    local strip
+    strip="$(echo "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip | awk '{print $NF}')"
+    rm -rf "$OUT/jami"
+    mkdir -p "$OUT/jami/lib" "$OUT/jami/include/jami"
+    for f in "$core" "$contrib"/lib/*.a; do
+        # libjami-core.a holds LTO bitcode, which strip refuses: copied as it is.
+        "$strip" -S -o "$OUT/jami/lib/$(basename "$f")" "$f" 2>/dev/null || cp "$f" "$OUT/jami/lib/"
+    done
+    cp "$WORK"/daemon/src/jami/*.h "$OUT/jami/include/jami/"
+    cp -r "$contrib/include/json" "$contrib/include/libavutil" "$OUT/jami/include/"
+    echo "$OUT/jami"
+}
+
 [ "$STEP" = hosttools ] && { hosttools; exit 0; }
 fetch
 prepare
 case "$STEP" in
     prepare) ;;
     daemon) gradle buildCMakeDebug ;;
+    libs) libs ;;
     apk)
         gradle assembleNoPushDebug
         apk="$(ls -t "$WORK"/jami-android/app/build/outputs/apk/noPush/debug/*.apk | head -1)"

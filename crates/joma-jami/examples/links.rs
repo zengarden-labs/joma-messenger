@@ -34,14 +34,29 @@ fn main() -> anyhow::Result<()> {
         for c in joma_jami::conversations(&a).unwrap_or_default() {
             let _ = joma_jami::send_message(&a, &c, "ping", "");
         }
-        println!("   a reg={:?} b reg={:?} b requests={}", joma_jami::volatile_details(&a)?.get("Account.registrationStatus"),
-            joma_jami::volatile_details(&b)?.get("Account.registrationStatus"), joma_jami::conversation_requests(&b)?.len());
+        println!(
+            "   a reg={:?} b reg={:?} b requests={}",
+            joma_jami::volatile_details(&a)?.get("Account.registrationStatus"),
+            joma_jami::volatile_details(&b)?.get("Account.registrationStatus"),
+            joma_jami::conversation_requests(&b)?.len()
+        );
         let la = joma_jami::links::list(&a, "")?;
-        println!("-- after {}s: a sees {} connection(s)", secs - until.saturating_duration_since(Instant::now()).as_secs(), la.len());
+        println!(
+            "-- after {}s: a sees {} connection(s)",
+            secs - until.saturating_duration_since(Instant::now()).as_secs(),
+            la.len()
+        );
         for l in &la {
-            println!("   peer {}… device {}… status {} ({}) {} → {:?} channels {:?}",
-                &l.peer[..l.peer.len().min(8)], &l.device[..l.device.len().min(8)], l.status,
-                joma_jami::links::status_label(&l.status), l.remote_address, l.path, l.channels);
+            println!(
+                "   peer {}… device {}… status {} ({}) {} → {:?} channels {:?}",
+                &l.peer[..l.peer.len().min(8)],
+                &l.device[..l.device.len().min(8)],
+                l.status,
+                joma_jami::links::status_label(&l.status),
+                l.remote_address,
+                l.path,
+                l.channels
+            );
         }
         if la.iter().any(|l| l.status == "0" && !l.remote_address.is_empty()) {
             break;
