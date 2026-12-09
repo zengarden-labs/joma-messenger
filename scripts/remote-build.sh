@@ -4,7 +4,7 @@
 # current Omarchy theme there, runs the build, and brings the result back.
 # Usage: scripts/remote-build.sh android [prepare|daemon|libs|apk]        (default apk)
 #        scripts/remote-build.sh ios [tools|fetch|contrib|daemon|libs]   (default all)
-#        scripts/remote-build.sh mobile [bridge|rust|apk]                (default apk)
+#        scripts/remote-build.sh mobile [bridge|rust|apk|ios-rust]       (default apk)
 # The APK lands in ~/builds/joma-android/ here, as android/build.sh names it; libjami
 # for iOS in ~/builds/joma-ios/jami/ here, where ios/app looks for it.
 set -euo pipefail
@@ -74,6 +74,11 @@ case "$WHAT" in
                 mkdir -p "$REPO/mobile/lib/src/rust"
                 rsync -a --delete "$HOST:$REMOTE_REPO/mobile/lib/src/rust/" "$REPO/mobile/lib/src/rust/"
                 rsync -a "$HOST:$REMOTE_REPO/crates/joma-mobile/src/frb_generated.rs" "$REPO/crates/joma-mobile/src/"
+                ;;
+            ios-rust)
+                mkdir -p "$HOME/builds/joma-mobile/ios/lib"
+                rsync -a "$HOST:$(dirname "$out")/" "$HOME/builds/joma-mobile/ios/lib/"
+                echo "$HOME/builds/joma-mobile/ios/lib/$(basename "$out")"
                 ;;
             apk)
                 mkdir -p "$HOME/builds/joma-mobile"

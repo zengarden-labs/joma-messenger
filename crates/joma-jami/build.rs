@@ -54,6 +54,12 @@ fn static_jami(dir: &str, os: &str) {
         b.cpp_link_stdlib("c++_static");
     }
     b.compile("joma_jami_shim");
+    // On iOS the Rust library is a static archive the app's Swift package links together
+    // with libjami's archives (mobile/plugins/joma_native, as ios/app/Package.swift does):
+    // bundling them here would put a second copy in the app.
+    if os == "ios" {
+        return;
+    }
     println!("cargo:rustc-link-search=native={lib}");
     let mut names: Vec<String> = std::fs::read_dir(&lib)
         .unwrap_or_else(|e| panic!("{lib}: {e}"))

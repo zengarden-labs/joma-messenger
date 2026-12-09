@@ -17,7 +17,10 @@ mobile/                    the Flutter app (Flutter 3.47.6, pinned in tools/buil
   lib/model.dart           state fed by libjami's signals
   lib/github.dart          GitHub's device flow and the backup repository (as on iOS)
   lib/screens/             restore, chats, conversation
-  tools/build.sh           bridge | rust | apk, in a copy under ~/builds/joma-mobile
+  plugins/joma_native/     iOS only: its Swift package links libjoma_mobile.a and
+                           libjami into the app (as ios/app/Package.swift does)
+  tools/build.sh           bridge | rust | apk | ios-rust | ios-app, in a copy under
+                           ~/builds/joma-mobile
 ```
 
 **libjami on Android** comes from `android/build.sh libs`: the gradle CMake build's
@@ -37,6 +40,22 @@ the SwiftUI app does it.
 
 **Ids**: Joma's id, `io.github.dzanaga.joma`, with `.flutter` added while the app grows,
 so it installs next to Android 0.1.x.
+
+**libjami on iOS** is `ios/build.sh`'s (`~/builds/joma-ios/jami`). `ios-rust` builds
+`libjoma_mobile.a` (`aarch64-apple-ios`, with `ios/build.sh`'s clang wrappers and
+`xcrun` stand-in; no LTO) holding Joma's crates, std and the shim, not libjami. The app
+links with `-all_load`, so two Rust libraries clash: libjami's `libyrs.a` (yffi) is one.
+The step writes a copy of `libyrs.a` next to ours without the objects ours holds
+already (the same crates from the same rustc) and without its allocator shim, and drops
+compiler-rt's C objects from ours, as `ios/build.sh libs` does from `libyrs.a`.
+`plugins/joma_native/keep.c` refers to the bridge's entry points, which Dart looks up in
+the app (`ExternalLibrary.process`), so the linker keeps them.
+
+`ios-app` runs omarchy-apple-dev's `flutter/build.sh` (Flutter's iOS assembly on Linux,
+release only) on the copy; it needs the Linux-hosted `gen_snapshot` its `setup.sh`
+builds (a Dart SDK build, done on the build machine and copied into the laptop's Flutter
+at `bin/cache/artifacts/engine/ios-release/gen_snapshot_arm64`). `JOMA_IOS_INSTALL=1`
+installs with xtool.
 
 ## Building
 
