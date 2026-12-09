@@ -44,4 +44,9 @@ so it installs next to Android 0.1.x.
 `mobile/tools/build.sh` there: `bridge` after changing `src/api` (brings back the
 generated Dart and Rust), `apk` for `~/builds/joma-mobile/joma-flutter.apk`. The
 headless emulator (`android/tools/emulator.sh`) runs the arm64 APK through its ARM
-translation.
+translation (the APK carries arm64 libraries only: with an x86_64 one Android
+runs the app natively and finds no Flutter engine). `scrcpy --force-adb-forward` over an
+SSH tunnel (ports 5037 and 27183) shows it on another machine.
+
+**Names** come from libjami's stored vCards (`<account>/profiles/<base64 uri>.vcf`) and
+`ProfileReceived`, then the name server, as on the desktop.
