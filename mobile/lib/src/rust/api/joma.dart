@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'joma.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `event`
+// These functions are ignored because they are not marked as `pub`: `bare`, `event`, `vcard_name`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
 /// libjami's signals, from [`start`] on. Call once, before [`start`].
@@ -39,6 +39,10 @@ Future<String> restore({
 
 Future<List<Conversation>> conversations({required String account}) =>
     RustLib.instance.api.crateApiJomaConversations(account: account);
+
+/// The names in the peers' vCards libjami keeps (`<account>/profiles/<base64 uri>.vcf`).
+Future<List<PeerName>> names({required String account}) =>
+    RustLib.instance.api.crateApiJomaNames(account: account);
 
 /// Ask for the last `n` messages; they come as [`JomaEvent::Loaded`].
 Future<int> load({
@@ -210,6 +214,13 @@ sealed class JomaEvent with _$JomaEvent {
     required String address,
     required String name,
   }) = JomaEvent_NameFound;
+
+  /// A peer's profile arrived: the name in its vCard.
+  const factory JomaEvent.profile({
+    required String account,
+    required String uri,
+    required String name,
+  }) = JomaEvent_Profile;
 }
 
 class Message {
@@ -249,4 +260,22 @@ class Message {
           author == other.author &&
           text == other.text &&
           timestamp == other.timestamp;
+}
+
+class PeerName {
+  final String uri;
+  final String name;
+
+  const PeerName({required this.uri, required this.name});
+
+  @override
+  int get hashCode => uri.hashCode ^ name.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PeerName &&
+          runtimeType == other.runtimeType &&
+          uri == other.uri &&
+          name == other.name;
 }

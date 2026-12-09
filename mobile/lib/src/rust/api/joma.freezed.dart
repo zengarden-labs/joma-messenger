@@ -55,7 +55,7 @@ extension JomaEventPatterns on JomaEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( JomaEvent_AccountsChanged value)?  accountsChanged,TResult Function( JomaEvent_Registration value)?  registration,TResult Function( JomaEvent_ConversationReady value)?  conversationReady,TResult Function( JomaEvent_ConversationRequest value)?  conversationRequest,TResult Function( JomaEvent_ConversationRemoved value)?  conversationRemoved,TResult Function( JomaEvent_Loaded value)?  loaded,TResult Function( JomaEvent_Message value)?  message,TResult Function( JomaEvent_NameFound value)?  nameFound,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( JomaEvent_AccountsChanged value)?  accountsChanged,TResult Function( JomaEvent_Registration value)?  registration,TResult Function( JomaEvent_ConversationReady value)?  conversationReady,TResult Function( JomaEvent_ConversationRequest value)?  conversationRequest,TResult Function( JomaEvent_ConversationRemoved value)?  conversationRemoved,TResult Function( JomaEvent_Loaded value)?  loaded,TResult Function( JomaEvent_Message value)?  message,TResult Function( JomaEvent_NameFound value)?  nameFound,TResult Function( JomaEvent_Profile value)?  profile,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case JomaEvent_AccountsChanged() when accountsChanged != null:
@@ -66,7 +66,8 @@ return conversationRequest(_that);case JomaEvent_ConversationRemoved() when conv
 return conversationRemoved(_that);case JomaEvent_Loaded() when loaded != null:
 return loaded(_that);case JomaEvent_Message() when message != null:
 return message(_that);case JomaEvent_NameFound() when nameFound != null:
-return nameFound(_that);case _:
+return nameFound(_that);case JomaEvent_Profile() when profile != null:
+return profile(_that);case _:
   return orElse();
 
 }
@@ -84,7 +85,7 @@ return nameFound(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( JomaEvent_AccountsChanged value)  accountsChanged,required TResult Function( JomaEvent_Registration value)  registration,required TResult Function( JomaEvent_ConversationReady value)  conversationReady,required TResult Function( JomaEvent_ConversationRequest value)  conversationRequest,required TResult Function( JomaEvent_ConversationRemoved value)  conversationRemoved,required TResult Function( JomaEvent_Loaded value)  loaded,required TResult Function( JomaEvent_Message value)  message,required TResult Function( JomaEvent_NameFound value)  nameFound,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( JomaEvent_AccountsChanged value)  accountsChanged,required TResult Function( JomaEvent_Registration value)  registration,required TResult Function( JomaEvent_ConversationReady value)  conversationReady,required TResult Function( JomaEvent_ConversationRequest value)  conversationRequest,required TResult Function( JomaEvent_ConversationRemoved value)  conversationRemoved,required TResult Function( JomaEvent_Loaded value)  loaded,required TResult Function( JomaEvent_Message value)  message,required TResult Function( JomaEvent_NameFound value)  nameFound,required TResult Function( JomaEvent_Profile value)  profile,}){
 final _that = this;
 switch (_that) {
 case JomaEvent_AccountsChanged():
@@ -95,7 +96,8 @@ return conversationRequest(_that);case JomaEvent_ConversationRemoved():
 return conversationRemoved(_that);case JomaEvent_Loaded():
 return loaded(_that);case JomaEvent_Message():
 return message(_that);case JomaEvent_NameFound():
-return nameFound(_that);}
+return nameFound(_that);case JomaEvent_Profile():
+return profile(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -109,7 +111,7 @@ return nameFound(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( JomaEvent_AccountsChanged value)?  accountsChanged,TResult? Function( JomaEvent_Registration value)?  registration,TResult? Function( JomaEvent_ConversationReady value)?  conversationReady,TResult? Function( JomaEvent_ConversationRequest value)?  conversationRequest,TResult? Function( JomaEvent_ConversationRemoved value)?  conversationRemoved,TResult? Function( JomaEvent_Loaded value)?  loaded,TResult? Function( JomaEvent_Message value)?  message,TResult? Function( JomaEvent_NameFound value)?  nameFound,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( JomaEvent_AccountsChanged value)?  accountsChanged,TResult? Function( JomaEvent_Registration value)?  registration,TResult? Function( JomaEvent_ConversationReady value)?  conversationReady,TResult? Function( JomaEvent_ConversationRequest value)?  conversationRequest,TResult? Function( JomaEvent_ConversationRemoved value)?  conversationRemoved,TResult? Function( JomaEvent_Loaded value)?  loaded,TResult? Function( JomaEvent_Message value)?  message,TResult? Function( JomaEvent_NameFound value)?  nameFound,TResult? Function( JomaEvent_Profile value)?  profile,}){
 final _that = this;
 switch (_that) {
 case JomaEvent_AccountsChanged() when accountsChanged != null:
@@ -120,7 +122,8 @@ return conversationRequest(_that);case JomaEvent_ConversationRemoved() when conv
 return conversationRemoved(_that);case JomaEvent_Loaded() when loaded != null:
 return loaded(_that);case JomaEvent_Message() when message != null:
 return message(_that);case JomaEvent_NameFound() when nameFound != null:
-return nameFound(_that);case _:
+return nameFound(_that);case JomaEvent_Profile() when profile != null:
+return profile(_that);case _:
   return null;
 
 }
@@ -137,7 +140,7 @@ return nameFound(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  accountsChanged,TResult Function( String account,  String state)?  registration,TResult Function( String account,  String conversation)?  conversationReady,TResult Function( String account,  String conversation)?  conversationRequest,TResult Function( String account,  String conversation)?  conversationRemoved,TResult Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult Function( String account,  String conversation,  Message message)?  message,TResult Function( String account,  String address,  String name)?  nameFound,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  accountsChanged,TResult Function( String account,  String state)?  registration,TResult Function( String account,  String conversation)?  conversationReady,TResult Function( String account,  String conversation)?  conversationRequest,TResult Function( String account,  String conversation)?  conversationRemoved,TResult Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult Function( String account,  String conversation,  Message message)?  message,TResult Function( String account,  String address,  String name)?  nameFound,TResult Function( String account,  String uri,  String name)?  profile,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case JomaEvent_AccountsChanged() when accountsChanged != null:
 return accountsChanged();case JomaEvent_Registration() when registration != null:
@@ -147,7 +150,8 @@ return conversationRequest(_that.account,_that.conversation);case JomaEvent_Conv
 return conversationRemoved(_that.account,_that.conversation);case JomaEvent_Loaded() when loaded != null:
 return loaded(_that.account,_that.conversation,_that.messages);case JomaEvent_Message() when message != null:
 return message(_that.account,_that.conversation,_that.message);case JomaEvent_NameFound() when nameFound != null:
-return nameFound(_that.account,_that.address,_that.name);case _:
+return nameFound(_that.account,_that.address,_that.name);case JomaEvent_Profile() when profile != null:
+return profile(_that.account,_that.uri,_that.name);case _:
   return orElse();
 
 }
@@ -165,7 +169,7 @@ return nameFound(_that.account,_that.address,_that.name);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  accountsChanged,required TResult Function( String account,  String state)  registration,required TResult Function( String account,  String conversation)  conversationReady,required TResult Function( String account,  String conversation)  conversationRequest,required TResult Function( String account,  String conversation)  conversationRemoved,required TResult Function( String account,  String conversation,  List<Message> messages)  loaded,required TResult Function( String account,  String conversation,  Message message)  message,required TResult Function( String account,  String address,  String name)  nameFound,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  accountsChanged,required TResult Function( String account,  String state)  registration,required TResult Function( String account,  String conversation)  conversationReady,required TResult Function( String account,  String conversation)  conversationRequest,required TResult Function( String account,  String conversation)  conversationRemoved,required TResult Function( String account,  String conversation,  List<Message> messages)  loaded,required TResult Function( String account,  String conversation,  Message message)  message,required TResult Function( String account,  String address,  String name)  nameFound,required TResult Function( String account,  String uri,  String name)  profile,}) {final _that = this;
 switch (_that) {
 case JomaEvent_AccountsChanged():
 return accountsChanged();case JomaEvent_Registration():
@@ -175,7 +179,8 @@ return conversationRequest(_that.account,_that.conversation);case JomaEvent_Conv
 return conversationRemoved(_that.account,_that.conversation);case JomaEvent_Loaded():
 return loaded(_that.account,_that.conversation,_that.messages);case JomaEvent_Message():
 return message(_that.account,_that.conversation,_that.message);case JomaEvent_NameFound():
-return nameFound(_that.account,_that.address,_that.name);}
+return nameFound(_that.account,_that.address,_that.name);case JomaEvent_Profile():
+return profile(_that.account,_that.uri,_that.name);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -189,7 +194,7 @@ return nameFound(_that.account,_that.address,_that.name);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  accountsChanged,TResult? Function( String account,  String state)?  registration,TResult? Function( String account,  String conversation)?  conversationReady,TResult? Function( String account,  String conversation)?  conversationRequest,TResult? Function( String account,  String conversation)?  conversationRemoved,TResult? Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult? Function( String account,  String conversation,  Message message)?  message,TResult? Function( String account,  String address,  String name)?  nameFound,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  accountsChanged,TResult? Function( String account,  String state)?  registration,TResult? Function( String account,  String conversation)?  conversationReady,TResult? Function( String account,  String conversation)?  conversationRequest,TResult? Function( String account,  String conversation)?  conversationRemoved,TResult? Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult? Function( String account,  String conversation,  Message message)?  message,TResult? Function( String account,  String address,  String name)?  nameFound,TResult? Function( String account,  String uri,  String name)?  profile,}) {final _that = this;
 switch (_that) {
 case JomaEvent_AccountsChanged() when accountsChanged != null:
 return accountsChanged();case JomaEvent_Registration() when registration != null:
@@ -199,7 +204,8 @@ return conversationRequest(_that.account,_that.conversation);case JomaEvent_Conv
 return conversationRemoved(_that.account,_that.conversation);case JomaEvent_Loaded() when loaded != null:
 return loaded(_that.account,_that.conversation,_that.messages);case JomaEvent_Message() when message != null:
 return message(_that.account,_that.conversation,_that.message);case JomaEvent_NameFound() when nameFound != null:
-return nameFound(_that.account,_that.address,_that.name);case _:
+return nameFound(_that.account,_that.address,_that.name);case JomaEvent_Profile() when profile != null:
+return profile(_that.account,_that.uri,_that.name);case _:
   return null;
 
 }
@@ -719,6 +725,76 @@ class _$JomaEvent_NameFoundCopyWithImpl<$Res>
   return _then(JomaEvent_NameFound(
 account: null == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
 as String,address: null == address ? _self.address : address // ignore: cast_nullable_to_non_nullable
+as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class JomaEvent_Profile extends JomaEvent {
+  const JomaEvent_Profile({required this.account, required this.uri, required this.name}): super._();
+  
+
+ final  String account;
+ final  String uri;
+ final  String name;
+
+/// Create a copy of JomaEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$JomaEvent_ProfileCopyWith<JomaEvent_Profile> get copyWith => _$JomaEvent_ProfileCopyWithImpl<JomaEvent_Profile>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is JomaEvent_Profile&&(identical(other.account, account) || other.account == account)&&(identical(other.uri, uri) || other.uri == uri)&&(identical(other.name, name) || other.name == name));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,account,uri,name);
+
+@override
+String toString() {
+  return 'JomaEvent.profile(account: $account, uri: $uri, name: $name)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $JomaEvent_ProfileCopyWith<$Res> implements $JomaEventCopyWith<$Res> {
+  factory $JomaEvent_ProfileCopyWith(JomaEvent_Profile value, $Res Function(JomaEvent_Profile) _then) = _$JomaEvent_ProfileCopyWithImpl;
+@useResult
+$Res call({
+ String account, String uri, String name
+});
+
+
+
+
+}
+/// @nodoc
+class _$JomaEvent_ProfileCopyWithImpl<$Res>
+    implements $JomaEvent_ProfileCopyWith<$Res> {
+  _$JomaEvent_ProfileCopyWithImpl(this._self, this._then);
+
+  final JomaEvent_Profile _self;
+  final $Res Function(JomaEvent_Profile) _then;
+
+/// Create a copy of JomaEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? account = null,Object? uri = null,Object? name = null,}) {
+  return _then(JomaEvent_Profile(
+account: null == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
+as String,uri: null == uri ? _self.uri : uri // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,
   ));

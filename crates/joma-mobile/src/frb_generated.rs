@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -892324070;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 844686894;
 
 // Section: executor
 
@@ -214,6 +214,34 @@ fn wire__crate__api__joma__lookup_impl(
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
                     let output_ok = crate::api::joma::lookup(api_account, api_uri)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__joma__names_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "names",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>(crate::api::joma::names(api_account))?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -460,6 +488,12 @@ impl SseDecode for crate::api::joma::JomaEvent {
                     name: var_name,
                 };
             }
+            8 => {
+                let mut var_account = <String>::sse_decode(deserializer);
+                let mut var_uri = <String>::sse_decode(deserializer);
+                let mut var_name = <String>::sse_decode(deserializer);
+                return crate::api::joma::JomaEvent::Profile { account: var_account, uri: var_uri, name: var_name };
+            }
             _ => {
                 unimplemented!("");
             }
@@ -515,6 +549,18 @@ impl SseDecode for Vec<crate::api::joma::Message> {
     }
 }
 
+impl SseDecode for Vec<crate::api::joma::PeerName> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::joma::PeerName>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -542,6 +588,15 @@ impl SseDecode for crate::api::joma::Message {
             text: var_text,
             timestamp: var_timestamp,
         };
+    }
+}
+
+impl SseDecode for crate::api::joma::PeerName {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_uri = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        return crate::api::joma::PeerName { uri: var_uri, name: var_name };
     }
 }
 
@@ -593,9 +648,10 @@ fn pde_ffi_dispatcher_primary_impl(
         4 => wire__crate__api__joma__events_impl(port, ptr, rust_vec_len, data_len),
         5 => wire__crate__api__joma__load_impl(port, ptr, rust_vec_len, data_len),
         6 => wire__crate__api__joma__lookup_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__joma__restore_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__joma__send_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__joma__start_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__joma__names_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__joma__restore_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__joma__send_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__joma__start_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -720,6 +776,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::joma::JomaEvent {
                 name.into_into_dart().into_dart(),
             ]
             .into_dart(),
+            crate::api::joma::JomaEvent::Profile { account, uri, name } => [
+                8.into_dart(),
+                account.into_into_dart().into_dart(),
+                uri.into_into_dart().into_dart(),
+                name.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -748,6 +811,18 @@ impl flutter_rust_bridge::IntoDart for crate::api::joma::Message {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::joma::Message {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::joma::Message> for crate::api::joma::Message {
     fn into_into_dart(self) -> crate::api::joma::Message {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::joma::PeerName {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [self.uri.into_into_dart().into_dart(), self.name.into_into_dart().into_dart()].into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::joma::PeerName {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::joma::PeerName> for crate::api::joma::PeerName {
+    fn into_into_dart(self) -> crate::api::joma::PeerName {
         self
     }
 }
@@ -862,6 +937,12 @@ impl SseEncode for crate::api::joma::JomaEvent {
                 <String>::sse_encode(address, serializer);
                 <String>::sse_encode(name, serializer);
             }
+            crate::api::joma::JomaEvent::Profile { account, uri, name } => {
+                <i32>::sse_encode(8, serializer);
+                <String>::sse_encode(account, serializer);
+                <String>::sse_encode(uri, serializer);
+                <String>::sse_encode(name, serializer);
+            }
             _ => {
                 unimplemented!("");
             }
@@ -909,6 +990,16 @@ impl SseEncode for Vec<crate::api::joma::Message> {
     }
 }
 
+impl SseEncode for Vec<crate::api::joma::PeerName> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::joma::PeerName>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -927,6 +1018,14 @@ impl SseEncode for crate::api::joma::Message {
         <String>::sse_encode(self.author, serializer);
         <String>::sse_encode(self.text, serializer);
         <i64>::sse_encode(self.timestamp, serializer);
+    }
+}
+
+impl SseEncode for crate::api::joma::PeerName {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.uri, serializer);
+        <String>::sse_encode(self.name, serializer);
     }
 }
 

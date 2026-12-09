@@ -13,4 +13,5 @@ joma-jami = { path = "../joma-jami" }
 joma-backup = { path = "../joma-backup" }
 anyhow.workspace = true
 serde_json.workspace = true
+base64 = "0.22"
 flutter_rust_bridge = "=2.13.0"

@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -892324070;
+  int get rustContentHash => 844686894;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -99,6 +99,8 @@ abstract class RustLibApi extends BaseApi {
     required String account,
     required String uri,
   });
+
+  Future<List<PeerName>> crateApiJomaNames({required String account});
 
   Future<String> crateApiJomaRestore({
     required List<int> data,
@@ -309,6 +311,34 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "lookup", argNames: ["account", "uri"]);
 
   @override
+  Future<List<PeerName>> crateApiJomaNames({required String account}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 7,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_peer_name,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiJomaNamesConstMeta,
+        argValues: [account],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaNamesConstMeta =>
+      const TaskConstMeta(debugName: "names", argNames: ["account"]);
+
+  @override
   Future<String> crateApiJomaRestore({
     required List<int> data,
     required String password,
@@ -324,7 +354,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -360,7 +390,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -390,7 +420,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 10,
             port: port_,
           );
         },
@@ -541,6 +571,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           address: dco_decode_String(raw[2]),
           name: dco_decode_String(raw[3]),
         );
+      case 8:
+        return JomaEvent_Profile(
+          account: dco_decode_String(raw[1]),
+          uri: dco_decode_String(raw[2]),
+          name: dco_decode_String(raw[3]),
+        );
       default:
         throw Exception("unreachable");
     }
@@ -571,6 +607,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<PeerName> dco_decode_list_peer_name(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_peer_name).toList();
+  }
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as List<int>;
@@ -594,6 +636,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       author: dco_decode_String(arr[2]),
       text: dco_decode_String(arr[3]),
       timestamp: dco_decode_i_64(arr[4]),
+    );
+  }
+
+  @protected
+  PeerName dco_decode_peer_name(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PeerName(
+      uri: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
     );
   }
 
@@ -762,6 +816,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           address: var_address,
           name: var_name,
         );
+      case 8:
+        var var_account = sse_decode_String(deserializer);
+        var var_uri = sse_decode_String(deserializer);
+        var var_name = sse_decode_String(deserializer);
+        return JomaEvent_Profile(
+          account: var_account,
+          uri: var_uri,
+          name: var_name,
+        );
       default:
         throw UnimplementedError('');
     }
@@ -818,6 +881,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<PeerName> sse_decode_list_peer_name(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PeerName>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_peer_name(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -846,6 +921,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       text: var_text,
       timestamp: var_timestamp,
     );
+  }
+
+  @protected
+  PeerName sse_decode_peer_name(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_uri = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    return PeerName(uri: var_uri, name: var_name);
   }
 
   @protected
@@ -1021,6 +1104,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(account, serializer);
         sse_encode_String(address, serializer);
         sse_encode_String(name, serializer);
+      case JomaEvent_Profile(
+        account: final account,
+        uri: final uri,
+        name: final name,
+      ):
+        sse_encode_i_32(8, serializer);
+        sse_encode_String(account, serializer);
+        sse_encode_String(uri, serializer);
+        sse_encode_String(name, serializer);
     }
   }
 
@@ -1064,6 +1156,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_peer_name(
+    List<PeerName> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_peer_name(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_prim_u_8_loose(
     List<int> self,
     SseSerializer serializer,
@@ -1093,6 +1197,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.author, serializer);
     sse_encode_String(self.text, serializer);
     sse_encode_i_64(self.timestamp, serializer);
+  }
+
+  @protected
+  void sse_encode_peer_name(PeerName self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.uri, serializer);
+    sse_encode_String(self.name, serializer);
   }
 
   @protected

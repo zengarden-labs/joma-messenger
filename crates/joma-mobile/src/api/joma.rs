@@ -48,6 +48,8 @@ pub enum JomaEvent {
     Loaded { account: String, conversation: String, messages: Vec<Message> },
     Message { account: String, conversation: String, message: Message },
     NameFound { account: String, address: String, name: String },
+    /// A peer's profile arrived: the name in its vCard.
+    Profile { account: String, uri: String, name: String },
 }
 
 fn event(e: Event) -> Option<JomaEvent> {
@@ -69,11 +71,34 @@ fn event(e: Event) -> Option<JomaEvent> {
         }
         // state 0: found.
         Event::NameFound { account, state: 0, address, name, .. } => JomaEvent::NameFound { account, address, name },
+        Event::ProfileReceived { account, from, vcard } => {
+            let text = if !vcard.contains('\n') { std::fs::read_to_string(&vcard).unwrap_or_default() } else { vcard };
+            JomaEvent::Profile { account, uri: bare(&from).into(), name: vcard_name(&text)? }
+        }
         _ => return None,
     })
 }
 
 static EVENTS: OnceLock<StreamSink<JomaEvent>> = OnceLock::new();
+/// libjami's "files" folder, where each account keeps its peers' vCards.
+static FILES: OnceLock<String> = OnceLock::new();
+
+/// `ring:<id>@<device>` → `<id>`.
+fn bare(uri: &str) -> &str {
+    let u = uri.strip_prefix("ring:").unwrap_or(uri);
+    u.split('@').next().unwrap_or(u)
+}
+
+/// The display name inside a vCard (`FN:` or `FN;…:`), as the desktop's model.rs reads it.
+fn vcard_name(vcard: &str) -> Option<String> {
+    vcard
+        .lines()
+        .find_map(|l| {
+            let (key, value) = l.split_once(':')?;
+            key.split(';').next()?.eq_ignore_ascii_case("FN").then(|| value.trim().to_owned())
+        })
+        .filter(|n| !n.is_empty())
+}
 
 /// libjami's signals, from [`start`] on. Call once, before [`start`].
 pub fn events(sink: StreamSink<JomaEvent>) -> Result<()> {
@@ -85,6 +110,7 @@ pub fn start(paths: AppPaths) -> Result<()> {
     for d in [&paths.files, &paths.config, &paths.cache] {
         std::fs::create_dir_all(d).with_context(|| format!("cannot make {d}"))?;
     }
+    let _ = FILES.set(paths.files.clone());
     #[cfg(any(target_os = "android", target_os = "ios"))]
     joma_jami::set_app_paths(&paths.files, &paths.config, &paths.cache, &paths.device)?;
     // No local media yet: calls come with the native plugins (D-29, question 3).
@@ -178,6 +204,33 @@ pub fn conversations(account: String) -> Result<Vec<Conversation>> {
         .collect()
 }
 
+pub struct PeerName {
+    pub uri: String,
+    pub name: String,
+}
+
+/// The names in the peers' vCards libjami keeps (`<account>/profiles/<base64 uri>.vcf`).
+pub fn names(account: String) -> Vec<PeerName> {
+    use base64::Engine;
+    let Some(files) = FILES.get() else { return Vec::new() };
+    let dir = std::path::Path::new(files).join(&account).join("profiles");
+    let decode = |s: &str| {
+        let s = s.trim_end_matches('=');
+        base64::engine::general_purpose::STANDARD_NO_PAD.decode(s).or_else(|_| base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(s)).ok()
+    };
+    std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let path = e.path();
+            let uri = String::from_utf8(decode(path.file_stem()?.to_str()?)?).ok()?;
+            let name = vcard_name(&std::fs::read_to_string(&path).ok()?)?;
+            Some(PeerName { uri: bare(&uri).into(), name })
+        })
+        .collect()
+}
+
 /// Ask for the last `n` messages; they come as [`JomaEvent::Loaded`].
 pub fn load(account: String, conversation: String, n: u32) -> Result<u32> {
     joma_jami::load_conversation(&account, &conversation, "", n)
@@ -235,6 +288,9 @@ mod tests {
         assert!(matches!(found(0), Some(JomaEvent::NameFound { name, .. }) if name == "carol"));
         assert!(found(2).is_none(), "a name not found is no event");
         assert!(event(Event::Other { signal: "x".into(), args: vec![] }).is_none());
+
+        let e = event(Event::ProfileReceived { account: "a".into(), from: "ring:bob@dev".into(), vcard: "BEGIN:VCARD\nFN;CHARSET=UTF-8:Bob B\nEND:VCARD".into() });
+        assert!(matches!(e, Some(JomaEvent::Profile { uri, name, .. }) if uri == "bob" && name == "Bob B"));
     }
 
     #[test]

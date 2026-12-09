@@ -64,6 +64,9 @@ class JomaModel extends ChangeNotifier {
     accounts = await joma.accounts();
     final a = account;
     if (a != null) {
+      for (final n in await joma.names(account: a.id)) {
+        names[n.uri] = n.name;
+      }
       for (final c in await joma.conversations(account: a.id)) {
         final chat = chats[c.id] ??= Chat(c.id, c.title, c.peers);
         chat
@@ -108,12 +111,20 @@ class JomaModel extends ChangeNotifier {
   void _on(joma.JomaEvent e) {
     switch (e) {
       case joma.JomaEvent_AccountsChanged():
-      case joma.JomaEvent_ConversationReady():
-      case joma.JomaEvent_ConversationRemoved():
-        if (e is joma.JomaEvent_ConversationRemoved) chats.remove(e.conversation);
         refresh();
         return;
-      case joma.JomaEvent_Registration():
+      case joma.JomaEvent_ConversationReady(:final conversation):
+        // Its history arrived (a restored account clones it from the other devices).
+        chats[conversation]?.loaded = false;
+        refresh();
+        return;
+      case joma.JomaEvent_ConversationRemoved(:final conversation):
+        chats.remove(conversation);
+        refresh();
+        return;
+      case joma.JomaEvent_Registration(:final state):
+        // Lookups asked before the account was on the network got no answer.
+        if (state == 'REGISTERED') _asked.clear();
         refresh();
         return;
       case joma.JomaEvent_ConversationRequest():
@@ -132,7 +143,10 @@ class JomaModel extends ChangeNotifier {
         }
         if (!c.messages.any((m) => m.id == message.id)) c.messages.add(message);
       case joma.JomaEvent_NameFound(:final address, :final name):
-        names[address] = name;
+        // A vCard's name wins over a username.
+        names.putIfAbsent(address, () => name);
+      case joma.JomaEvent_Profile(:final uri, :final name):
+        names[uri] = name;
     }
     notifyListeners();
   }
