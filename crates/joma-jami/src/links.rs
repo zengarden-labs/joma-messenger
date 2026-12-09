@@ -128,11 +128,7 @@ pub fn classify(addr: &str, relays: &[IpAddr], derp: impl Fn(IpAddr) -> bool) ->
     if relays.contains(&ip) {
         Path::Relayed
     } else if tailscale_ip(ip) {
-        if derp(ip) {
-            Path::TailscaleRelayed
-        } else {
-            Path::Tailscale
-        }
+        if derp(ip) { Path::TailscaleRelayed } else { Path::Tailscale }
     } else if local_ip(ip) {
         Path::Local
     } else if ip == IpAddr::V4(Ipv4Addr::UNSPECIFIED) || ip == IpAddr::V6(Ipv6Addr::UNSPECIFIED) {
@@ -184,9 +180,7 @@ pub fn derp_peers() -> Vec<IpAddr> {
 }
 
 fn derp_peers_now() -> Vec<IpAddr> {
-    let Ok(out) = std::process::Command::new("tailscale").args(["status", "--json"]).output() else {
-        return Vec::new();
-    };
+    let Ok(out) = std::process::Command::new("tailscale").args(["status", "--json"]).output() else { return Vec::new() };
     if !out.status.success() {
         return Vec::new();
     }
