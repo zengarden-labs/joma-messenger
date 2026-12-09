@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# xcrun for building libjami on Linux: LLVM with xtool's iPhoneOS SDK (devices, arm64).
+# ios/build.sh puts it first on PATH and sets JOMA_IOS_ROOT; Jami's contrib recipes call
+# `xcrun clang`, `xcrun ar`, `xcrun --show-sdk-path`, … as on a Mac.
+R="${JOMA_IOS_ROOT:?JOMA_IOS_ROOT not set (run through ios/build.sh)}"
+SDK="$R/xcode/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk"
+LD="$R/bin/ld64.lld"
+MIN="${MIN_IOS_VERSION:-15.0}"
+find=
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -sdk | --sdk) shift 2 ;;
+        -sdk=* | --sdk=*) shift ;;
+        --show-sdk-path) echo "$SDK"; exit 0 ;;
+        --show-sdk-version) python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["Version"])' "$SDK/SDKSettings.json"; exit 0 ;;
+        --show-sdk-platform-path) echo "$R/xcode/Developer/Platforms/iPhoneOS.platform"; exit 0 ;;
+        -f | --find) find=1; shift ;;
+        -v | --verbose | -l | --log | -n | --no-cache | -r | --run) shift ;;
+        *) break ;;
+    esac
+done
+tool="$1"
+shift || true
+case "$tool" in
+    clang | cc | gcc) t=(clang -target "arm64-apple-ios$MIN" -isysroot "$SDK" -fuse-ld=lld --ld-path="$LD") ;;
+    clang++ | c++ | g++) t=(clang++ -target "arm64-apple-ios$MIN" -isysroot "$SDK" -fuse-ld=lld --ld-path="$LD") ;;
+    as) t=(clang -target "arm64-apple-ios$MIN" -isysroot "$SDK" -c -x assembler-with-cpp) ;;
+    ar) t=(llvm-ar) ;;
+    ranlib) t=(llvm-ranlib) ;;
+    strip) t=(llvm-strip) ;;
+    nm) t=(llvm-nm) ;;
+    lipo) t=(llvm-lipo) ;;
+    otool) t=(llvm-otool) ;;
+    libtool) t=(llvm-libtool-darwin) ;;
+    ld) t=("$LD") ;;
+    *) echo "xcrun (joma): unknown tool '$tool'" >&2; exit 72 ;;
+esac
+if [ -n "$find" ]; then
+    # --find prints one executable: compilers get a wrapper that adds the iOS flags.
+    case "$tool" in
+        clang | cc | gcc | clang++ | c++ | g++ | as) echo "$R/bin/ios-$tool" ;;
+        *) command -v "${t[0]}" ;;
+    esac
+    exit 0
+fi
+exec "${t[@]}" "$@"

@@ -1,0 +1,78 @@
+---
+title: "Joma for iOS, built on Linux"
+date: 2026-12-03
+lang: en
+---
+
+# How to read
+
+Under each question there is a `- [ ] A:` line: tick it to agree, add a detail, or leave
+it unticked and write to change the proposal.
+
+The one-joma discussion (2026-11-27, question 6) put iOS after a stable Android, because
+Jami iOS builds only on a Mac. With xtool (omarchy-apple-dev) that changed, so iOS starts now
+and stays in step with Android.
+
+# What works (2026-12-03)
+
+- **Build and install from Linux:** xtool builds a SwiftUI app as a Swift package, signs it with
+  your Apple ID and installs it on the iPhone over USB. No Mac, no simulator.
+- **libjami for iOS on Linux** (an Ubuntu build machine): the daemon pinned for Android (`74fcdfa`) and all its
+  contribs (FFmpeg, GnuTLS, PJSIP, OpenDHT, dhtnet, yffi, …) build for arm64 iPhoneOS
+  with Ubuntu's clang, xtool's iPhoneOS 27.2 SDK and xtool's `ld64.lld` (Ubuntu's LLVM 21
+  linker cannot read that SDK). Small scripts stand in for `xcrun`, `xcode-select`,
+  `sw_vers` and Apple's `libtool`, so Jami's own iOS recipe runs unchanged.
+- **On the phone:** a test app calls libjami through a C++ bridge: it shows libjami's
+  version and `init` + `start` report "daemon started".
+- Fixes the Linux build needed: argon2 installs into `lib/` on iOS (one line in its
+  recipe); C++ module scanning off in the contribs' CMake toolchain; Rust linked with the
+  iOS clang; and for the app's `-all_load` link, three duplicate objects dropped (Rust's
+  copies of clang's builtins in `libyrs.a`, FFmpeg's `srtp.o` that Jami copies,
+  `framepool.o` that libswscale shares with libavfilter).
+- Not tried yet: an account, the network, a message, a call.
+
+# 1. Our own app, not Jami iOS
+
+Jami iOS is an Xcode project; reskinning it as on Android needs a Mac. Proposal: Joma's
+own SwiftUI app on libjami, in the look Android and the desktop share (bottom bar,
+chats, files, contacts, settings). Joma's own parts go into Rust crates called from Swift
+and Kotlin through UniFFI (one-joma question 4).
+
+- [x] A:
+
+# 2. The build in the repository
+
+Proposal: `ios/` like `android/`: the daemon pin shared with Android (`android/jami.env`),
+the stand-in tools, the contrib and daemon scripts and the recipe fixes;
+`ios/build.sh` builds libjami on any Linux machine (about 20 minutes the first time on
+28 threads; `scripts/remote-build.sh ios` runs it on another one and copies the libraries
+back); the app (Swift) builds and installs with `xtool dev` on the computer the iPhone is
+plugged into, in seconds.
+
+- [x] A:
+
+# 3. Apple account
+
+The Apple account used for the test is free: the app stops opening after 7 days until `xtool dev` installs it again, and
+there is no Apple push, so messages arrive only while Joma is open. A paid account
+(99 USD a year) brings push (with the relay on the always-on machine, PLAN P5) and
+TestFlight. Proposal: stay free while building; pay when the app is good enough to use
+every day.
+
+- [x] A:
+
+# 4. First milestone
+
+Proposal: restore an account from the GitHub backup (as Android does), the chat list and a
+conversation with text messages, in the desktop's look. Calls, files and voice messages
+after that.
+
+- [x] A:
+
+# 5. App identity
+
+Android is `io.github.dzanaga.joma`. The repository moved to the zengarden-labs
+organisation: keep `io.github.dzanaga.joma` on iOS too (the same on both phones), or move
+both to an organisation id before anything is released?
+
+- [x] A: keep for now

@@ -441,7 +441,9 @@ pictures, **open outside** (the system's viewer) and Esc to close. Pasted pictur
 from where they are).
 Send with the clip button in a conversation or `joma send-file`. Received files up to 50 MB download by
 themselves into `~/Downloads/joma/` (a desktop notification says when); larger ones show
-their size in the chat: click to download. Click a received file to open it.
+their size in the chat: click to download. Click a received file to open it. Files you
+send from your phone or another computer come by themselves too, or with a click when
+larger (they could not be downloaded at all before).
 
 ## In the bar
 Joma lives in the system tray, which the Omarchy bar shows: the j in the theme's
@@ -608,6 +610,51 @@ notifications); calls, voice messages and files not yet tried. Design:
   **Devices**. In a conversation: a voice message's transcript sits under it (long ones
   cut, "more" shows the rest), voice messages download by themselves, 24-hour times,
   online / reachable / offline under the name, the send arrow instead of 👍.
+
+## On the iPhone (started)
+`ios/` builds **joma for iOS** on Linux, without a Mac: `ios/build.sh` (or
+`scripts/remote-build.sh ios` on another machine) builds libjami for the iPhone, then
+`xtool dev` in `ios/app` builds the app, signs it with your Apple ID and installs it over
+USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanaga.joma`.
+- **Restore from your GitHub backup** (the first screen while there is no account): sign
+  in with Joma's GitHub App (a code to type on GitHub), pick an account in your private
+  `joma-backup`, type the backup's password; it is decrypted on the phone and the iPhone
+  joins the account as a new device (your desktop shows it under new devices).
+- **Chats:** one line per conversation, newest first (name, last message, 24-hour time),
+  your account's state at the top; a conversation shows its text messages (yours on the
+  right), calls, files and members as quiet lines; send text. Names come from the
+  contacts' profiles and Jami's name server. A chat that has not arrived from your other
+  devices yet (right after a restore) says so and takes no message until it is here.
+- **The bar along the bottom** (as on Android): **chats**, **contacts** (online first,
+  then by name; online / offline / request sent; a tap opens your chat) and
+  **settings**: your account (name, username, Jami ID, state), your devices (this one
+  first) and **Theme**: Omarchy's 23 themes, or **Same as my Omarchy desktop** (the
+  default: your desktop Joma sends its theme when it starts, when it changes and every
+  half hour; the phone takes it while joma is open). Light themes make the app light.
+- **Pictures and files** in a conversation: pictures show in the chat (they come by
+  themselves up to 50 MB, as on the desktop), other files show name and size and come
+  on a tap; a tap on one that is here opens it (Quick Look: share, save, open in another
+  app). **+** beside the message box sends photos and videos (up to 10 at once) or any
+  file. Received and sent files are in the Files app under On My iPhone → joma → Joma.
+  Photos go upright (as JPEG), so the desktop shows them the right way up.
+- **Voice messages** play in the chat: a round play button, the level bars (tap, or drag
+  along them, to move), the length, and the desktop's transcript under it ("more" for long ones). They
+  come by themselves; one plays at a time, also with the phone on silent. With the message
+  box empty, the **microphone** records one (joma asks for the microphone the first
+  time): the time and level show, the arrow sends it, the bin drops it. It goes as .m4a,
+  like Jami for Android's, so the desktop plays and transcribes it.
+- **Audio calls**: the phone button at the top of a conversation calls (a group: everyone
+  in it); a call fills the screen with the name, the time, **mute**, **speaker** and
+  **hang up** (sound on your headset when one is connected, else the earpiece), and goes on with the screen locked. A call coming in while joma is open
+  shows **answer** and **decline**; one call at a time (a second is declined).
+- **Video calls**: the camera button beside the phone button calls with video. The other
+  side's video fills the screen, yours sits in a corner (the arrows switch front and
+  back camera); **camera** turns yours on or off, and turns an audio call into a video
+  one. A video call coming in offers **answer** (camera off) and **with video**. Video
+  calls go to the loudspeaker unless a headset is on. joma asks for the camera the
+  first time. With a free Apple account the app opens for 7 days
+after installing, and messages arrive only while it is open (no Apple push). Design:
+`docs/design/08-ios.md`.
 
 ## Log
 - 0.6.0.dev8 (2026-12-08): a channel's recipe opens only from **edit channel** (with

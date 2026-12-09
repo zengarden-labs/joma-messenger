@@ -44,6 +44,13 @@ it changes. The APK ends at `~/builds/joma-android/joma-<version>.apk` (for exam
 
 ## Building
 
+Optionally on another Linux machine: `JOMA_BUILD_HOST=user@host scripts/remote-build.sh
+android [prepare|daemon|apk]` copies the working tree and this machine's current Omarchy
+theme there, runs `android/build.sh` (`nice`), and copies the APK back to
+`~/builds/joma-android/`. On Ubuntu the tools come from apt (`openjdk-17-jdk-headless
+nodejs npm swig yasm nasm gperf meson ninja-build autoconf automake libtool autopoint m4`),
+not `hosttools` (Arch only); first build there: 15 minutes on 28 threads.
+
 `android/build.sh` (`hosttools` | `prepare` | `apk`). Needs the Android SDK in
 `~/Android/Sdk` (platform 37, build-tools 37.0.0, NDK 30.0.16248370, CMake 4.1.2:
 what Jami's `app/build.gradle.kts` asks for), JDK 17, Rust with the

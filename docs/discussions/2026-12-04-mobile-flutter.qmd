@@ -43,7 +43,7 @@ the desktop's look and Omarchy's themes, not Material on one phone and Cupertino
 other. A feature's screen is written once, in Dart. It replaces the reskinned Jami Android
 and the SwiftUI screens once it passes the daily bar (question 6).
 
-- [ ] A:
+- [x] A:
 
 # 2. Joma's logic in Rust crates, shared with the desktop
 
@@ -56,7 +56,7 @@ code as the desktop: a card, a recipe or a message rule is written once in Rust 
 with `cargo test`. Today the card format exists three times (Rust, `JomaCards.kt`, and
 next Swift); it would exist once.
 
-- [ ] A:
+- [x] A:
 
 # 3. What stays native
 
@@ -73,7 +73,7 @@ Diego's `Calls.swift`, `Camera.swift`, `audio.cpp` and `video.cpp` become the iO
 these plugins; Android's side comes from what Jami Android does today. Pickers, sharing,
 notifications use existing Flutter plugins where they fit.
 
-- [ ] A:
+- [x] A:
 
 # 4. The desktop stays as it is
 
@@ -81,7 +81,7 @@ The desktop keeps its Rust interface (GPUI, the bar panel, screen sharing, Hyprl
 shares the crates of question 2 with the phones, not the screens. Flutter on the Linux
 desktop is not proposed.
 
-- [ ] A:
+- [x] A:
 
 **Building and working**
 
@@ -96,7 +96,7 @@ desktop is not proposed.
 - The Rust crates: `cargo-ndk` for Android, `aarch64-apple-ios` for iOS, built outside the
   repository like everything else.
 
-- [ ] A:
+- [x] A:
 
 # 6. The move, without breaking the phones in use
 
@@ -106,7 +106,7 @@ messages, cards and feed, notifications that arrive, calls. Diego's SwiftUI app 
 growing new screens; its native parts move into the plugins of question 3. The app id stays
 `io.github.dzanaga.joma` on both.
 
-- [ ] A:
+- [ ] A: update app id to match organization?
 
 # 7. First step: the same libjami, assembled by Flutter
 
@@ -120,7 +120,7 @@ First step: a Flutter app that starts libjami through the Rust crates on the emu
 the iPhone, restores an account from the GitHub backup and shows the chat list with one
 text message sent and received.
 
-- [ ] A:
+- [x] A:
 
 # 8. Who does what
 
@@ -128,4 +128,4 @@ Proposal: Diego leads the iOS build and the native plugins on iOS (he knows that
 now); the Rust crates and the Android side here; the screens shared, each feature's
 screen written once in `mobile/`. To agree with Diego.
 
-- [ ] A:
+- [x] A:

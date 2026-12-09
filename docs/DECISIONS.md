@@ -73,6 +73,12 @@
   transcript spread over the speech stretches the engine reports (no per-word times);
   transcription automatic, superwhisper when it works offline. (User, 2026-11-27:
   "stile dell'app Android … play embedded … stile telegram … sottotitoli".)
+- D-32 joma for iOS is Joma's own SwiftUI app on libjami (not Jami iOS), built on Linux:
+  libjami with clang, xtool's SDK and stand-ins for Xcode's tools (`ios/`), the app
+  installed with xtool; same id as Android (`io.github.dzanaga.joma`, for now); free Apple
+  account until the app is good for daily use; first milestone: restore from GitHub, the
+  chat list, text messages. Starts now, in step with Android. (User, 2026-12-03,
+  `docs/discussions/2026-12-03-ios.qmd`.)
 
 - D-27 The feed (discussion 2026-12-03-feed): one agent, @joma, with its own Jami account
   per owner on the desktop, pinned in Chats with a board of buttons; channels are
@@ -83,11 +89,11 @@
 - D-28 Reddit without its API key is refused from some places: those sources become web
   searches; Joma does not pose as a browser. (2026-12-03.)
 
-- D-29 One phone app (discussion 2026-12-04-mobile-flutter, proposed): Flutter screens for
+- D-29 One phone app (discussion 2026-12-04-mobile-flutter, answered: all agreed but question 6, the app id): Flutter screens for
   Android and iOS on Joma's Rust crates (shared with the desktop, through
   flutter_rust_bridge); calls, video, push and background as small native plugins; iOS
   built on Linux with omarchy-apple-dev's Flutter route. (User, 2026-12-04: same crates,
-  one interface.)
+  one interface. Answered 2026-12-09.)
 
 - D-30 News and stories (discussion 2026-12-08-timeline, answered): two sizes, news and
   stories (no separate reports): a story is a dated timeline that grows, from a channel,

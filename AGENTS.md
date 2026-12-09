@@ -82,6 +82,9 @@
 - Build: `.cargo/config.toml` (local, ignored) builds into
   `/home/dzanaga/builds/joma-target` (since 2026-11-17: the internal disk has room;
   before, an external T5 volume shared with Vetro). Never build inside the repository.
+- Optional: `scripts/remote-build.sh android` builds on another Linux machine
+  (`JOMA_BUILD_HOST=user@host`) and brings the APK back. A contributor's own build
+  machine and rules go in `CLAUDE.local.md` (ignored), not here.
 - **Stop test instances with `scripts/stop-tests.sh`** (it matches `JOMA_PROFILE` in the
   process environment), never by binary path or name: on 2026-11-17 the user's launcher
   pointed at the dev build (`~/.local/bin/joma` → the target folder) and a cleanup by

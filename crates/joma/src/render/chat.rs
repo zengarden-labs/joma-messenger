@@ -663,11 +663,11 @@ impl Joma {
                 Some(file) => {
                     let saved = self.saved_file(&conv.id, &file.id);
                     let have = saved.is_some();
-                    let hint = match (have, me, self.downloads.contains_key(&file.id)) {
-                        (true, _, _) => " · open".to_owned(),
-                        (false, true, _) => String::new(),
-                        (false, false, true) => " · downloading".to_owned(),
-                        (false, false, false) => format!(" · {} · download", size_label(file.size)),
+                    // Your own files too: one sent from your phone is not here until fetched.
+                    let hint = match (have, self.downloads.contains_key(&file.id)) {
+                        (true, _) => " · open".to_owned(),
+                        (false, true) => " · downloading".to_owned(),
+                        (false, false) => format!(" · {} · download", size_label(file.size)),
                     };
                     let (conv_id, msg_id) = (conv.id.clone(), m.id.clone());
                     bubble.child(
@@ -676,12 +676,12 @@ impl Joma {
                             .flex()
                             .flex_col()
                             .text_color(t.text)
-                            .when(!me || have, |d| {
-                                d.cursor_pointer().hover(|d| d.text_color(t.accent)).on_click(cx.listener(move |this, _, _, cx| {
-                                    this.file_clicked(&conv_id, &msg_id, &file, cx);
-                                    cx.notify();
-                                }))
-                            })
+                            .cursor_pointer()
+                            .hover(|d| d.text_color(t.accent))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.file_clicked(&conv_id, &msg_id, &file, cx);
+                                cx.notify();
+                            }))
                             .child(div().flex().items_center().gap(px(6.)).child(div().text_color(t.muted).child(G_CLIP)).child(div().min_w(px(0.)).child(format!("{}{hint}", m.text))))
                             // A picture shows itself once it is here.
                             .when_some(saved.filter(|p| is_picture(p)), |d, path| {
