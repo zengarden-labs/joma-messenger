@@ -31,6 +31,15 @@ libc++), which Flutter loads; no Java is involved. The phones' daemon is newer t
 Arch's, so the shim is built with `JOMA_JAMI_SHARED_SERVICES`. libjami starts with no
 local media (calls come with the native plugins, D-29 question 3).
 
+**Look** (`lib/theme/`): Omarchy's themes from `android/themes/*.toml` (the files
+Android and iOS use; `tools/themes.py` writes `palettes.g.dart`), the roles of iOS's
+`Theme.swift` (panel, bar, raised, hair, mine, …), JetBrains Mono (`fonts/` links to
+Android's copies), square corners unless your desktop's option says rounded. The theme
+is "Same as my desktop" by default: the desktop sends its theme and corners to its
+devices (`application/x-joma-theme+json` account message); Settings picks another. The
+choice is kept in `joma-settings.json` in the app's folder. Icon: the mark on black
+(`assets/icon/joma.svg`), adaptive on Android, one 1024 px image on iOS.
+
 **Folders**: Application Support/jami (config in `config/`) and the cache's `jami`, as
 the SwiftUI app does it.
 

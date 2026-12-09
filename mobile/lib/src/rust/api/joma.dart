@@ -12,10 +12,10 @@ part 'joma.freezed.dart';
 // These functions are ignored because they are not marked as `pub`: `bare`, `event`, `vcard_name`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
 
-/// libjami's signals, from [`start`] on. Call once, before [`start`].
+/// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
 Stream<JomaEvent> events() => RustLib.instance.api.crateApiJomaEvents();
 
-/// Start libjami (once per process) with its folders; returns once it runs.
+/// Start libjami with its folders; returns once it runs (at once when it already does).
 Future<void> start({required AppPaths paths}) =>
     RustLib.instance.api.crateApiJomaStart(paths: paths);
 
@@ -221,6 +221,14 @@ sealed class JomaEvent with _$JomaEvent {
     required String uri,
     required String name,
   }) = JomaEvent_Profile;
+
+  /// A message straight from a device (`from`: its Jami id), MIME type to payload; your
+  /// desktop sends its theme this way (`application/x-joma-theme+json`).
+  const factory JomaEvent.accountMessage({
+    required String account,
+    required String from,
+    required Map<String, String> payloads,
+  }) = JomaEvent_AccountMessage;
 }
 
 class Message {

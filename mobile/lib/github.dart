@@ -98,7 +98,7 @@ Future<String> token(DeviceCode code) async {
   throw GitHubFailure('The code expired. Ask for a new one.');
 }
 
-/// GET api.github.com/<path>; null on 404.
+/// GET `api.github.com/<path>`; null on 404.
 Future<List<int>?> api(String path, String token, {bool raw = false}) async {
   final r = await http.get(Uri.parse('https://api.github.com/$path'), headers: {
     'Authorization': 'Bearer $token',
@@ -113,7 +113,7 @@ Future<List<int>?> api(String path, String token, {bool raw = false}) async {
   };
 }
 
-/// Your login and the accounts in index.json of <login>/joma-backup.
+/// Your login and the accounts in index.json of `<login>/joma-backup`.
 Future<(String, List<BackupEntry>)> backups(String token) async {
   final user = await api('user', token);
   final login = user == null ? null : (jsonDecode(utf8.decode(user)) as Map)['login'];

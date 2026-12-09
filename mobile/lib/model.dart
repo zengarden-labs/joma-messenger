@@ -1,12 +1,14 @@
 // The app's state, fed by libjami's signals (the desktop's model.rs rules, the few the
 // first screens need): accounts, conversations with their last message, peers' names.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'src/rust/api/joma.dart' as joma;
+import 'theme/palette.dart';
 
 class Chat {
   Chat(this.id, this.title, this.peers);
@@ -35,11 +37,55 @@ class JomaModel extends ChangeNotifier {
 
   joma.Account? get account => accounts.isEmpty ? null : accounts.first;
 
+  /// The theme: "desktop" (the one your desktop Joma sends, the default) or a theme's name.
+  String themeChoice = 'desktop';
+  String desktopTheme = '';
+
+  /// Square or rounded corners, as your desktop's option says ("square", "rounded").
+  String corners = 'square';
+  File? _settings;
+
+  Look get look {
+    final wanted = themeChoice == 'desktop' ? desktopTheme : themeChoice;
+    return Look(Palette.named(wanted) ?? Palette.standard, rounded: corners == 'rounded');
+  }
+
+  /// The account message your desktop Joma sends its devices (crates/joma: THEME_MIME).
+  static const themeMime = 'application/x-joma-theme+json';
+
+  Future<void> _loadSettings(Directory support) async {
+    _settings = File('${support.path}/joma-settings.json');
+    try {
+      final v = jsonDecode(await _settings!.readAsString()) as Map<String, dynamic>;
+      themeChoice = v['theme'] as String? ?? themeChoice;
+      desktopTheme = v['desktopTheme'] as String? ?? desktopTheme;
+      corners = v['corners'] as String? ?? corners;
+    } catch (_) {}
+  }
+
+  void _saveSettings() {
+    _settings?.writeAsString(jsonEncode({'theme': themeChoice, 'desktopTheme': desktopTheme, 'corners': corners}));
+  }
+
+  void setTheme(String choice) {
+    themeChoice = choice;
+    _saveSettings();
+    notifyListeners();
+  }
+
+  void setCorners(String c) {
+    corners = c;
+    _saveSettings();
+    notifyListeners();
+  }
+
   /// Start libjami in the app's folders: Application Support/jami (config in it) and
   /// the cache's jami, as on iOS.
   Future<void> start() async {
     final support = await getApplicationSupportDirectory();
     final cache = await getApplicationCacheDirectory();
+    await _loadSettings(support);
+    notifyListeners();
     final paths = joma.AppPaths(
       files: '${support.path}/jami',
       config: '${support.path}/jami/config',
@@ -147,6 +193,19 @@ class JomaModel extends ChangeNotifier {
         names.putIfAbsent(address, () => name);
       case joma.JomaEvent_Profile(:final uri, :final name):
         names[uri] = name;
+      case joma.JomaEvent_AccountMessage(:final from, :final payloads):
+        final json = payloads[themeMime];
+        if (from != account?.uri || json == null) return;
+        try {
+          final v = jsonDecode(json) as Map<String, dynamic>;
+          final name = v['name'];
+          if (name is String && Palette.named(name) != null) desktopTheme = name;
+          final c = v['corners'];
+          if (c is String && c.isNotEmpty) corners = c;
+          _saveSettings();
+        } catch (_) {
+          return;
+        }
     }
     notifyListeners();
   }

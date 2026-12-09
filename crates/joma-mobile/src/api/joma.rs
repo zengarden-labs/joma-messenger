@@ -1,7 +1,7 @@
 //! What the Flutter app calls. Functions run on flutter_rust_bridge's worker threads
 //! and are `Future`s in Dart; libjami's signals arrive on the stream [`start`] returns.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use anyhow::{anyhow, bail, Context, Result};
 use joma_jami::{Event, SwarmMessage};
@@ -50,6 +50,9 @@ pub enum JomaEvent {
     NameFound { account: String, address: String, name: String },
     /// A peer's profile arrived: the name in its vCard.
     Profile { account: String, uri: String, name: String },
+    /// A message straight from a device (`from`: its Jami id), MIME type to payload; your
+    /// desktop sends its theme this way (`application/x-joma-theme+json`).
+    AccountMessage { account: String, from: String, payloads: std::collections::HashMap<String, String> },
 }
 
 fn event(e: Event) -> Option<JomaEvent> {
@@ -71,6 +74,9 @@ fn event(e: Event) -> Option<JomaEvent> {
         }
         // state 0: found.
         Event::NameFound { account, state: 0, address, name, .. } => JomaEvent::NameFound { account, address, name },
+        Event::AccountMessage { account, from, payloads } => {
+            JomaEvent::AccountMessage { account, from: bare(&from).into(), payloads: payloads.into_iter().collect() }
+        }
         Event::ProfileReceived { account, from, vcard } => {
             let text = if !vcard.contains('\n') { std::fs::read_to_string(&vcard).unwrap_or_default() } else { vcard };
             JomaEvent::Profile { account, uri: bare(&from).into(), name: vcard_name(&text)? }
@@ -79,7 +85,9 @@ fn event(e: Event) -> Option<JomaEvent> {
     })
 }
 
-static EVENTS: OnceLock<StreamSink<JomaEvent>> = OnceLock::new();
+/// The Dart side listening now. Flutter may start a new Dart side in the same process
+/// (Android recreating the activity) while libjami keeps running: the new one takes over.
+static EVENTS: Mutex<Option<StreamSink<JomaEvent>>> = Mutex::new(None);
 /// libjami's "files" folder, where each account keeps its peers' vCards.
 static FILES: OnceLock<String> = OnceLock::new();
 
@@ -100,13 +108,16 @@ fn vcard_name(vcard: &str) -> Option<String> {
         .filter(|n| !n.is_empty())
 }
 
-/// libjami's signals, from [`start`] on. Call once, before [`start`].
-pub fn events(sink: StreamSink<JomaEvent>) -> Result<()> {
-    EVENTS.set(sink).map_err(|_| anyhow!("already listening"))
+/// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
+pub fn events(sink: StreamSink<JomaEvent>) {
+    *EVENTS.lock().unwrap_or_else(|e| e.into_inner()) = Some(sink);
 }
 
-/// Start libjami (once per process) with its folders; returns once it runs.
+/// Start libjami with its folders; returns once it runs (at once when it already does).
 pub fn start(paths: AppPaths) -> Result<()> {
+    if joma_jami::running() {
+        return Ok(());
+    }
     for d in [&paths.files, &paths.config, &paths.cache] {
         std::fs::create_dir_all(d).with_context(|| format!("cannot make {d}"))?;
     }
@@ -115,8 +126,10 @@ pub fn start(paths: AppPaths) -> Result<()> {
     joma_jami::set_app_paths(&paths.files, &paths.config, &paths.cache, &paths.device)?;
     // No local media yet: calls come with the native plugins (D-29, question 3).
     joma_jami::start(joma_jami::flags::NO_LOCAL_MEDIA, |e| {
-        if let (Some(sink), Some(e)) = (EVENTS.get(), event(e)) {
-            let _ = sink.add(e);
+        if let Some(e) = event(e) {
+            if let Some(sink) = EVENTS.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+                let _ = sink.add(e);
+            }
         }
     })
 }
@@ -291,6 +304,11 @@ mod tests {
 
         let e = event(Event::ProfileReceived { account: "a".into(), from: "ring:bob@dev".into(), vcard: "BEGIN:VCARD\nFN;CHARSET=UTF-8:Bob B\nEND:VCARD".into() });
         assert!(matches!(e, Some(JomaEvent::Profile { uri, name, .. }) if uri == "bob" && name == "Bob B"));
+
+        let mut p = joma_jami::Details::new();
+        p.insert("application/x-joma-theme+json".into(), r#"{"name":"kanagawa"}"#.into());
+        let e = event(Event::AccountMessage { account: "a".into(), from: "ring:me@dev".into(), payloads: p });
+        assert!(matches!(e, Some(JomaEvent::AccountMessage { from, payloads, .. }) if from == "me" && payloads.len() == 1));
     }
 
     #[test]

@@ -8,6 +8,7 @@ import 'model.dart';
 import 'screens/chats.dart';
 import 'screens/restore.dart';
 import 'src/rust/frb_generated.dart';
+import 'theme/look.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,20 +26,23 @@ class JomaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Joma',
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF7AA2F7), brightness: Brightness.dark),
-      home: ListenableBuilder(
-        listenable: model,
-        builder: (context, _) {
-          if (model.error != null) {
-            return Scaffold(body: Center(child: Text('Joma could not start: ${model.error}')));
-          }
-          if (!model.started) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-          if (model.account == null) return RestoreScreen(model: model);
-          return ChatsScreen(model: model);
-        },
+    return ListenableBuilder(
+      listenable: model,
+      builder: (context, _) => MaterialApp(
+        title: 'Joma',
+        debugShowCheckedModeBanner: false,
+        theme: themeOf(model.look),
+        home: _home(),
       ),
     );
+  }
+
+  Widget _home() {
+    if (model.error != null) {
+      return Scaffold(body: Center(child: Text('Joma could not start: ${model.error}')));
+    }
+    if (!model.started) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (model.account == null) return RestoreScreen(model: model);
+    return ChatsScreen(model: model);
   }
 }

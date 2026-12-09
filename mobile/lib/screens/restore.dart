@@ -91,14 +91,19 @@ class _RestoreScreenState extends State<RestoreScreen> {
           if (entries != null) ...[
             Text('Backed up in $login/${gh.backupRepo}', style: t.titleMedium),
             if (entries!.isEmpty) const Text('Nothing backed up yet.'),
-            for (final e in entries!)
-              RadioListTile<gh.BackupEntry>(
-                value: e,
-                groupValue: picked,
-                onChanged: busy ? null : (v) => setState(() => picked = v),
-                title: Text(e.label.isEmpty ? e.jami.substring(0, 8) : e.label),
-                subtitle: Text(e.jami, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
+            RadioGroup<gh.BackupEntry>(
+              groupValue: picked,
+              onChanged: (v) => busy ? null : setState(() => picked = v),
+              child: Column(children: [
+                for (final e in entries!)
+                  RadioListTile<gh.BackupEntry>(
+                    value: e,
+                    enabled: !busy,
+                    title: Text(e.label.isEmpty ? e.jami.substring(0, 8) : e.label),
+                    subtitle: Text(e.jami, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+              ]),
+            ),
             const SizedBox(height: 12),
             TextField(
               controller: password,
