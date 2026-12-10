@@ -32,7 +32,9 @@ class JomaApp extends StatelessWidget {
         title: 'Joma',
         debugShowCheckedModeBanner: false,
         theme: themeOf(model.look),
-        home: _home(),
+        // Its own listener: the Navigator keeps the first page it built, so the app's
+        // rebuild alone does not reach it (names that arrive later, requests).
+        home: ListenableBuilder(listenable: model, builder: (context, _) => _home()),
       ),
     );
   }

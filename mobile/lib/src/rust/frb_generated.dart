@@ -820,8 +820,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 9:
         return JomaEvent_NameFound(
           account: dco_decode_String(raw[1]),
-          address: dco_decode_String(raw[2]),
-          name: dco_decode_String(raw[3]),
+          query: dco_decode_String(raw[2]),
+          state: dco_decode_i_32(raw[3]),
+          address: dco_decode_String(raw[4]),
+          name: dco_decode_String(raw[5]),
         );
       case 10:
         return JomaEvent_Profile(
@@ -1186,10 +1188,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         );
       case 9:
         var var_account = sse_decode_String(deserializer);
+        var var_query = sse_decode_String(deserializer);
+        var var_state = sse_decode_i_32(deserializer);
         var var_address = sse_decode_String(deserializer);
         var var_name = sse_decode_String(deserializer);
         return JomaEvent_NameFound(
           account: var_account,
+          query: var_query,
+          state: var_state,
           address: var_address,
           name: var_name,
         );
@@ -1615,11 +1621,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(path, serializer);
       case JomaEvent_NameFound(
         account: final account,
+        query: final query,
+        state: final state,
         address: final address,
         name: final name,
       ):
         sse_encode_i_32(9, serializer);
         sse_encode_String(account, serializer);
+        sse_encode_String(query, serializer);
+        sse_encode_i_32(state, serializer);
         sse_encode_String(address, serializer);
         sse_encode_String(name, serializer);
       case JomaEvent_Profile(

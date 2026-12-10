@@ -96,7 +96,9 @@ pub enum JomaEvent {
     Updated { account: String, conversation: String, message: Message },
     /// A file moved on; `path` is where it is once `Done`.
     Transfer { account: String, conversation: String, interaction: String, file: String, state: TransferState, path: String },
-    NameFound { account: String, address: String, name: String },
+    /// A name server's answer: `state` 0 found, 1 not valid, 2 not found, 3 no answer
+    /// (`query` is what was asked).
+    NameFound { account: String, query: String, state: i32, address: String, name: String },
     /// A peer's profile arrived: the name in its vCard.
     Profile { account: String, uri: String, name: String },
     /// A message straight from a device (`from`: its Jami id), MIME type to payload; your
@@ -135,8 +137,9 @@ fn event(e: Event) -> Option<JomaEvent> {
             let path = if code == 6 { saved_file(&account, &conversation, &file).unwrap_or_default() } else { String::new() };
             JomaEvent::Transfer { account, conversation, interaction, file, state: TransferState::of(code), path }
         }
-        // state 0: found.
-        Event::NameFound { account, state: 0, address, name, .. } => JomaEvent::NameFound { account, address, name },
+        Event::NameFound { account, query, state, address, name } => {
+            JomaEvent::NameFound { account, query, state: state as i32, address, name }
+        }
         Event::AccountMessage { account, from, payloads } => {
             JomaEvent::AccountMessage { account, from: bare(&from).into(), payloads: payloads.into_iter().collect() }
         }
@@ -443,8 +446,8 @@ mod tests {
                 name: "carol".into(),
             })
         };
-        assert!(matches!(found(0), Some(JomaEvent::NameFound { name, .. }) if name == "carol"));
-        assert!(found(2).is_none(), "a name not found is no event");
+        assert!(matches!(found(0), Some(JomaEvent::NameFound { name, state: 0, .. }) if name == "carol"));
+        assert!(matches!(found(2), Some(JomaEvent::NameFound { state: 2, .. })), "a name not found says so");
         assert!(event(Event::Other { signal: "x".into(), args: vec![] }).is_none());
 
         let e = event(Event::ProfileReceived { account: "a".into(), from: "ring:bob@dev".into(), vcard: "BEGIN:VCARD\nFN;CHARSET=UTF-8:Bob B\nEND:VCARD".into() });

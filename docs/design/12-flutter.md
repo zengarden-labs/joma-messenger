@@ -86,4 +86,11 @@ copied to `<support>/outgoing/<time>/<name>` (libjami links the file it sends; t
 is what the other side sees, `IMG_<date>_<time>.jpg` for a photo, JPEG at most 2560 px).
 
 **Names** come from libjami's stored vCards (`<account>/profiles/<base64 uri>.vcf`) and
-`ProfileReceived`, then the name server, as on the desktop.
+`ProfileReceived`, then the name server: asked from Dart (`GET
+https://ns.jami.net/addr/<id>`), not through libjami: there every `lookupAddress` ended in
+state 3 (no answer) on the phones; the cause is not found yet, CA certificates for its
+HTTPS client the likely one; a failed lookup is
+asked again after 10 s, 30 s, then every 2 minutes. A contact request's `title` is the
+sender's vCard name (libjami's `infosFromVCard`); a group's invitation carries `mode`.
+The home screen has its own listener on the model: the Navigator keeps the page it
+built first, so rebuilding the app alone does not redraw it.

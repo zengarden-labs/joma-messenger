@@ -691,10 +691,14 @@ impl SseDecode for crate::api::joma::JomaEvent {
             }
             9 => {
                 let mut var_account = <String>::sse_decode(deserializer);
+                let mut var_query = <String>::sse_decode(deserializer);
+                let mut var_state = <i32>::sse_decode(deserializer);
                 let mut var_address = <String>::sse_decode(deserializer);
                 let mut var_name = <String>::sse_decode(deserializer);
                 return crate::api::joma::JomaEvent::NameFound {
                     account: var_account,
+                    query: var_query,
+                    state: var_state,
                     address: var_address,
                     name: var_name,
                 };
@@ -1103,9 +1107,11 @@ impl flutter_rust_bridge::IntoDart for crate::api::joma::JomaEvent {
                 path.into_into_dart().into_dart(),
             ]
             .into_dart(),
-            crate::api::joma::JomaEvent::NameFound { account, address, name } => [
+            crate::api::joma::JomaEvent::NameFound { account, query, state, address, name } => [
                 9.into_dart(),
                 account.into_into_dart().into_dart(),
+                query.into_into_dart().into_dart(),
+                state.into_into_dart().into_dart(),
                 address.into_into_dart().into_dart(),
                 name.into_into_dart().into_dart(),
             ]
@@ -1356,9 +1362,11 @@ impl SseEncode for crate::api::joma::JomaEvent {
                 <crate::api::joma::TransferState>::sse_encode(state, serializer);
                 <String>::sse_encode(path, serializer);
             }
-            crate::api::joma::JomaEvent::NameFound { account, address, name } => {
+            crate::api::joma::JomaEvent::NameFound { account, query, state, address, name } => {
                 <i32>::sse_encode(9, serializer);
                 <String>::sse_encode(account, serializer);
+                <String>::sse_encode(query, serializer);
+                <i32>::sse_encode(state, serializer);
                 <String>::sse_encode(address, serializer);
                 <String>::sse_encode(name, serializer);
             }

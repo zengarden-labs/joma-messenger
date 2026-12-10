@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import 'src/rust/api/joma.dart' as joma;
@@ -162,8 +163,38 @@ class JomaModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  final Map<String, int> _tries = {};
+
+  /// Jami's name server, the one libjami asks by default.
+  static const nameServer = 'ns.jami.net';
+
+  /// A Jami id's username, asked once (again after a failure: 10 s, 30 s, then every 2
+  /// minutes). Asked here and not through libjami: there every lookup failed on the
+  /// phones (state 3, no answer; likely its HTTPS client's CA certificates).
   void _askName(String account, String uri) {
-    if (_asked.add(uri)) joma.lookup(account: account, uri: uri);
+    if (uri.isEmpty || !_asked.add(uri)) return;
+    _lookup(uri);
+  }
+
+  Future<void> _lookup(String uri) async {
+    try {
+      final r = await http.get(Uri.https(nameServer, '/addr/$uri')).timeout(const Duration(seconds: 15));
+      if (r.statusCode == 200) {
+        final name = (jsonDecode(r.body) as Map<String, dynamic>)['name'];
+        if (name is String && name.isNotEmpty) {
+          // A vCard's name wins over a username.
+          names.putIfAbsent(uri, () => name);
+          notifyListeners();
+        }
+        return;
+      }
+      // 404: no username.
+      if (r.statusCode >= 400 && r.statusCode < 500) return;
+    } catch (_) {}
+    final n = _tries[uri] = (_tries[uri] ?? 0) + 1;
+    Timer(Duration(seconds: n == 1 ? 10 : n == 2 ? 30 : 120), () {
+      if (!names.containsKey(uri)) _lookup(uri);
+    });
   }
 
   /// A conversation's name: its title, else its peers' usernames (or short ids).
@@ -200,9 +231,7 @@ class JomaModel extends ChangeNotifier {
         chats.remove(conversation);
         refresh();
         return;
-      case joma.JomaEvent_Registration(:final state):
-        // Lookups asked before the account was on the network got no answer.
-        if (state == 'REGISTERED') _asked.clear();
+      case joma.JomaEvent_Registration():
         refresh();
         return;
       case joma.JomaEvent_ConversationRequest():
@@ -236,9 +265,9 @@ class JomaModel extends ChangeNotifier {
           case joma.TransferState.going:
             if (_transfers[file] != FileState.done) _transfers[file] = FileState.going;
         }
-      case joma.JomaEvent_NameFound(:final address, :final name):
-        // A vCard's name wins over a username.
-        names.putIfAbsent(address, () => name);
+      case joma.JomaEvent_NameFound(:final query, :final state, :final address, :final name):
+        if (state != 0) return;
+        names.putIfAbsent(address.isNotEmpty ? address : query, () => name);
       case joma.JomaEvent_Profile(:final uri, :final name):
         names[uri] = name;
       case joma.JomaEvent_AccountMessage(:final from, :final payloads):

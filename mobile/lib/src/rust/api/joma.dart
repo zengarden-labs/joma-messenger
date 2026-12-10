@@ -302,8 +302,13 @@ sealed class JomaEvent with _$JomaEvent {
     required TransferState state,
     required String path,
   }) = JomaEvent_Transfer;
+
+  /// A name server's answer: `state` 0 found, 1 not valid, 2 not found, 3 no answer
+  /// (`query` is what was asked).
   const factory JomaEvent.nameFound({
     required String account,
+    required String query,
+    required int state,
     required String address,
     required String name,
   }) = JomaEvent_NameFound;
