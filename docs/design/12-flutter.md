@@ -56,6 +56,17 @@ at the earliest, iOS picks the time) wakes the app, `wake()` tells libjami the n
 changed (`connectivityChanged`) and it has about 25 s to fetch. Only a suspended app has
 its engine: one iOS ended is not woken into Dart.
 
+**Calls (Android, audio)**: libjami plays and records the call itself (AAudio, usage
+voice communication), so on Android it starts without `NO_LOCAL_AUDIO`; video stays off
+until the camera comes. `lib/calls.dart` holds the one call (a second caller is refused,
+busy) and the call screen; `Calls.kt` (channel `joma/call`) rings with the phone's
+ringtone through an insistent notification on the "Incoming calls" channel (Android's
+silent and do-not-disturb modes apply), in Android's call style with Answer and Decline
+and a full-screen intent that shows the call over the lock screen; while talking it sets
+the communication mode, the earpiece with the proximity sensor or the loudspeaker, and an
+ongoing notification with Hang up. Not yet: Bluetooth headsets, video, Android's
+ConnectionService (D-29 question 3), iOS.
+
 **Folders**: Application Support/jami (config in `config/`) and the cache's `jami`, as
 the SwiftUI app does it.
 

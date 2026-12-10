@@ -107,6 +107,11 @@ pub enum JomaEvent {
     /// A message straight from a device (`from`: its Jami id), MIME type to payload; your
     /// desktop sends its theme this way (`application/x-joma-theme+json`).
     AccountMessage { account: String, from: String, payloads: std::collections::HashMap<String, String> },
+    /// Someone calls (`from`: their Jami id; `video`: the call offers video).
+    IncomingCall { account: String, call: String, from: String, video: bool },
+    /// A call's state, libjami's words: INCOMING, CONNECTING, RINGING, CURRENT, HOLD,
+    /// BUSY, FAILURE, HUNGUP, OVER, INACTIVE.
+    CallState { account: String, call: String, state: String },
 }
 
 fn event(e: Event) -> Option<JomaEvent> {
@@ -146,6 +151,11 @@ fn event(e: Event) -> Option<JomaEvent> {
         Event::AccountMessage { account, from, payloads } => {
             JomaEvent::AccountMessage { account, from: bare(&from).into(), payloads: payloads.into_iter().collect() }
         }
+        Event::IncomingCall { account, call, from, media } => {
+            let video = media.iter().any(|m| m.get("MEDIA_TYPE").map(String::as_str) == Some(joma_jami::VIDEO));
+            JomaEvent::IncomingCall { account, call, from: bare(&from).into(), video }
+        }
+        Event::CallState { account, call, state, .. } => JomaEvent::CallState { account, call, state },
         Event::ProfileReceived { account, from, vcard } => {
             let text = if !vcard.contains('\n') { std::fs::read_to_string(&vcard).unwrap_or_default() } else { vcard };
             JomaEvent::Profile { account, uri: bare(&from).into(), name: vcard_name(&text)? }
@@ -203,6 +213,13 @@ pub fn events(sink: StreamSink<JomaEvent>) {
     *EVENTS.lock().unwrap_or_else(|e| e.into_inner()) = Some(sink);
 }
 
+/// Android: libjami's own audio (AAudio) for calls; video comes with the camera later.
+/// iOS: none yet (its audio unit comes with calls there).
+#[cfg(target_os = "android")]
+const LOCAL_MEDIA: u16 = joma_jami::flags::NO_LOCAL_VIDEO;
+#[cfg(not(target_os = "android"))]
+const LOCAL_MEDIA: u16 = joma_jami::flags::NO_LOCAL_MEDIA;
+
 /// Start libjami with its folders; returns once it runs (at once when it already does).
 pub fn start(paths: AppPaths) -> Result<()> {
     if joma_jami::running() {
@@ -215,8 +232,7 @@ pub fn start(paths: AppPaths) -> Result<()> {
     let _ = CACHE.set(paths.cache.clone());
     #[cfg(any(target_os = "android", target_os = "ios"))]
     joma_jami::set_app_paths(&paths.files, &paths.config, &paths.cache, &paths.device)?;
-    // No local media yet: calls come with the native plugins (D-29, question 3).
-    joma_jami::start(joma_jami::flags::NO_LOCAL_MEDIA, |e| {
+    joma_jami::start(LOCAL_MEDIA, |e| {
         if let Some(e) = event(e) {
             if let Some(sink) = EVENTS.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
                 let _ = sink.add(e);
@@ -487,6 +503,40 @@ pub fn download(account: String, conversation: String, interaction: String, file
     Ok(p)
 }
 
+// ---- Calls (audio for now) -----------------------------------------------------
+
+fn audio(muted: bool) -> Vec<joma_jami::Media> {
+    vec![joma_jami::media(joma_jami::AUDIO, "audio_0", "", muted)]
+}
+
+/// Call `to` (a Jami id, or `swarm:<conversation>` for a group). Returns the call id;
+/// its progress comes as [`JomaEvent::CallState`].
+pub fn place_call(account: String, to: String) -> Result<String> {
+    let id = joma_jami::place_call(&account, &to, &audio(false))?;
+    if id.is_empty() {
+        bail!("the call could not start");
+    }
+    Ok(id)
+}
+
+/// Answer with the microphone (an offered video stays off).
+pub fn accept_call(account: String, call: String) -> Result<()> {
+    joma_jami::accept_call(&account, &call, &audio(false)).map(drop)
+}
+
+pub fn refuse_call(account: String, call: String) -> Result<()> {
+    joma_jami::refuse_call(&account, &call).map(drop)
+}
+
+pub fn hang_up(account: String, call: String) -> Result<()> {
+    joma_jami::hang_up(&account, &call).map(drop)
+}
+
+/// The microphone off (`mute`) or on in a call.
+pub fn mute(account: String, call: String, mute: bool) -> Result<()> {
+    joma_jami::mute_local(&account, &call, joma_jami::AUDIO, mute).map(drop)
+}
+
 /// The app was woken (iOS's background refresh, or back from suspended): libjami
 /// reconnects, and what came meanwhile arrives as events.
 pub fn wake() -> Result<()> {
@@ -546,6 +596,18 @@ mod tests {
         p.insert("application/x-joma-theme+json".into(), r#"{"name":"kanagawa"}"#.into());
         let e = event(Event::AccountMessage { account: "a".into(), from: "ring:me@dev".into(), payloads: p });
         assert!(matches!(e, Some(JomaEvent::AccountMessage { from, payloads, .. }) if from == "me" && payloads.len() == 1));
+    }
+
+    #[test]
+    fn calls_say_who_and_whether_video() {
+        let audio = joma_jami::media(joma_jami::AUDIO, "audio_0", "", false);
+        let video = joma_jami::media(joma_jami::VIDEO, "video_0", "", false);
+        let e = event(Event::IncomingCall { account: "a".into(), call: "k".into(), from: "ring:bob@dev".into(), media: vec![audio.clone()] });
+        assert!(matches!(e, Some(JomaEvent::IncomingCall { from, video: false, .. }) if from == "bob"));
+        let e = event(Event::IncomingCall { account: "a".into(), call: "k".into(), from: "bob".into(), media: vec![audio, video] });
+        assert!(matches!(e, Some(JomaEvent::IncomingCall { video: true, .. })));
+        let e = event(Event::CallState { account: "a".into(), call: "k".into(), state: "CURRENT".into(), code: 0 });
+        assert!(matches!(e, Some(JomaEvent::CallState { call, state, .. }) if call == "k" && state == "CURRENT"));
     }
 
     #[test]

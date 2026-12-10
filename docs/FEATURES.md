@@ -688,6 +688,12 @@ and **Decline**; an accepted one becomes a chat.
   after you leave it. After that iOS wakes Joma now and then (every 15 minutes at best,
   often less: iOS decides) to fetch what came and notify, so messages can come late. A
   free Apple account gives no push.
+- **Calls** (Android, audio): the phone button in a conversation calls it; a call rings
+  with your phone's ringtone and shows over the lock screen with **Answer** and
+  **Decline**. While talking: **Mute**, **Hang up**, **Speaker** (the earpiece otherwise,
+  the screen off against your ear); leaving the screen keeps the call, its notification
+  brings it back and hangs up. One call at a time. Video, Bluetooth headsets and the
+  iPhone come later.
 
 ## Log
 - 0.6.0.dev9 (2026-12-10): a picture in a chat shows as a picture: a box saying

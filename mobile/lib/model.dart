@@ -6,8 +6,10 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'calls.dart';
 import 'notify.dart';
 import 'src/rust/api/joma.dart' as joma;
 import 'theme/palette.dart';
@@ -80,6 +82,161 @@ class JomaModel extends ChangeNotifier {
     notifier = Notifier(onOpen: _openChat, onReply: _reply, onWake: () {
       if (started) joma.wake().catchError((_) {});
     });
+    calls = CallBridge(_callAction);
+  }
+
+  // ---- Calls ----------------------------------------------------------------
+
+  late final CallBridge calls;
+
+  /// The call going on or ringing (one at a time), and the last one (its screen says
+  /// "call ended" for a moment).
+  Call? call;
+  Call? lastCall;
+
+  /// The call screen is open; [showCallScreen] opens it (main.dart's navigator).
+  bool callScreen = false;
+  void Function()? showCallScreen;
+
+  void _openCall() {
+    if (!callScreen) showCallScreen?.call();
+  }
+
+  /// A notification's button: answer, decline, hang up, or just show the call.
+  void _callAction(String action, String id) {
+    if (call?.id != id) return;
+    switch (action) {
+      case 'answer':
+        answerCall();
+        _openCall();
+      case 'decline':
+        declineCall();
+      case 'hangup':
+        hangUp();
+      default:
+        _openCall();
+    }
+  }
+
+  Future<bool> _microphone() async {
+    final r = AudioRecorder();
+    try {
+      return await r.hasPermission();
+    } finally {
+      r.dispose();
+    }
+  }
+
+  /// Call a conversation: its one peer, or the group through its swarm.
+  Future<String?> placeCall(Chat c) async {
+    final a = account;
+    if (a == null || call != null || c.peers.isEmpty) return null;
+    if (!await _microphone()) return 'Joma may not use the microphone: allow it in the phone\'s settings';
+    voice.stop();
+    final to = c.peers.length == 1 ? c.peers.first : 'swarm:${c.id}';
+    try {
+      final id = await joma.placeCall(account: a.id, to: to);
+      call = Call(id, c.peers.first, incoming: false, state: 'CONNECTING');
+      // States that came before placeCall returned.
+      final early = _early.remove(id);
+      if (early != null) _callState(id, early);
+      if (call == null) return null;
+      lastCall = call;
+      notifyListeners();
+      _openCall();
+      return null;
+    } catch (e) {
+      return 'The call did not start: $e';
+    }
+  }
+
+  Future<void> answerCall() async {
+    final a = account, c = call;
+    if (a == null || c == null || !c.ringing) return;
+    if (!await _microphone()) {
+      await declineCall();
+      return;
+    }
+    voice.stop();
+    c.state = 'CONNECTING';
+    notifyListeners();
+    await joma.acceptCall(account: a.id, call: c.id).catchError((_) {});
+  }
+
+  Future<void> declineCall() async {
+    final a = account, c = call;
+    if (a == null || c == null) return;
+    await joma.refuseCall(account: a.id, call: c.id).catchError((_) {});
+    _callOver();
+  }
+
+  Future<void> hangUp() async {
+    final a = account, c = call;
+    if (a == null || c == null) return;
+    await joma.hangUp(account: a.id, call: c.id).catchError((_) {});
+    _callOver();
+  }
+
+  Future<void> toggleMute() async {
+    final a = account, c = call;
+    if (a == null || c == null) return;
+    c.muted = !c.muted;
+    notifyListeners();
+    await joma.mute(account: a.id, call: c.id, mute: c.muted).catchError((_) {});
+  }
+
+  void toggleSpeaker() {
+    final c = call;
+    if (c == null) return;
+    c.speaker = !c.speaker;
+    calls.speaker(c.speaker);
+    notifyListeners();
+  }
+
+  void _callOver() {
+    final c = call;
+    if (c == null) return;
+    c.state = 'ended';
+    call = null;
+    calls.ended();
+    notifyListeners();
+  }
+
+  void _incomingCall(String id, String from) {
+    final a = account;
+    if (a == null) return;
+    if (call != null) {
+      // Busy: one call at a time.
+      joma.refuseCall(account: a.id, call: id).catchError((_) {});
+      return;
+    }
+    call = Call(id, from, incoming: true, state: 'INCOMING');
+    lastCall = call;
+    calls.incoming(id, name(from));
+    // On screen: the call screen at once (the notification rings).
+    if (notifier.foreground) _openCall();
+  }
+
+  /// The last state of calls not known yet (ours, before placeCall returns).
+  final Map<String, String> _early = {};
+
+  void _callState(String id, String state) {
+    final c = call;
+    if (c == null || c.id != id) {
+      _early[id] = state;
+      if (_early.length > 8) _early.remove(_early.keys.first);
+      return;
+    }
+    if (callEnds.contains(state)) {
+      _callOver();
+      return;
+    }
+    if (state == 'CURRENT' && c.since == null) {
+      c.since = DateTime.now();
+      calls.active(c.id, name(c.peer));
+    }
+    // Answered here: INCOMING no longer.
+    if (!(c.state == 'CONNECTING' && state == 'INCOMING')) c.state = state;
   }
 
   late final Notifier notifier;
@@ -212,6 +369,10 @@ class JomaModel extends ChangeNotifier {
     if (a != null && !_notifying) {
       _notifying = true;
       notifier.begin();
+      // A call's notification tapped before Dart listened.
+      calls.ready().then((p) {
+        if (p != null) _callAction(p['action'] ?? 'open', p['call'] ?? '');
+      }).catchError((_) {});
     }
     if (a != null) {
       for (final n in await joma.names(account: a.id)) {
@@ -356,6 +517,10 @@ class JomaModel extends ChangeNotifier {
         names.putIfAbsent(address.isNotEmpty ? address : query, () => name);
       case joma.JomaEvent_Profile(:final uri, :final name):
         names[uri] = name;
+      case joma.JomaEvent_IncomingCall(:final call, :final from):
+        _incomingCall(call, from);
+      case joma.JomaEvent_CallState(:final call, :final state):
+        _callState(call, state);
       case joma.JomaEvent_AccountMessage(:final from, :final payloads):
         final json = payloads[themeMime];
         if (from != account?.uri || json == null) return;

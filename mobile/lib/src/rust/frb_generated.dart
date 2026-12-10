@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 554636144;
+  int get rustContentHash => -186684791;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -82,6 +82,11 @@ abstract class RustLibApi extends BaseApi {
   Future<void> crateApiJomaAccept({
     required String account,
     required String conversation,
+  });
+
+  Future<void> crateApiJomaAcceptCall({
+    required String account,
+    required String call,
   });
 
   Future<List<Account>> crateApiJomaAccounts();
@@ -106,6 +111,11 @@ abstract class RustLibApi extends BaseApi {
 
   Stream<JomaEvent> crateApiJomaEvents();
 
+  Future<void> crateApiJomaHangUp({
+    required String account,
+    required String call,
+  });
+
   Future<int> crateApiJomaLoad({
     required String account,
     required String conversation,
@@ -117,7 +127,23 @@ abstract class RustLibApi extends BaseApi {
     required String uri,
   });
 
+  Future<void> crateApiJomaMute({
+    required String account,
+    required String call,
+    required bool mute,
+  });
+
   Future<List<PeerName>> crateApiJomaNames({required String account});
+
+  Future<String> crateApiJomaPlaceCall({
+    required String account,
+    required String to,
+  });
+
+  Future<void> crateApiJomaRefuseCall({
+    required String account,
+    required String call,
+  });
 
   Future<List<Request>> crateApiJomaRequests({required String account});
 
@@ -198,6 +224,40 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiJomaAcceptCall({
+    required String account,
+    required String call,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          sse_encode_String(call, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 2,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiJomaAcceptCallConstMeta,
+        argValues: [account, call],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaAcceptCallConstMeta => const TaskConstMeta(
+    debugName: "accept_call",
+    argNames: ["account", "call"],
+  );
+
+  @override
   Future<List<Account>> crateApiJomaAccounts() {
     return handler.executeNormal(
       NormalTask(
@@ -206,7 +266,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 2,
+            funcId: 3,
             port: port_,
           );
         },
@@ -234,7 +294,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 3,
+            funcId: 4,
             port: port_,
           );
         },
@@ -264,7 +324,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 5,
             port: port_,
           );
         },
@@ -296,7 +356,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -334,7 +394,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -366,7 +426,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 7,
+              funcId: 8,
               port: port_,
             );
           },
@@ -387,6 +447,38 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "events", argNames: ["sink"]);
 
   @override
+  Future<void> crateApiJomaHangUp({
+    required String account,
+    required String call,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          sse_encode_String(call, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 9,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiJomaHangUpConstMeta,
+        argValues: [account, call],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaHangUpConstMeta =>
+      const TaskConstMeta(debugName: "hang_up", argNames: ["account", "call"]);
+
+  @override
   Future<int> crateApiJomaLoad({
     required String account,
     required String conversation,
@@ -402,7 +494,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 10,
             port: port_,
           );
         },
@@ -436,7 +528,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 11,
             port: port_,
           );
         },
@@ -455,6 +547,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "lookup", argNames: ["account", "uri"]);
 
   @override
+  Future<void> crateApiJomaMute({
+    required String account,
+    required String call,
+    required bool mute,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          sse_encode_String(call, serializer);
+          sse_encode_bool(mute, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 12,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiJomaMuteConstMeta,
+        argValues: [account, call, mute],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaMuteConstMeta => const TaskConstMeta(
+    debugName: "mute",
+    argNames: ["account", "call", "mute"],
+  );
+
+  @override
   Future<List<PeerName>> crateApiJomaNames({required String account}) {
     return handler.executeNormal(
       NormalTask(
@@ -464,7 +592,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 13,
             port: port_,
           );
         },
@@ -483,6 +611,72 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "names", argNames: ["account"]);
 
   @override
+  Future<String> crateApiJomaPlaceCall({
+    required String account,
+    required String to,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          sse_encode_String(to, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiJomaPlaceCallConstMeta,
+        argValues: [account, to],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaPlaceCallConstMeta =>
+      const TaskConstMeta(debugName: "place_call", argNames: ["account", "to"]);
+
+  @override
+  Future<void> crateApiJomaRefuseCall({
+    required String account,
+    required String call,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          sse_encode_String(call, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 15,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiJomaRefuseCallConstMeta,
+        argValues: [account, call],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaRefuseCallConstMeta => const TaskConstMeta(
+    debugName: "refuse_call",
+    argNames: ["account", "call"],
+  );
+
+  @override
   Future<List<Request>> crateApiJomaRequests({required String account}) {
     return handler.executeNormal(
       NormalTask(
@@ -492,7 +686,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 16,
             port: port_,
           );
         },
@@ -526,7 +720,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 17,
             port: port_,
           );
         },
@@ -562,7 +756,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 13,
+            funcId: 18,
             port: port_,
           );
         },
@@ -598,7 +792,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 14,
+            funcId: 19,
             port: port_,
           );
         },
@@ -628,7 +822,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 15,
+            funcId: 20,
             port: port_,
           );
         },
@@ -662,7 +856,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 21,
             port: port_,
           );
         },
@@ -696,7 +890,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 17,
+            funcId: 22,
             port: port_,
           );
         },
@@ -723,7 +917,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 23,
             port: port_,
           );
         },
@@ -950,6 +1144,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           account: dco_decode_String(raw[1]),
           from: dco_decode_String(raw[2]),
           payloads: dco_decode_Map_String_String_None(raw[3]),
+        );
+      case 12:
+        return JomaEvent_IncomingCall(
+          account: dco_decode_String(raw[1]),
+          call: dco_decode_String(raw[2]),
+          from: dco_decode_String(raw[3]),
+          video: dco_decode_bool(raw[4]),
+        );
+      case 13:
+        return JomaEvent_CallState(
+          account: dco_decode_String(raw[1]),
+          call: dco_decode_String(raw[2]),
+          state: dco_decode_String(raw[3]),
         );
       default:
         throw Exception("unreachable");
@@ -1356,6 +1563,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           account: var_account,
           from: var_from,
           payloads: var_payloads,
+        );
+      case 12:
+        var var_account = sse_decode_String(deserializer);
+        var var_call = sse_decode_String(deserializer);
+        var var_from = sse_decode_String(deserializer);
+        var var_video = sse_decode_bool(deserializer);
+        return JomaEvent_IncomingCall(
+          account: var_account,
+          call: var_call,
+          from: var_from,
+          video: var_video,
+        );
+      case 13:
+        var var_account = sse_decode_String(deserializer);
+        var var_call = sse_decode_String(deserializer);
+        var var_state = sse_decode_String(deserializer);
+        return JomaEvent_CallState(
+          account: var_account,
+          call: var_call,
+          state: var_state,
         );
       default:
         throw UnimplementedError('');
@@ -1814,6 +2041,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(account, serializer);
         sse_encode_String(from, serializer);
         sse_encode_Map_String_String_None(payloads, serializer);
+      case JomaEvent_IncomingCall(
+        account: final account,
+        call: final call,
+        from: final from,
+        video: final video,
+      ):
+        sse_encode_i_32(12, serializer);
+        sse_encode_String(account, serializer);
+        sse_encode_String(call, serializer);
+        sse_encode_String(from, serializer);
+        sse_encode_bool(video, serializer);
+      case JomaEvent_CallState(
+        account: final account,
+        call: final call,
+        state: final state,
+      ):
+        sse_encode_i_32(13, serializer);
+        sse_encode_String(account, serializer);
+        sse_encode_String(call, serializer);
+        sse_encode_String(state, serializer);
     }
   }
 

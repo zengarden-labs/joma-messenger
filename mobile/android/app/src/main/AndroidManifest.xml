@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Calls (Calls.kt): the ringing call over the lock screen, the earpiece or the
+         loudspeaker, the screen off against your ear. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application
         android:label="Joma"
         android:name=".JomaApplication"
@@ -43,6 +48,7 @@
                 android:value="A peer-to-peer messenger without push: it receives only while connected" />
         </service>
         <receiver android:name=".ReplyReceiver" android:exported="false" />
+        <receiver android:name=".CallReceiver" android:exported="false" />
         <receiver android:name=".BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

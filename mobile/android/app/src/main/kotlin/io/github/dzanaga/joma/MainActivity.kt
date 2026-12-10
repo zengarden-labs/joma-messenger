@@ -1,5 +1,6 @@
 package io.github.dzanaga.joma
 
+import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
@@ -14,7 +15,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Notify.activity = this
-        if (savedInstanceState == null) Notify.opened(intent)
+        if (savedInstanceState == null) opened(intent)
         // With an account: the service (a start from the background may have been
         // refused) and the permission (Dart asks first when the engine starts at boot,
         // with no screen to ask on).
@@ -27,6 +28,19 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        opened(intent)
+    }
+
+    /** A notification opened the app: a conversation, or a call (shown over the lock screen). */
+    private fun opened(intent: Intent?) {
+        val call = intent?.getStringExtra(Calls.CALL)
+        if (call != null) {
+            overLock(this, true)
+            Calls.act(call, intent.getStringExtra(Calls.ACTION) ?: "open")
+            intent.removeExtra(Calls.CALL)
+            return
+        }
+        overLock(this, Calls.showing)
         Notify.opened(intent)
     }
 
@@ -38,5 +52,13 @@ class MainActivity : FlutterActivity() {
     override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, permissions, results)
         if (code == Notify.ASK_NOTIFY) Notify.askBattery(this)
+    }
+
+    companion object {
+        /** During a call the screen shows over the lock screen and turns the display on. */
+        fun overLock(a: Activity, on: Boolean) {
+            a.setShowWhenLocked(on)
+            a.setTurnScreenOn(on)
+        }
     }
 }

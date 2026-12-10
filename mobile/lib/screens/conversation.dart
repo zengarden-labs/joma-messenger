@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../calls.dart' show CallBridge;
 import '../model.dart';
 import '../src/rust/api/joma.dart' as joma;
 import '../theme/palette.dart';
@@ -138,7 +139,19 @@ class _ConversationScreenState extends State<ConversationScreen> {
         final l = model.look;
         final msgs = widget.chat.visible.reversed.toList();
         return Scaffold(
-          appBar: AppBar(title: Text(model.title(widget.chat))),
+          appBar: AppBar(title: Text(model.title(widget.chat)), actions: [
+            if (CallBridge.supported && widget.chat.peers.isNotEmpty)
+              IconButton(
+                tooltip: 'Call',
+                icon: const Icon(Icons.call),
+                onPressed: model.call != null
+                    ? null
+                    : () async {
+                        final e = await model.placeCall(widget.chat);
+                        if (e != null) _say(e);
+                      },
+              ),
+          ]),
           body: Column(children: [
             Expanded(
               child: ListView.builder(

@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'joma.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `bare`, `decode`, `download_path`, `event`, `of`, `of`, `of`, `saved_file`, `sound`, `vcard_name`
+// These functions are ignored because they are not marked as `pub`: `audio`, `bare`, `decode`, `download_path`, `event`, `of`, `of`, `of`, `saved_file`, `sound`, `vcard_name`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
 
 /// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
@@ -123,6 +123,32 @@ Future<String> download({
   conversation: conversation,
   interaction: interaction,
   fileId: fileId,
+);
+
+/// Call `to` (a Jami id, or `swarm:<conversation>` for a group). Returns the call id;
+/// its progress comes as [`JomaEvent::CallState`].
+Future<String> placeCall({required String account, required String to}) =>
+    RustLib.instance.api.crateApiJomaPlaceCall(account: account, to: to);
+
+/// Answer with the microphone (an offered video stays off).
+Future<void> acceptCall({required String account, required String call}) =>
+    RustLib.instance.api.crateApiJomaAcceptCall(account: account, call: call);
+
+Future<void> refuseCall({required String account, required String call}) =>
+    RustLib.instance.api.crateApiJomaRefuseCall(account: account, call: call);
+
+Future<void> hangUp({required String account, required String call}) =>
+    RustLib.instance.api.crateApiJomaHangUp(account: account, call: call);
+
+/// The microphone off (`mute`) or on in a call.
+Future<void> mute({
+  required String account,
+  required String call,
+  required bool mute,
+}) => RustLib.instance.api.crateApiJomaMute(
+  account: account,
+  call: call,
+  mute: mute,
 );
 
 /// The app was woken (iOS's background refresh, or back from suspended): libjami
@@ -349,6 +375,22 @@ sealed class JomaEvent with _$JomaEvent {
     required String from,
     required Map<String, String> payloads,
   }) = JomaEvent_AccountMessage;
+
+  /// Someone calls (`from`: their Jami id; `video`: the call offers video).
+  const factory JomaEvent.incomingCall({
+    required String account,
+    required String call,
+    required String from,
+    required bool video,
+  }) = JomaEvent_IncomingCall;
+
+  /// A call's state, libjami's words: INCOMING, CONNECTING, RINGING, CURRENT, HOLD,
+  /// BUSY, FAILURE, HUNGUP, OVER, INACTIVE.
+  const factory JomaEvent.callState({
+    required String account,
+    required String call,
+    required String state,
+  }) = JomaEvent_CallState;
 }
 
 class Message {

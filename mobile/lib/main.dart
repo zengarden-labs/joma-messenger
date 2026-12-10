@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import 'calls.dart';
 import 'model.dart';
 import 'screens/chats.dart';
 import 'screens/conversation.dart';
@@ -24,6 +25,8 @@ Future<void> main() async {
     nav.popUntil((r) => r.isFirst);
     nav.push(MaterialPageRoute<void>(builder: (_) => ConversationScreen(model: model, chat: chat)));
   };
+  model.showCallScreen = () =>
+      navigator.currentState?.push(MaterialPageRoute<void>(builder: (_) => CallScreen(model: model)));
   runApp(JomaApp(model: model));
   await model.start();
 }

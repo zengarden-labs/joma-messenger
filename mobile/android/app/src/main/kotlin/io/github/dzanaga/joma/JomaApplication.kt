@@ -16,6 +16,7 @@ class JomaApplication : Application() {
         super.onCreate()
         val engine = FlutterEngine(this)
         Notify.attach(this, engine)
+        Calls.attach(this, engine)
         engine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())
         FlutterEngineCache.getInstance().put(ENGINE, engine)
     }
