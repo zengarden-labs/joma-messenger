@@ -562,6 +562,13 @@ impl SseDecode for crate::api::joma::BackupInfo {
     }
 }
 
+impl SseDecode for bool {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_u8().unwrap() != 0
+    }
+}
+
 impl SseDecode for crate::api::joma::Conversation {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -866,11 +873,13 @@ impl SseDecode for crate::api::joma::Request {
         let mut var_conversation = <String>::sse_decode(deserializer);
         let mut var_from = <String>::sse_decode(deserializer);
         let mut var_received = <i64>::sse_decode(deserializer);
+        let mut var_group = <bool>::sse_decode(deserializer);
         let mut var_title = <String>::sse_decode(deserializer);
         return crate::api::joma::Request {
             conversation: var_conversation,
             from: var_from,
             received: var_received,
+            group: var_group,
             title: var_title,
         };
     }
@@ -913,13 +922,6 @@ impl SseDecode for u8 {
 impl SseDecode for () {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {}
-}
-
-impl SseDecode for bool {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        deserializer.cursor.read_u8().unwrap() != 0
-    }
 }
 
 fn pde_ffi_dispatcher_primary_impl(
@@ -1173,6 +1175,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::joma::Request {
             self.conversation.into_into_dart().into_dart(),
             self.from.into_into_dart().into_dart(),
             self.received.into_into_dart().into_dart(),
+            self.group.into_into_dart().into_dart(),
             self.title.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -1255,6 +1258,13 @@ impl SseEncode for crate::api::joma::BackupInfo {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.account, serializer);
         <String>::sse_encode(self.label, serializer);
+    }
+}
+
+impl SseEncode for bool {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_u8(self as _).unwrap();
     }
 }
 
@@ -1495,6 +1505,7 @@ impl SseEncode for crate::api::joma::Request {
         <String>::sse_encode(self.conversation, serializer);
         <String>::sse_encode(self.from, serializer);
         <i64>::sse_encode(self.received, serializer);
+        <bool>::sse_encode(self.group, serializer);
         <String>::sse_encode(self.title, serializer);
     }
 }
@@ -1540,13 +1551,6 @@ impl SseEncode for u8 {
 impl SseEncode for () {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {}
-}
-
-impl SseEncode for bool {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        serializer.cursor.write_u8(self as _).unwrap();
-    }
 }
 
 #[cfg(not(target_family = "wasm"))]

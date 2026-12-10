@@ -74,16 +74,16 @@ class _RequestRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = model.look;
     final who = model.name(request.from);
-    final group = request.title.isNotEmpty;
+    final group = request.group;
     return Container(
       color: l.panel,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(children: [
-        Initial(group ? request.title : who, model: model),
+        Initial(group && request.title.isNotEmpty ? request.title : who, model: model),
         const SizedBox(width: 16),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(group ? request.title : who,
+            Text(group && request.title.isNotEmpty ? request.title : who,
                 style: TextStyle(color: l.bright, fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
             Text(group ? 'invited by $who' : 'wants to talk', style: TextStyle(color: l.quiet, fontSize: 13)),
           ]),

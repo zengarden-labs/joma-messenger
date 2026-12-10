@@ -333,21 +333,28 @@ pub struct Request {
     pub from: String,
     /// Seconds since the epoch.
     pub received: i64,
+    /// An invitation to a group (else a contact request).
+    pub group: bool,
+    /// The group's title, or the sender's name for a contact request: libjami fills a
+    /// request's metadata from the vCard it carries (FN becomes `title`).
     pub title: String,
 }
 
-pub fn requests(account: String) -> Result<Vec<Request>> {
-    Ok(joma_jami::conversation_requests(&account)?
-        .into_iter()
-        .filter_map(|r| {
-            Some(Request {
-                conversation: r.get("id").filter(|i| !i.is_empty())?.clone(),
-                from: bare(r.get("from").map(String::as_str).unwrap_or("")).into(),
-                received: r.get("received").and_then(|t| t.parse().ok()).unwrap_or(0),
-                title: r.get("title").cloned().unwrap_or_default(),
-            })
+impl Request {
+    fn of(r: &joma_jami::Details) -> Option<Self> {
+        Some(Request {
+            conversation: r.get("id").filter(|i| !i.is_empty())?.clone(),
+            from: bare(r.get("from").map(String::as_str).unwrap_or("")).into(),
+            received: r.get("received").and_then(|t| t.parse().ok()).unwrap_or(0),
+            // A group's invitation carries its mode; a contact request (one-to-one) none.
+            group: r.get("mode").is_some_and(|m| !m.is_empty() && m != "0"),
+            title: r.get("title").cloned().unwrap_or_default(),
         })
-        .collect())
+    }
+}
+
+pub fn requests(account: String) -> Result<Vec<Request>> {
+    Ok(joma_jami::conversation_requests(&account)?.iter().filter_map(Request::of).collect())
 }
 
 /// Take a request: the conversation comes as [`JomaEvent::ConversationReady`].
@@ -447,6 +454,19 @@ mod tests {
         p.insert("application/x-joma-theme+json".into(), r#"{"name":"kanagawa"}"#.into());
         let e = event(Event::AccountMessage { account: "a".into(), from: "ring:me@dev".into(), payloads: p });
         assert!(matches!(e, Some(JomaEvent::AccountMessage { from, payloads, .. }) if from == "me" && payloads.len() == 1));
+    }
+
+    #[test]
+    fn a_contact_requests_title_is_its_senders_name() {
+        let mut r = joma_jami::Details::new();
+        r.insert("id".into(), "c".into());
+        r.insert("from".into(), "bob".into());
+        r.insert("title".into(), "Bob B".into());
+        let q = Request::of(&r).unwrap();
+        assert!(!q.group);
+        assert_eq!(q.title, "Bob B");
+        r.insert("mode".into(), "2".into());
+        assert!(Request::of(&r).unwrap().group);
     }
 
     #[test]

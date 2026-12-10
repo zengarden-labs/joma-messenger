@@ -141,6 +141,8 @@ class JomaModel extends ChangeNotifier {
       }
       requests = (await joma.requests(account: a.id))..sort((x, y) => y.received.compareTo(x.received));
       for (final r in requests) {
+        // A contact request's title is the name in the sender's profile.
+        if (!r.group && r.title.isNotEmpty) names.putIfAbsent(r.from, () => r.title);
         _askName(a.id, r.from);
       }
       for (final c in await joma.conversations(account: a.id)) {

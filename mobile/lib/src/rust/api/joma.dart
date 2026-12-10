@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'joma.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `bare`, `download_path`, `event`, `of`, `of`, `saved_file`, `vcard_name`
+// These functions are ignored because they are not marked as `pub`: `bare`, `download_path`, `event`, `of`, `of`, `of`, `saved_file`, `vcard_name`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
 
 /// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
@@ -396,12 +396,19 @@ class Request {
 
   /// Seconds since the epoch.
   final PlatformInt64 received;
+
+  /// An invitation to a group (else a contact request).
+  final bool group;
+
+  /// The group's title, or the sender's name for a contact request: libjami fills a
+  /// request's metadata from the vCard it carries (FN becomes `title`).
   final String title;
 
   const Request({
     required this.conversation,
     required this.from,
     required this.received,
+    required this.group,
     required this.title,
   });
 
@@ -410,6 +417,7 @@ class Request {
       conversation.hashCode ^
       from.hashCode ^
       received.hashCode ^
+      group.hashCode ^
       title.hashCode;
 
   @override
@@ -420,6 +428,7 @@ class Request {
           conversation == other.conversation &&
           from == other.from &&
           received == other.received &&
+          group == other.group &&
           title == other.title;
 }
 
