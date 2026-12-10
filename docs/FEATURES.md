@@ -660,7 +660,9 @@ after installing, and messages arrive only while it is open (no Apple push). Des
 `mobile/` is one app for both phones, Flutter screens on Joma's Rust crates with
 libjami, id `io.github.dzanaga.joma.flutter` (it sits beside the apps above). It
 restores your account from your GitHub backup, lists your chats (names from the
-contacts' profiles and the name server) and sends and receives messages.
+contacts' profiles and the name server) and sends and receives messages. **Requests**
+(someone adding you, an invitation to a group) show at the top of Chats with **Accept**
+and **Decline**; an accepted one becomes a chat.
 - **Joma's look**: Omarchy's 23 themes, JetBrains Mono, square corners (rounded when
   your desktop says so), **Same as my desktop** by default; the sliders in Chats open
   Settings with the theme list and the corners. Joma's icon.

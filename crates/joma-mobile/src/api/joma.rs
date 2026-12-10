@@ -87,7 +87,8 @@ pub enum JomaEvent {
     AccountsChanged,
     Registration { account: String, state: String },
     ConversationReady { account: String, conversation: String },
-    ConversationRequest { account: String, conversation: String },
+    /// Someone asks to talk (a contact request or an invitation to a group): see [`requests`].
+    ConversationRequest { account: String, conversation: String, from: String },
     ConversationRemoved { account: String, conversation: String },
     Loaded { account: String, conversation: String, messages: Vec<Message> },
     Message { account: String, conversation: String, message: Message },
@@ -108,8 +109,12 @@ fn event(e: Event) -> Option<JomaEvent> {
         Event::AccountsChanged => JomaEvent::AccountsChanged,
         Event::Registration { account, state } => JomaEvent::Registration { account, state },
         Event::ConversationReady { account, conversation } => JomaEvent::ConversationReady { account, conversation },
-        Event::ConversationRequest { account, conversation, .. } => {
-            JomaEvent::ConversationRequest { account, conversation }
+        Event::ConversationRequest { account, conversation, metadata } => {
+            let from = bare(metadata.get("from").map(String::as_str).unwrap_or("")).into();
+            JomaEvent::ConversationRequest { account, conversation, from }
+        }
+        Event::TrustRequest { account, conversation, from } => {
+            JomaEvent::ConversationRequest { account, conversation, from: bare(&from).into() }
         }
         Event::ConversationRemoved { account, conversation } => {
             JomaEvent::ConversationRemoved { account, conversation }
@@ -321,6 +326,39 @@ pub fn names(account: String) -> Vec<PeerName> {
         .collect()
 }
 
+/// Someone waiting for an answer: who, when, and the group's title when it is one.
+pub struct Request {
+    pub conversation: String,
+    /// Their Jami id.
+    pub from: String,
+    /// Seconds since the epoch.
+    pub received: i64,
+    pub title: String,
+}
+
+pub fn requests(account: String) -> Result<Vec<Request>> {
+    Ok(joma_jami::conversation_requests(&account)?
+        .into_iter()
+        .filter_map(|r| {
+            Some(Request {
+                conversation: r.get("id").filter(|i| !i.is_empty())?.clone(),
+                from: bare(r.get("from").map(String::as_str).unwrap_or("")).into(),
+                received: r.get("received").and_then(|t| t.parse().ok()).unwrap_or(0),
+                title: r.get("title").cloned().unwrap_or_default(),
+            })
+        })
+        .collect())
+}
+
+/// Take a request: the conversation comes as [`JomaEvent::ConversationReady`].
+pub fn accept(account: String, conversation: String) -> Result<()> {
+    joma_jami::accept_request(&account, &conversation)
+}
+
+pub fn decline(account: String, conversation: String) -> Result<()> {
+    joma_jami::decline_request(&account, &conversation)
+}
+
 /// Ask for the last `n` messages; they come as [`JomaEvent::Loaded`].
 pub fn load(account: String, conversation: String, n: u32) -> Result<u32> {
     joma_jami::load_conversation(&account, &conversation, "", n)
@@ -409,6 +447,16 @@ mod tests {
         p.insert("application/x-joma-theme+json".into(), r#"{"name":"kanagawa"}"#.into());
         let e = event(Event::AccountMessage { account: "a".into(), from: "ring:me@dev".into(), payloads: p });
         assert!(matches!(e, Some(JomaEvent::AccountMessage { from, payloads, .. }) if from == "me" && payloads.len() == 1));
+    }
+
+    #[test]
+    fn requests_say_who_asks() {
+        let mut meta = joma_jami::Details::new();
+        meta.insert("from".into(), "bob".into());
+        let e = event(Event::ConversationRequest { account: "a".into(), conversation: "c".into(), metadata: meta });
+        assert!(matches!(e, Some(JomaEvent::ConversationRequest { from, .. }) if from == "bob"));
+        let e = event(Event::TrustRequest { account: "a".into(), conversation: "c".into(), from: "ring:bob".into() });
+        assert!(matches!(e, Some(JomaEvent::ConversationRequest { from, conversation, .. }) if from == "bob" && conversation == "c"));
     }
 
     #[test]

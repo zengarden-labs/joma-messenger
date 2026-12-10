@@ -93,6 +93,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
 
   @protected
+  List<Request> dco_decode_list_request(dynamic raw);
+
+  @protected
   Message dco_decode_message(dynamic raw);
 
   @protected
@@ -103,6 +106,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   (String, String) dco_decode_record_string_string(dynamic raw);
+
+  @protected
+  Request dco_decode_request(dynamic raw);
 
   @protected
   TransferState dco_decode_transfer_state(dynamic raw);
@@ -195,6 +201,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<Request> sse_decode_list_request(SseDeserializer deserializer);
+
+  @protected
   Message sse_decode_message(SseDeserializer deserializer);
 
   @protected
@@ -207,6 +216,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   (String, String) sse_decode_record_string_string(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Request sse_decode_request(SseDeserializer deserializer);
 
   @protected
   TransferState sse_decode_transfer_state(SseDeserializer deserializer);
@@ -317,6 +329,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_request(List<Request> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_message(Message self, SseSerializer serializer);
 
   @protected
@@ -333,6 +348,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     (String, String) self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_request(Request self, SseSerializer serializer);
 
   @protected
   void sse_encode_transfer_state(TransferState self, SseSerializer serializer);

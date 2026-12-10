@@ -47,6 +47,9 @@ class JomaModel extends ChangeNotifier {
   List<joma.Account> accounts = [];
   final Map<String, Chat> chats = {};
   final Map<String, String> names = {};
+
+  /// People waiting for an answer, newest first.
+  List<joma.Request> requests = [];
   String? error;
   bool started = false;
   StreamSubscription<joma.JomaEvent>? _events;
@@ -136,6 +139,10 @@ class JomaModel extends ChangeNotifier {
       for (final n in await joma.names(account: a.id)) {
         names[n.uri] = n.name;
       }
+      requests = (await joma.requests(account: a.id))..sort((x, y) => y.received.compareTo(x.received));
+      for (final r in requests) {
+        _askName(a.id, r.from);
+      }
       for (final c in await joma.conversations(account: a.id)) {
         final chat = chats[c.id] ??= Chat(c.id, c.title, c.peers);
         chat
@@ -197,6 +204,7 @@ class JomaModel extends ChangeNotifier {
         refresh();
         return;
       case joma.JomaEvent_ConversationRequest():
+        refresh();
         return;
       case joma.JomaEvent_Loaded(:final conversation, :final messages):
         final c = chats[conversation];
@@ -252,6 +260,23 @@ class JomaModel extends ChangeNotifier {
     final a = account;
     if (a == null) return;
     await joma.send(account: a.id, conversation: c.id, text: text);
+  }
+
+  /// Accept or decline a request; an accepted one becomes a chat once libjami has it.
+  Future<void> answer(joma.Request r, bool accept) async {
+    final a = account;
+    if (a == null) return;
+    requests.removeWhere((x) => x.conversation == r.conversation);
+    notifyListeners();
+    try {
+      if (accept) {
+        await joma.accept(account: a.id, conversation: r.conversation);
+      } else {
+        await joma.decline(account: a.id, conversation: r.conversation);
+      }
+    } finally {
+      await refresh();
+    }
   }
 
   /// Where a message's file is on this phone, null when not (yet).

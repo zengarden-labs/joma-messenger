@@ -44,6 +44,22 @@ Future<List<Conversation>> conversations({required String account}) =>
 Future<List<PeerName>> names({required String account}) =>
     RustLib.instance.api.crateApiJomaNames(account: account);
 
+Future<List<Request>> requests({required String account}) =>
+    RustLib.instance.api.crateApiJomaRequests(account: account);
+
+/// Take a request: the conversation comes as [`JomaEvent::ConversationReady`].
+Future<void> accept({required String account, required String conversation}) =>
+    RustLib.instance.api.crateApiJomaAccept(
+      account: account,
+      conversation: conversation,
+    );
+
+Future<void> decline({required String account, required String conversation}) =>
+    RustLib.instance.api.crateApiJomaDecline(
+      account: account,
+      conversation: conversation,
+    );
+
 /// Ask for the last `n` messages; they come as [`JomaEvent::Loaded`].
 Future<int> load({
   required String account,
@@ -248,9 +264,12 @@ sealed class JomaEvent with _$JomaEvent {
     required String account,
     required String conversation,
   }) = JomaEvent_ConversationReady;
+
+  /// Someone asks to talk (a contact request or an invitation to a group): see [`requests`].
   const factory JomaEvent.conversationRequest({
     required String account,
     required String conversation,
+    required String from,
   }) = JomaEvent_ConversationRequest;
   const factory JomaEvent.conversationRemoved({
     required String account,
@@ -366,6 +385,42 @@ class PeerName {
           runtimeType == other.runtimeType &&
           uri == other.uri &&
           name == other.name;
+}
+
+/// Someone waiting for an answer: who, when, and the group's title when it is one.
+class Request {
+  final String conversation;
+
+  /// Their Jami id.
+  final String from;
+
+  /// Seconds since the epoch.
+  final PlatformInt64 received;
+  final String title;
+
+  const Request({
+    required this.conversation,
+    required this.from,
+    required this.received,
+    required this.title,
+  });
+
+  @override
+  int get hashCode =>
+      conversation.hashCode ^
+      from.hashCode ^
+      received.hashCode ^
+      title.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Request &&
+          runtimeType == other.runtimeType &&
+          conversation == other.conversation &&
+          from == other.from &&
+          received == other.received &&
+          title == other.title;
 }
 
 /// libjami's `DataTransferEventCode`, as the app needs it.

@@ -149,13 +149,13 @@ return accountMessage(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  accountsChanged,TResult Function( String account,  String state)?  registration,TResult Function( String account,  String conversation)?  conversationReady,TResult Function( String account,  String conversation)?  conversationRequest,TResult Function( String account,  String conversation)?  conversationRemoved,TResult Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult Function( String account,  String conversation,  Message message)?  message,TResult Function( String account,  String conversation,  Message message)?  updated,TResult Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)?  transfer,TResult Function( String account,  String address,  String name)?  nameFound,TResult Function( String account,  String uri,  String name)?  profile,TResult Function( String account,  String from,  Map<String, String> payloads)?  accountMessage,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  accountsChanged,TResult Function( String account,  String state)?  registration,TResult Function( String account,  String conversation)?  conversationReady,TResult Function( String account,  String conversation,  String from)?  conversationRequest,TResult Function( String account,  String conversation)?  conversationRemoved,TResult Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult Function( String account,  String conversation,  Message message)?  message,TResult Function( String account,  String conversation,  Message message)?  updated,TResult Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)?  transfer,TResult Function( String account,  String address,  String name)?  nameFound,TResult Function( String account,  String uri,  String name)?  profile,TResult Function( String account,  String from,  Map<String, String> payloads)?  accountMessage,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case JomaEvent_AccountsChanged() when accountsChanged != null:
 return accountsChanged();case JomaEvent_Registration() when registration != null:
 return registration(_that.account,_that.state);case JomaEvent_ConversationReady() when conversationReady != null:
 return conversationReady(_that.account,_that.conversation);case JomaEvent_ConversationRequest() when conversationRequest != null:
-return conversationRequest(_that.account,_that.conversation);case JomaEvent_ConversationRemoved() when conversationRemoved != null:
+return conversationRequest(_that.account,_that.conversation,_that.from);case JomaEvent_ConversationRemoved() when conversationRemoved != null:
 return conversationRemoved(_that.account,_that.conversation);case JomaEvent_Loaded() when loaded != null:
 return loaded(_that.account,_that.conversation,_that.messages);case JomaEvent_Message() when message != null:
 return message(_that.account,_that.conversation,_that.message);case JomaEvent_Updated() when updated != null:
@@ -181,13 +181,13 @@ return accountMessage(_that.account,_that.from,_that.payloads);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  accountsChanged,required TResult Function( String account,  String state)  registration,required TResult Function( String account,  String conversation)  conversationReady,required TResult Function( String account,  String conversation)  conversationRequest,required TResult Function( String account,  String conversation)  conversationRemoved,required TResult Function( String account,  String conversation,  List<Message> messages)  loaded,required TResult Function( String account,  String conversation,  Message message)  message,required TResult Function( String account,  String conversation,  Message message)  updated,required TResult Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)  transfer,required TResult Function( String account,  String address,  String name)  nameFound,required TResult Function( String account,  String uri,  String name)  profile,required TResult Function( String account,  String from,  Map<String, String> payloads)  accountMessage,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  accountsChanged,required TResult Function( String account,  String state)  registration,required TResult Function( String account,  String conversation)  conversationReady,required TResult Function( String account,  String conversation,  String from)  conversationRequest,required TResult Function( String account,  String conversation)  conversationRemoved,required TResult Function( String account,  String conversation,  List<Message> messages)  loaded,required TResult Function( String account,  String conversation,  Message message)  message,required TResult Function( String account,  String conversation,  Message message)  updated,required TResult Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)  transfer,required TResult Function( String account,  String address,  String name)  nameFound,required TResult Function( String account,  String uri,  String name)  profile,required TResult Function( String account,  String from,  Map<String, String> payloads)  accountMessage,}) {final _that = this;
 switch (_that) {
 case JomaEvent_AccountsChanged():
 return accountsChanged();case JomaEvent_Registration():
 return registration(_that.account,_that.state);case JomaEvent_ConversationReady():
 return conversationReady(_that.account,_that.conversation);case JomaEvent_ConversationRequest():
-return conversationRequest(_that.account,_that.conversation);case JomaEvent_ConversationRemoved():
+return conversationRequest(_that.account,_that.conversation,_that.from);case JomaEvent_ConversationRemoved():
 return conversationRemoved(_that.account,_that.conversation);case JomaEvent_Loaded():
 return loaded(_that.account,_that.conversation,_that.messages);case JomaEvent_Message():
 return message(_that.account,_that.conversation,_that.message);case JomaEvent_Updated():
@@ -209,13 +209,13 @@ return accountMessage(_that.account,_that.from,_that.payloads);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  accountsChanged,TResult? Function( String account,  String state)?  registration,TResult? Function( String account,  String conversation)?  conversationReady,TResult? Function( String account,  String conversation)?  conversationRequest,TResult? Function( String account,  String conversation)?  conversationRemoved,TResult? Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult? Function( String account,  String conversation,  Message message)?  message,TResult? Function( String account,  String conversation,  Message message)?  updated,TResult? Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)?  transfer,TResult? Function( String account,  String address,  String name)?  nameFound,TResult? Function( String account,  String uri,  String name)?  profile,TResult? Function( String account,  String from,  Map<String, String> payloads)?  accountMessage,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  accountsChanged,TResult? Function( String account,  String state)?  registration,TResult? Function( String account,  String conversation)?  conversationReady,TResult? Function( String account,  String conversation,  String from)?  conversationRequest,TResult? Function( String account,  String conversation)?  conversationRemoved,TResult? Function( String account,  String conversation,  List<Message> messages)?  loaded,TResult? Function( String account,  String conversation,  Message message)?  message,TResult? Function( String account,  String conversation,  Message message)?  updated,TResult? Function( String account,  String conversation,  String interaction,  String file,  TransferState state,  String path)?  transfer,TResult? Function( String account,  String address,  String name)?  nameFound,TResult? Function( String account,  String uri,  String name)?  profile,TResult? Function( String account,  String from,  Map<String, String> payloads)?  accountMessage,}) {final _that = this;
 switch (_that) {
 case JomaEvent_AccountsChanged() when accountsChanged != null:
 return accountsChanged();case JomaEvent_Registration() when registration != null:
 return registration(_that.account,_that.state);case JomaEvent_ConversationReady() when conversationReady != null:
 return conversationReady(_that.account,_that.conversation);case JomaEvent_ConversationRequest() when conversationRequest != null:
-return conversationRequest(_that.account,_that.conversation);case JomaEvent_ConversationRemoved() when conversationRemoved != null:
+return conversationRequest(_that.account,_that.conversation,_that.from);case JomaEvent_ConversationRemoved() when conversationRemoved != null:
 return conversationRemoved(_that.account,_that.conversation);case JomaEvent_Loaded() when loaded != null:
 return loaded(_that.account,_that.conversation,_that.messages);case JomaEvent_Message() when message != null:
 return message(_that.account,_that.conversation,_that.message);case JomaEvent_Updated() when updated != null:
@@ -403,11 +403,12 @@ as String,
 
 
 class JomaEvent_ConversationRequest extends JomaEvent {
-  const JomaEvent_ConversationRequest({required this.account, required this.conversation}): super._();
+  const JomaEvent_ConversationRequest({required this.account, required this.conversation, required this.from}): super._();
   
 
  final  String account;
  final  String conversation;
+ final  String from;
 
 /// Create a copy of JomaEvent
 /// with the given fields replaced by the non-null parameter values.
@@ -419,16 +420,16 @@ $JomaEvent_ConversationRequestCopyWith<JomaEvent_ConversationRequest> get copyWi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is JomaEvent_ConversationRequest&&(identical(other.account, account) || other.account == account)&&(identical(other.conversation, conversation) || other.conversation == conversation));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is JomaEvent_ConversationRequest&&(identical(other.account, account) || other.account == account)&&(identical(other.conversation, conversation) || other.conversation == conversation)&&(identical(other.from, from) || other.from == from));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,account,conversation);
+int get hashCode => Object.hash(runtimeType,account,conversation,from);
 
 @override
 String toString() {
-  return 'JomaEvent.conversationRequest(account: $account, conversation: $conversation)';
+  return 'JomaEvent.conversationRequest(account: $account, conversation: $conversation, from: $from)';
 }
 
 
@@ -439,7 +440,7 @@ abstract mixin class $JomaEvent_ConversationRequestCopyWith<$Res> implements $Jo
   factory $JomaEvent_ConversationRequestCopyWith(JomaEvent_ConversationRequest value, $Res Function(JomaEvent_ConversationRequest) _then) = _$JomaEvent_ConversationRequestCopyWithImpl;
 @useResult
 $Res call({
- String account, String conversation
+ String account, String conversation, String from
 });
 
 
@@ -456,10 +457,11 @@ class _$JomaEvent_ConversationRequestCopyWithImpl<$Res>
 
 /// Create a copy of JomaEvent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? account = null,Object? conversation = null,}) {
+@pragma('vm:prefer-inline') $Res call({Object? account = null,Object? conversation = null,Object? from = null,}) {
   return _then(JomaEvent_ConversationRequest(
 account: null == account ? _self.account : account // ignore: cast_nullable_to_non_nullable
 as String,conversation: null == conversation ? _self.conversation : conversation // ignore: cast_nullable_to_non_nullable
+as String,from: null == from ? _self.from : from // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

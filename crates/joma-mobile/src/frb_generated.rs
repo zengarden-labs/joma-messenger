@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 50325428;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1496651913;
 
 // Section: executor
 
@@ -47,6 +47,35 @@ flutter_rust_bridge::frb_generated_default_handler!();
 
 // Section: wire_funcs
 
+fn wire__crate__api__joma__accept_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "accept",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            let api_conversation = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
+                    let output_ok = crate::api::joma::accept(api_account, api_conversation)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__joma__accounts_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -124,6 +153,35 @@ fn wire__crate__api__joma__conversations_impl(
             move |context| {
                 transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
                     let output_ok = crate::api::joma::conversations(api_account)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__joma__decline_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "decline",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            let api_conversation = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
+                    let output_ok = crate::api::joma::decline(api_account, api_conversation)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -276,6 +334,34 @@ fn wire__crate__api__joma__names_impl(
             move |context| {
                 transform_result_sse::<_, ()>((move || {
                     let output_ok = Ok::<_, ()>(crate::api::joma::names(api_account))?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__joma__requests_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "requests",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_account = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, flutter_rust_bridge::for_generated::anyhow::Error>((move || {
+                    let output_ok = crate::api::joma::requests(api_account)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -535,9 +621,11 @@ impl SseDecode for crate::api::joma::JomaEvent {
             3 => {
                 let mut var_account = <String>::sse_decode(deserializer);
                 let mut var_conversation = <String>::sse_decode(deserializer);
+                let mut var_from = <String>::sse_decode(deserializer);
                 return crate::api::joma::JomaEvent::ConversationRequest {
                     account: var_account,
                     conversation: var_conversation,
+                    from: var_from,
                 };
             }
             4 => {
@@ -711,6 +799,18 @@ impl SseDecode for Vec<(String, String)> {
     }
 }
 
+impl SseDecode for Vec<crate::api::joma::Request> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::joma::Request>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for crate::api::joma::Message {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -757,6 +857,22 @@ impl SseDecode for (String, String) {
         let mut var_field0 = <String>::sse_decode(deserializer);
         let mut var_field1 = <String>::sse_decode(deserializer);
         return (var_field0, var_field1);
+    }
+}
+
+impl SseDecode for crate::api::joma::Request {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_conversation = <String>::sse_decode(deserializer);
+        let mut var_from = <String>::sse_decode(deserializer);
+        let mut var_received = <i64>::sse_decode(deserializer);
+        let mut var_title = <String>::sse_decode(deserializer);
+        return crate::api::joma::Request {
+            conversation: var_conversation,
+            from: var_from,
+            received: var_received,
+            title: var_title,
+        };
     }
 }
 
@@ -815,18 +931,21 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        1 => wire__crate__api__joma__accounts_impl(port, ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__joma__backup_info_impl(port, ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__joma__conversations_impl(port, ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__joma__download_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__joma__events_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__joma__load_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__joma__lookup_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__joma__names_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__joma__restore_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__joma__send_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__joma__send_file_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__joma__start_impl(port, ptr, rust_vec_len, data_len),
+        1 => wire__crate__api__joma__accept_impl(port, ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__joma__accounts_impl(port, ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__joma__backup_info_impl(port, ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__joma__conversations_impl(port, ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__joma__decline_impl(port, ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__joma__download_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__joma__events_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__joma__load_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__joma__lookup_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__joma__names_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__joma__requests_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__joma__restore_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__joma__send_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__joma__send_file_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__joma__start_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -940,10 +1059,13 @@ impl flutter_rust_bridge::IntoDart for crate::api::joma::JomaEvent {
                 [2.into_dart(), account.into_into_dart().into_dart(), conversation.into_into_dart().into_dart()]
                     .into_dart()
             }
-            crate::api::joma::JomaEvent::ConversationRequest { account, conversation } => {
-                [3.into_dart(), account.into_into_dart().into_dart(), conversation.into_into_dart().into_dart()]
-                    .into_dart()
-            }
+            crate::api::joma::JomaEvent::ConversationRequest { account, conversation, from } => [
+                3.into_dart(),
+                account.into_into_dart().into_dart(),
+                conversation.into_into_dart().into_dart(),
+                from.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             crate::api::joma::JomaEvent::ConversationRemoved { account, conversation } => {
                 [4.into_dart(), account.into_into_dart().into_dart(), conversation.into_into_dart().into_dart()]
                     .into_dart()
@@ -1041,6 +1163,24 @@ impl flutter_rust_bridge::IntoDart for crate::api::joma::PeerName {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::joma::PeerName {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::joma::PeerName> for crate::api::joma::PeerName {
     fn into_into_dart(self) -> crate::api::joma::PeerName {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::joma::Request {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.conversation.into_into_dart().into_dart(),
+            self.from.into_into_dart().into_dart(),
+            self.received.into_into_dart().into_dart(),
+            self.title.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::joma::Request {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::joma::Request> for crate::api::joma::Request {
+    fn into_into_dart(self) -> crate::api::joma::Request {
         self
     }
 }
@@ -1168,10 +1308,11 @@ impl SseEncode for crate::api::joma::JomaEvent {
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(conversation, serializer);
             }
-            crate::api::joma::JomaEvent::ConversationRequest { account, conversation } => {
+            crate::api::joma::JomaEvent::ConversationRequest { account, conversation, from } => {
                 <i32>::sse_encode(3, serializer);
                 <String>::sse_encode(account, serializer);
                 <String>::sse_encode(conversation, serializer);
+                <String>::sse_encode(from, serializer);
             }
             crate::api::joma::JomaEvent::ConversationRemoved { account, conversation } => {
                 <i32>::sse_encode(4, serializer);
@@ -1300,6 +1441,16 @@ impl SseEncode for Vec<(String, String)> {
     }
 }
 
+impl SseEncode for Vec<crate::api::joma::Request> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::joma::Request>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for crate::api::joma::Message {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1335,6 +1486,16 @@ impl SseEncode for (String, String) {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.0, serializer);
         <String>::sse_encode(self.1, serializer);
+    }
+}
+
+impl SseEncode for crate::api::joma::Request {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.conversation, serializer);
+        <String>::sse_encode(self.from, serializer);
+        <i64>::sse_encode(self.received, serializer);
+        <String>::sse_encode(self.title, serializer);
     }
 }
 
