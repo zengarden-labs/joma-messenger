@@ -9,7 +9,7 @@ the size from `DecodingStarted`). Verified with a video call between two test pr
 
 | | |
 |---|---|
-| Process | `joma` (PID 1852202), `/home/digoz/.local/bin/joma`, binary built 22:07:13 |
+| Process | `joma` (PID 1852202), `~/.local/bin/joma`, binary built 22:07:13 |
 | Signal | SIGABRT (`SI_TKILL`), Sun 2026-10-25 22:29:34 CET, host `yoga` |
 | Core | `coredumpctl info 1852202` (systemd-coredump, 9.8 MB) |
 | Libraries | ffmpeg 2:9.0.2-2 (`libswscale.so.10`), jami-daemon 20260917-2 (`libjami.so.17`) |
