@@ -20,11 +20,28 @@ class Chat {
 
   joma.Message? get last {
     for (final m in messages.reversed) {
-      if (m.kind == 'text/plain') return m;
+      if (shown(m)) return m;
     }
     return null;
   }
 }
+
+/// The messages the screens show: texts and files.
+bool shown(joma.Message m) => m.kind == 'text/plain' || m.file != null;
+
+/// A message in one line (the chat list).
+String preview(joma.Message m) => m.file != null ? 'file · ${m.file!.name}' : m.text;
+
+const _images = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp'};
+
+bool isImage(String name) => _images.contains(name.split('.').last.toLowerCase());
+
+/// Pictures up to this size are fetched when they come into view, as on the desktop and
+/// the SwiftUI app.
+const autoDownload = 50 * 1024 * 1024;
+
+/// A file's state on this phone.
+enum FileState { remote, going, done, failed }
 
 class JomaModel extends ChangeNotifier {
   List<joma.Account> accounts = [];
@@ -34,6 +51,11 @@ class JomaModel extends ChangeNotifier {
   bool started = false;
   StreamSubscription<joma.JomaEvent>? _events;
   final _asked = <String>{};
+
+  /// Files fetched or sent during this run (file id → path) and the ones moving.
+  final Map<String, String> _paths = {};
+  final Map<String, FileState> _transfers = {};
+  Directory? _support;
 
   joma.Account? get account => accounts.isEmpty ? null : accounts.first;
 
@@ -84,6 +106,7 @@ class JomaModel extends ChangeNotifier {
   Future<void> start() async {
     final support = await getApplicationSupportDirectory();
     final cache = await getApplicationCacheDirectory();
+    _support = support;
     await _loadSettings(support);
     notifyListeners();
     final paths = joma.AppPaths(
@@ -188,6 +211,21 @@ class JomaModel extends ChangeNotifier {
           return;
         }
         if (!c.messages.any((m) => m.id == message.id)) c.messages.add(message);
+      case joma.JomaEvent_Updated(:final conversation, :final message):
+        final c = chats[conversation];
+        final i = c?.messages.indexWhere((m) => m.id == message.id) ?? -1;
+        if (i < 0) return;
+        c!.messages[i] = message;
+      case joma.JomaEvent_Transfer(:final file, :final state, :final path):
+        switch (state) {
+          case joma.TransferState.done:
+            _transfers[file] = FileState.done;
+            if (path.isNotEmpty) _paths[file] = path;
+          case joma.TransferState.failed:
+            _transfers[file] = FileState.failed;
+          case joma.TransferState.going:
+            if (_transfers[file] != FileState.done) _transfers[file] = FileState.going;
+        }
       case joma.JomaEvent_NameFound(:final address, :final name):
         // A vCard's name wins over a username.
         names.putIfAbsent(address, () => name);
@@ -214,6 +252,57 @@ class JomaModel extends ChangeNotifier {
     final a = account;
     if (a == null) return;
     await joma.send(account: a.id, conversation: c.id, text: text);
+  }
+
+  /// Where a message's file is on this phone, null when not (yet).
+  String? pathOf(joma.FileRef f) {
+    final p = _paths[f.id] ?? (f.path.isNotEmpty ? f.path : null);
+    return p != null && File(p).existsSync() ? p : null;
+  }
+
+  FileState stateOf(joma.FileRef f) {
+    if (pathOf(f) != null) return FileState.done;
+    final s = _transfers[f.id];
+    return s == null || s == FileState.done ? FileState.remote : s;
+  }
+
+  /// Fetch a received file; [Chat] screens follow its state.
+  Future<void> download(Chat c, joma.Message m) async {
+    final a = account, f = m.file;
+    if (a == null || f == null || stateOf(f) == FileState.going || stateOf(f) == FileState.done) return;
+    _transfers[f.id] = FileState.going;
+    notifyListeners();
+    try {
+      final path = await joma.download(account: a.id, conversation: c.id, interaction: m.id, fileId: f.id);
+      if (File(path).existsSync()) {
+        _paths[f.id] = path;
+        _transfers[f.id] = FileState.done;
+      }
+    } catch (_) {
+      _transfers[f.id] = FileState.failed;
+    }
+    notifyListeners();
+  }
+
+  /// An image small enough is fetched as soon as it is shown.
+  void showing(Chat c, joma.Message m) {
+    final f = m.file;
+    if (f == null || !isImage(f.name) || f.size.toInt() > autoDownload) return;
+    if (stateOf(f) != FileState.remote) return;
+    // Not during a build.
+    scheduleMicrotask(() => download(c, m));
+  }
+
+  /// Send a file under the name the other side sees. libjami links the file it sends, so
+  /// the copy stays in the app's `outgoing` folder.
+  Future<void> sendFile(Chat c, String source, String name) async {
+    final a = account, support = _support;
+    if (a == null || support == null) return;
+    final dir = Directory('${support.path}/outgoing/${DateTime.now().microsecondsSinceEpoch}');
+    await dir.create(recursive: true);
+    final safe = name.replaceAll(RegExp(r'[/\\:]'), '_');
+    final copy = await File(source).copy('${dir.path}/${safe.isEmpty ? 'file' : safe}');
+    await joma.sendFile(account: a.id, conversation: c.id, path: copy.path);
   }
 
   @override

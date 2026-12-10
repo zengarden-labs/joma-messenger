@@ -656,6 +656,19 @@ USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanag
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 
+## The Flutter app (D-29, started)
+`mobile/` is one app for both phones, Flutter screens on Joma's Rust crates with
+libjami, id `io.github.dzanaga.joma.flutter` (it sits beside the apps above). It
+restores your account from your GitHub backup, lists your chats (names from the
+contacts' profiles and the name server) and sends and receives messages.
+- **Joma's look**: Omarchy's 23 themes, JetBrains Mono, square corners (rounded when
+  your desktop says so), **Same as my desktop** by default; the sliders in Chats open
+  Settings with the theme list and the corners. Joma's icon.
+- **Photos and files**: pictures show in the chat (they come by themselves up to 50 MB),
+  tap one for the whole picture (pinch to zoom, share or save); other files show name and
+  size, come on a tap, and a second tap opens them in another app or saves them. **+**
+  beside the message box sends a photo from the library, one from the camera, or files.
+
 ## Log
 - 0.6.0.dev8 (2026-12-08): a channel's recipe opens only from **edit channel** (with
   edit, @joma, hide); the window's ✕ over a Feed panel closes the panel; every card says

@@ -9,8 +9,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'joma.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `bare`, `event`, `vcard_name`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`
+// These functions are ignored because they are not marked as `pub`: `bare`, `download_path`, `event`, `of`, `of`, `saved_file`, `vcard_name`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
 
 /// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
 Stream<JomaEvent> events() => RustLib.instance.api.crateApiJomaEvents();
@@ -63,6 +63,32 @@ Future<void> send({
   account: account,
   conversation: conversation,
   text: text,
+);
+
+/// Send a file (a copy the app made, e.g. a picked photo) into a conversation; it comes
+/// back as a message, its progress as [`JomaEvent::Transfer`].
+Future<void> sendFile({
+  required String account,
+  required String conversation,
+  required String path,
+}) => RustLib.instance.api.crateApiJomaSendFile(
+  account: account,
+  conversation: conversation,
+  path: path,
+);
+
+/// Fetch a received file into the app's downloads ([`download_path`]); returns the path
+/// it will be at once [`JomaEvent::Transfer`] says `Done` (at once when it already is).
+Future<String> download({
+  required String account,
+  required String conversation,
+  required String interaction,
+  required String fileId,
+}) => RustLib.instance.api.crateApiJomaDownload(
+  account: account,
+  conversation: conversation,
+  interaction: interaction,
+  fileId: fileId,
 );
 
 /// Ask the name server for a Jami id's username; it comes as [`JomaEvent::NameFound`].
@@ -178,6 +204,37 @@ class Conversation {
           peers == other.peers;
 }
 
+class FileRef {
+  /// libjami's file id (`<hash>_<time>.<ext>` for most).
+  final String id;
+  final String name;
+  final BigInt size;
+
+  /// Where it is on this phone, empty until downloaded (or when sent from elsewhere).
+  final String path;
+
+  const FileRef({
+    required this.id,
+    required this.name,
+    required this.size,
+    required this.path,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^ name.hashCode ^ size.hashCode ^ path.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FileRef &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          size == other.size &&
+          path == other.path;
+}
+
 @freezed
 sealed class JomaEvent with _$JomaEvent {
   const JomaEvent._();
@@ -209,6 +266,23 @@ sealed class JomaEvent with _$JomaEvent {
     required String conversation,
     required Message message,
   }) = JomaEvent_Message;
+
+  /// A message changed (edited, reacted to, its file withdrawn).
+  const factory JomaEvent.updated({
+    required String account,
+    required String conversation,
+    required Message message,
+  }) = JomaEvent_Updated;
+
+  /// A file moved on; `path` is where it is once `Done`.
+  const factory JomaEvent.transfer({
+    required String account,
+    required String conversation,
+    required String interaction,
+    required String file,
+    required TransferState state,
+    required String path,
+  }) = JomaEvent_Transfer;
   const factory JomaEvent.nameFound({
     required String account,
     required String address,
@@ -242,12 +316,16 @@ class Message {
   /// Seconds since the epoch.
   final PlatformInt64 timestamp;
 
+  /// The file a `application/data-transfer+json` message carries (none once withdrawn).
+  final FileRef? file;
+
   const Message({
     required this.id,
     required this.kind,
     required this.author,
     required this.text,
     required this.timestamp,
+    this.file,
   });
 
   @override
@@ -256,7 +334,8 @@ class Message {
       kind.hashCode ^
       author.hashCode ^
       text.hashCode ^
-      timestamp.hashCode;
+      timestamp.hashCode ^
+      file.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -267,7 +346,8 @@ class Message {
           kind == other.kind &&
           author == other.author &&
           text == other.text &&
-          timestamp == other.timestamp;
+          timestamp == other.timestamp &&
+          file == other.file;
 }
 
 class PeerName {
@@ -286,4 +366,12 @@ class PeerName {
           runtimeType == other.runtimeType &&
           uri == other.uri &&
           name == other.name;
+}
+
+/// libjami's `DataTransferEventCode`, as the app needs it.
+enum TransferState {
+  /// Created, waiting for the other side, or moving.
+  going,
+  done,
+  failed,
 }

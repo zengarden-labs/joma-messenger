@@ -76,5 +76,14 @@ translation (the APK carries arm64 libraries only: with an x86_64 one Android
 runs the app natively and finds no Flutter engine). `scrcpy --force-adb-forward` over an
 SSH tunnel (ports 5037 and 27183) shows it on another machine.
 
+**Files** (`send_file`, `download`, `Message.file`, `JomaEvent::Transfer`): pictures
+show in the chat and come by themselves up to 50 MB as they scroll into view; other
+files come on a tap and open in the share sheet (open in another app, save to Files).
+Downloads go to `<files>/downloads/<conversation>/<file id>`, a place under the app's
+folder that the app finds on its own: on iOS the folder's absolute path changes with
+each install, so libjami's links in `conversation_data` go stale. A sent file is first
+copied to `<support>/outgoing/<time>/<name>` (libjami links the file it sends; the name
+is what the other side sees, `IMG_<date>_<time>.jpg` for a photo, JPEG at most 2560 px).
+
 **Names** come from libjami's stored vCards (`<account>/profiles/<base64 uri>.vcf`) and
 `ProfileReceived`, then the name server, as on the desktop.

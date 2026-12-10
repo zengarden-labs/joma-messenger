@@ -24,18 +24,62 @@ pub struct Message {
     pub text: String,
     /// Seconds since the epoch.
     pub timestamp: i64,
+    /// The file a `application/data-transfer+json` message carries (none once withdrawn).
+    pub file: Option<FileRef>,
 }
 
-impl From<&SwarmMessage> for Message {
-    fn from(m: &SwarmMessage) -> Self {
+pub struct FileRef {
+    /// libjami's file id (`<hash>_<time>.<ext>` for most).
+    pub id: String,
+    pub name: String,
+    pub size: u64,
+    /// Where it is on this phone, empty until downloaded (or when sent from elsewhere).
+    pub path: String,
+}
+
+impl Message {
+    fn of(account: &str, conversation: &str, m: &SwarmMessage) -> Self {
+        let file = (m.kind == "application/data-transfer+json")
+            .then(|| m.body.get("fileId").filter(|f| !f.is_empty()))
+            .flatten()
+            .map(|id| FileRef {
+                path: saved_file(account, conversation, id).unwrap_or_default(),
+                id: id.clone(),
+                name: m.body.get("displayName").cloned().unwrap_or_default(),
+                size: m.body.get("totalSize").and_then(|s| s.parse().ok()).unwrap_or(0),
+            });
         Message {
             id: m.id.clone(),
             kind: m.kind.clone(),
             author: m.author().into(),
             text: m.text().into(),
             timestamp: m.timestamp(),
+            file,
         }
     }
+}
+
+/// Where [`download`] puts a conversation's file: `<files>/downloads/<conversation>/<id>`
+/// (the id keeps the extension). A fixed place under the app's folder, as on iOS the
+/// folder's absolute path changes with each install and libjami's links would go stale.
+fn download_path(conversation: &str, file_id: &str) -> Option<std::path::PathBuf> {
+    let name = std::path::Path::new(file_id).file_name()?;
+    Some(std::path::Path::new(FILES.get()?).join("downloads").join(conversation).join(name))
+}
+
+/// A file of a conversation on this phone: downloaded here, or linked by libjami in its
+/// conversation folder (a hard link for one sent from this phone, a symbolic link to a
+/// download), as the desktop's `saved_file`.
+fn saved_file(account: &str, conversation: &str, file_id: &str) -> Option<String> {
+    if let Some(p) = download_path(conversation, file_id).filter(|p| p.is_file()) {
+        return Some(p.to_string_lossy().into_owned());
+    }
+    let link = std::path::Path::new(FILES.get()?).join(account).join("conversation_data").join(conversation).join(file_id);
+    let p = match std::fs::read_link(&link) {
+        Ok(target) => target.is_file().then_some(target)?,
+        Err(_) => link.is_file().then_some(link)?,
+    };
+    Some(p.to_string_lossy().into_owned())
 }
 
 /// libjami's signals the app uses; the rest are dropped here.
@@ -47,6 +91,10 @@ pub enum JomaEvent {
     ConversationRemoved { account: String, conversation: String },
     Loaded { account: String, conversation: String, messages: Vec<Message> },
     Message { account: String, conversation: String, message: Message },
+    /// A message changed (edited, reacted to, its file withdrawn).
+    Updated { account: String, conversation: String, message: Message },
+    /// A file moved on; `path` is where it is once `Done`.
+    Transfer { account: String, conversation: String, interaction: String, file: String, state: TransferState, path: String },
     NameFound { account: String, address: String, name: String },
     /// A peer's profile arrived: the name in its vCard.
     Profile { account: String, uri: String, name: String },
@@ -67,10 +115,20 @@ fn event(e: Event) -> Option<JomaEvent> {
             JomaEvent::ConversationRemoved { account, conversation }
         }
         Event::SwarmLoaded { account, conversation, messages, .. } => {
-            JomaEvent::Loaded { account, conversation, messages: messages.iter().map(Message::from).collect() }
+            let messages = messages.iter().map(|m| Message::of(&account, &conversation, m)).collect();
+            JomaEvent::Loaded { account, conversation, messages }
         }
         Event::MessageReceived { account, conversation, message } => {
-            JomaEvent::Message { account, conversation, message: Message::from(&message) }
+            let message = Message::of(&account, &conversation, &message);
+            JomaEvent::Message { account, conversation, message }
+        }
+        Event::MessageUpdated { account, conversation, message } => {
+            let message = Message::of(&account, &conversation, &message);
+            JomaEvent::Updated { account, conversation, message }
+        }
+        Event::Transfer { account, conversation, interaction, file, code } => {
+            let path = if code == 6 { saved_file(&account, &conversation, &file).unwrap_or_default() } else { String::new() };
+            JomaEvent::Transfer { account, conversation, interaction, file, state: TransferState::of(code), path }
         }
         // state 0: found.
         Event::NameFound { account, state: 0, address, name, .. } => JomaEvent::NameFound { account, address, name },
@@ -83,6 +141,25 @@ fn event(e: Event) -> Option<JomaEvent> {
         }
         _ => return None,
     })
+}
+
+/// libjami's `DataTransferEventCode`, as the app needs it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransferState {
+    /// Created, waiting for the other side, or moving.
+    Going,
+    Done,
+    Failed,
+}
+
+impl TransferState {
+    fn of(code: i64) -> Self {
+        match code {
+            6 => TransferState::Done,
+            7..=11 => TransferState::Failed,
+            _ => TransferState::Going,
+        }
+    }
 }
 
 /// The Dart side listening now. Flutter may start a new Dart side in the same process
@@ -256,6 +333,29 @@ pub fn send(account: String, conversation: String, text: String) -> Result<()> {
     joma_jami::send_message(&account, &conversation, &text, "")
 }
 
+/// Send a file (a copy the app made, e.g. a picked photo) into a conversation; it comes
+/// back as a message, its progress as [`JomaEvent::Transfer`].
+pub fn send_file(account: String, conversation: String, path: String) -> Result<()> {
+    if !std::path::Path::new(&path).is_file() {
+        bail!("no file at {path}");
+    }
+    joma_jami::send_file(&account, &conversation, &path)
+}
+
+/// Fetch a received file into the app's downloads ([`download_path`]); returns the path
+/// it will be at once [`JomaEvent::Transfer`] says `Done` (at once when it already is).
+pub fn download(account: String, conversation: String, interaction: String, file_id: String) -> Result<String> {
+    let path = download_path(&conversation, &file_id).context("libjami not started or a bad file id")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let p = path.to_string_lossy().into_owned();
+    if !path.is_file() && !joma_jami::download_file(&account, &conversation, &interaction, &file_id, &p)? {
+        bail!("libjami refused the download");
+    }
+    Ok(p)
+}
+
 /// Ask the name server for a Jami id's username; it comes as [`JomaEvent::NameFound`].
 pub fn lookup(account: String, uri: String) -> Result<()> {
     joma_jami::lookup_address(&account, &uri).map(|_| ())
@@ -309,6 +409,39 @@ mod tests {
         p.insert("application/x-joma-theme+json".into(), r#"{"name":"kanagawa"}"#.into());
         let e = event(Event::AccountMessage { account: "a".into(), from: "ring:me@dev".into(), payloads: p });
         assert!(matches!(e, Some(JomaEvent::AccountMessage { from, payloads, .. }) if from == "me" && payloads.len() == 1));
+    }
+
+    #[test]
+    fn files_and_their_transfers() {
+        let mut m = SwarmMessage { id: "m3".into(), kind: "application/data-transfer+json".into(), ..Default::default() };
+        m.body.insert("fileId".into(), "f1_abc.jpg".into());
+        m.body.insert("displayName".into(), "beach.jpg".into());
+        m.body.insert("totalSize".into(), "2048".into());
+        let Some(JomaEvent::Message { message, .. }) =
+            event(Event::MessageReceived { account: "a".into(), conversation: "c".into(), message: m.clone() })
+        else {
+            panic!("not a message")
+        };
+        let f = message.file.expect("a file");
+        assert_eq!((f.id.as_str(), f.name.as_str(), f.size), ("f1_abc.jpg", "beach.jpg", 2048));
+        // Not on this phone yet.
+        assert!(f.path.is_empty());
+
+        // A withdrawn file keeps its commit with an empty id.
+        m.body.insert("fileId".into(), String::new());
+        assert!(Message::of("a", "c", &m).file.is_none());
+
+        let state = |code| match event(Event::Transfer {
+            account: "a".into(),
+            conversation: "c".into(),
+            interaction: "m3".into(),
+            file: "f1_abc.jpg".into(),
+            code,
+        }) {
+            Some(JomaEvent::Transfer { state, .. }) => state,
+            _ => panic!("not a transfer"),
+        };
+        assert_eq!([state(5), state(6), state(8)], [TransferState::Going, TransferState::Done, TransferState::Failed]);
     }
 
     #[test]

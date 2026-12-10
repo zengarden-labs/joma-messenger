@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 844686894;
+  int get rustContentHash => 50325428;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -85,6 +85,13 @@ abstract class RustLibApi extends BaseApi {
 
   Future<List<Conversation>> crateApiJomaConversations({
     required String account,
+  });
+
+  Future<String> crateApiJomaDownload({
+    required String account,
+    required String conversation,
+    required String interaction,
+    required String fileId,
   });
 
   Stream<JomaEvent> crateApiJomaEvents();
@@ -112,6 +119,12 @@ abstract class RustLibApi extends BaseApi {
     required String account,
     required String conversation,
     required String text,
+  });
+
+  Future<void> crateApiJomaSendFile({
+    required String account,
+    required String conversation,
+    required String path,
   });
 
   Future<void> crateApiJomaStart({required AppPaths paths});
@@ -211,6 +224,44 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "conversations", argNames: ["account"]);
 
   @override
+  Future<String> crateApiJomaDownload({
+    required String account,
+    required String conversation,
+    required String interaction,
+    required String fileId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          sse_encode_String(conversation, serializer);
+          sse_encode_String(interaction, serializer);
+          sse_encode_String(fileId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 4,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiJomaDownloadConstMeta,
+        argValues: [account, conversation, interaction, fileId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaDownloadConstMeta => const TaskConstMeta(
+    debugName: "download",
+    argNames: ["account", "conversation", "interaction", "fileId"],
+  );
+
+  @override
   Stream<JomaEvent> crateApiJomaEvents() {
     final sink = RustStreamSink<JomaEvent>();
     unawaited(
@@ -222,7 +273,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
-              funcId: 4,
+              funcId: 5,
               port: port_,
             );
           },
@@ -258,7 +309,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -292,7 +343,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -320,7 +371,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -354,7 +405,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -390,7 +441,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 10,
             port: port_,
           );
         },
@@ -411,6 +462,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiJomaSendFile({
+    required String account,
+    required String conversation,
+    required String path,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(account, serializer);
+          sse_encode_String(conversation, serializer);
+          sse_encode_String(path, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 11,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiJomaSendFileConstMeta,
+        argValues: [account, conversation, path],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaSendFileConstMeta => const TaskConstMeta(
+    debugName: "send_file",
+    argNames: ["account", "conversation", "path"],
+  );
+
+  @override
   Future<void> crateApiJomaStart({required AppPaths paths}) {
     return handler.executeNormal(
       NormalTask(
@@ -420,7 +507,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 12,
             port: port_,
           );
         },
@@ -512,6 +599,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FileRef dco_decode_box_autoadd_file_ref(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_file_ref(raw);
+  }
+
+  @protected
   Message dco_decode_box_autoadd_message(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_message(raw);
@@ -528,6 +621,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       title: dco_decode_String(arr[1]),
       peers: dco_decode_list_String(arr[2]),
     );
+  }
+
+  @protected
+  FileRef dco_decode_file_ref(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return FileRef(
+      id: dco_decode_String(arr[0]),
+      name: dco_decode_String(arr[1]),
+      size: dco_decode_u_64(arr[2]),
+      path: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
+  int dco_decode_i_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
   }
 
   @protected
@@ -575,18 +688,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           message: dco_decode_box_autoadd_message(raw[3]),
         );
       case 7:
+        return JomaEvent_Updated(
+          account: dco_decode_String(raw[1]),
+          conversation: dco_decode_String(raw[2]),
+          message: dco_decode_box_autoadd_message(raw[3]),
+        );
+      case 8:
+        return JomaEvent_Transfer(
+          account: dco_decode_String(raw[1]),
+          conversation: dco_decode_String(raw[2]),
+          interaction: dco_decode_String(raw[3]),
+          file: dco_decode_String(raw[4]),
+          state: dco_decode_transfer_state(raw[5]),
+          path: dco_decode_String(raw[6]),
+        );
+      case 9:
         return JomaEvent_NameFound(
           account: dco_decode_String(raw[1]),
           address: dco_decode_String(raw[2]),
           name: dco_decode_String(raw[3]),
         );
-      case 8:
+      case 10:
         return JomaEvent_Profile(
           account: dco_decode_String(raw[1]),
           uri: dco_decode_String(raw[2]),
           name: dco_decode_String(raw[3]),
         );
-      case 9:
+      case 11:
         return JomaEvent_AccountMessage(
           account: dco_decode_String(raw[1]),
           from: dco_decode_String(raw[2]),
@@ -649,15 +777,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Message dco_decode_message(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return Message(
       id: dco_decode_String(arr[0]),
       kind: dco_decode_String(arr[1]),
       author: dco_decode_String(arr[2]),
       text: dco_decode_String(arr[3]),
       timestamp: dco_decode_i_64(arr[4]),
+      file: dco_decode_opt_box_autoadd_file_ref(arr[5]),
     );
+  }
+
+  @protected
+  FileRef? dco_decode_opt_box_autoadd_file_ref(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_file_ref(raw);
   }
 
   @protected
@@ -683,9 +818,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TransferState dco_decode_transfer_state(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return TransferState.values[raw as int];
+  }
+
+  @protected
   int dco_decode_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeU64(raw);
   }
 
   @protected
@@ -776,6 +923,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  FileRef sse_decode_box_autoadd_file_ref(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_file_ref(deserializer));
+  }
+
+  @protected
   Message sse_decode_box_autoadd_message(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_message(deserializer));
@@ -788,6 +941,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_title = sse_decode_String(deserializer);
     var var_peers = sse_decode_list_String(deserializer);
     return Conversation(id: var_id, title: var_title, peers: var_peers);
+  }
+
+  @protected
+  FileRef sse_decode_file_ref(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_String(deserializer);
+    var var_name = sse_decode_String(deserializer);
+    var var_size = sse_decode_u_64(deserializer);
+    var var_path = sse_decode_String(deserializer);
+    return FileRef(id: var_id, name: var_name, size: var_size, path: var_path);
+  }
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getInt32();
   }
 
   @protected
@@ -849,6 +1018,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         );
       case 7:
         var var_account = sse_decode_String(deserializer);
+        var var_conversation = sse_decode_String(deserializer);
+        var var_message = sse_decode_box_autoadd_message(deserializer);
+        return JomaEvent_Updated(
+          account: var_account,
+          conversation: var_conversation,
+          message: var_message,
+        );
+      case 8:
+        var var_account = sse_decode_String(deserializer);
+        var var_conversation = sse_decode_String(deserializer);
+        var var_interaction = sse_decode_String(deserializer);
+        var var_file = sse_decode_String(deserializer);
+        var var_state = sse_decode_transfer_state(deserializer);
+        var var_path = sse_decode_String(deserializer);
+        return JomaEvent_Transfer(
+          account: var_account,
+          conversation: var_conversation,
+          interaction: var_interaction,
+          file: var_file,
+          state: var_state,
+          path: var_path,
+        );
+      case 9:
+        var var_account = sse_decode_String(deserializer);
         var var_address = sse_decode_String(deserializer);
         var var_name = sse_decode_String(deserializer);
         return JomaEvent_NameFound(
@@ -856,7 +1049,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           address: var_address,
           name: var_name,
         );
-      case 8:
+      case 10:
         var var_account = sse_decode_String(deserializer);
         var var_uri = sse_decode_String(deserializer);
         var var_name = sse_decode_String(deserializer);
@@ -865,7 +1058,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           uri: var_uri,
           name: var_name,
         );
-      case 9:
+      case 11:
         var var_account = sse_decode_String(deserializer);
         var var_from = sse_decode_String(deserializer);
         var var_payloads = sse_decode_Map_String_String_None(deserializer);
@@ -977,13 +1170,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_author = sse_decode_String(deserializer);
     var var_text = sse_decode_String(deserializer);
     var var_timestamp = sse_decode_i_64(deserializer);
+    var var_file = sse_decode_opt_box_autoadd_file_ref(deserializer);
     return Message(
       id: var_id,
       kind: var_kind,
       author: var_author,
       text: var_text,
       timestamp: var_timestamp,
+      file: var_file,
     );
+  }
+
+  @protected
+  FileRef? sse_decode_opt_box_autoadd_file_ref(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_file_ref(deserializer));
+    } else {
+      return null;
+    }
   }
 
   @protected
@@ -1005,9 +1211,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  TransferState sse_decode_transfer_state(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return TransferState.values[inner];
+  }
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint32();
+  }
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getBigUint64();
   }
 
   @protected
@@ -1019,12 +1238,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_decode_unit(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getInt32();
   }
 
   @protected
@@ -1112,6 +1325,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_file_ref(FileRef self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_file_ref(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_message(Message self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_message(self, serializer);
@@ -1123,6 +1342,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.title, serializer);
     sse_encode_list_String(self.peers, serializer);
+  }
+
+  @protected
+  void sse_encode_file_ref(FileRef self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.id, serializer);
+    sse_encode_String(self.name, serializer);
+    sse_encode_u_64(self.size, serializer);
+    sse_encode_String(self.path, serializer);
+  }
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putInt32(self);
   }
 
   @protected
@@ -1180,12 +1414,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(account, serializer);
         sse_encode_String(conversation, serializer);
         sse_encode_box_autoadd_message(message, serializer);
+      case JomaEvent_Updated(
+        account: final account,
+        conversation: final conversation,
+        message: final message,
+      ):
+        sse_encode_i_32(7, serializer);
+        sse_encode_String(account, serializer);
+        sse_encode_String(conversation, serializer);
+        sse_encode_box_autoadd_message(message, serializer);
+      case JomaEvent_Transfer(
+        account: final account,
+        conversation: final conversation,
+        interaction: final interaction,
+        file: final file,
+        state: final state,
+        path: final path,
+      ):
+        sse_encode_i_32(8, serializer);
+        sse_encode_String(account, serializer);
+        sse_encode_String(conversation, serializer);
+        sse_encode_String(interaction, serializer);
+        sse_encode_String(file, serializer);
+        sse_encode_transfer_state(state, serializer);
+        sse_encode_String(path, serializer);
       case JomaEvent_NameFound(
         account: final account,
         address: final address,
         name: final name,
       ):
-        sse_encode_i_32(7, serializer);
+        sse_encode_i_32(9, serializer);
         sse_encode_String(account, serializer);
         sse_encode_String(address, serializer);
         sse_encode_String(name, serializer);
@@ -1194,7 +1452,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         uri: final uri,
         name: final name,
       ):
-        sse_encode_i_32(8, serializer);
+        sse_encode_i_32(10, serializer);
         sse_encode_String(account, serializer);
         sse_encode_String(uri, serializer);
         sse_encode_String(name, serializer);
@@ -1203,7 +1461,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         from: final from,
         payloads: final payloads,
       ):
-        sse_encode_i_32(9, serializer);
+        sse_encode_i_32(11, serializer);
         sse_encode_String(account, serializer);
         sse_encode_String(from, serializer);
         sse_encode_Map_String_String_None(payloads, serializer);
@@ -1303,6 +1561,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.author, serializer);
     sse_encode_String(self.text, serializer);
     sse_encode_i_64(self.timestamp, serializer);
+    sse_encode_opt_box_autoadd_file_ref(self.file, serializer);
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_file_ref(
+    FileRef? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_file_ref(self, serializer);
+    }
   }
 
   @protected
@@ -1323,9 +1595,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_transfer_state(TransferState self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint32(self);
+  }
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putBigUint64(self);
   }
 
   @protected
@@ -1337,12 +1621,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_unit(void self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-  }
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putInt32(self);
   }
 
   @protected

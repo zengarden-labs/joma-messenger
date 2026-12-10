@@ -40,7 +40,7 @@ class ChatsScreen extends StatelessWidget {
                 return ListTile(
                   leading: Initial(title, model: model),
                   title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: last == null ? null : Text(last.text, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: last == null ? null : Text(preview(last), maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: last == null ? null : Text(when(last.timestamp)),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => ConversationScreen(model: model, chat: c))),

@@ -48,10 +48,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AppPaths dco_decode_box_autoadd_app_paths(dynamic raw);
 
   @protected
+  FileRef dco_decode_box_autoadd_file_ref(dynamic raw);
+
+  @protected
   Message dco_decode_box_autoadd_message(dynamic raw);
 
   @protected
   Conversation dco_decode_conversation(dynamic raw);
+
+  @protected
+  FileRef dco_decode_file_ref(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
 
   @protected
   PlatformInt64 dco_decode_i_64(dynamic raw);
@@ -87,13 +96,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Message dco_decode_message(dynamic raw);
 
   @protected
+  FileRef? dco_decode_opt_box_autoadd_file_ref(dynamic raw);
+
+  @protected
   PeerName dco_decode_peer_name(dynamic raw);
 
   @protected
   (String, String) dco_decode_record_string_string(dynamic raw);
 
   @protected
+  TransferState dco_decode_transfer_state(dynamic raw);
+
+  @protected
   int dco_decode_u_32(dynamic raw);
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
@@ -130,10 +148,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AppPaths sse_decode_box_autoadd_app_paths(SseDeserializer deserializer);
 
   @protected
+  FileRef sse_decode_box_autoadd_file_ref(SseDeserializer deserializer);
+
+  @protected
   Message sse_decode_box_autoadd_message(SseDeserializer deserializer);
 
   @protected
   Conversation sse_decode_conversation(SseDeserializer deserializer);
+
+  @protected
+  FileRef sse_decode_file_ref(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
@@ -171,6 +198,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Message sse_decode_message(SseDeserializer deserializer);
 
   @protected
+  FileRef? sse_decode_opt_box_autoadd_file_ref(SseDeserializer deserializer);
+
+  @protected
   PeerName sse_decode_peer_name(SseDeserializer deserializer);
 
   @protected
@@ -179,16 +209,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  TransferState sse_decode_transfer_state(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer);
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
 
   @protected
   void sse_decode_unit(SseDeserializer deserializer);
-
-  @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
@@ -230,10 +263,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_file_ref(FileRef self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_message(Message self, SseSerializer serializer);
 
   @protected
   void sse_encode_conversation(Conversation self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_file_ref(FileRef self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
@@ -278,6 +320,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_message(Message self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_file_ref(
+    FileRef? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_peer_name(PeerName self, SseSerializer serializer);
 
   @protected
@@ -287,16 +335,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_transfer_state(TransferState self, SseSerializer serializer);
+
+  @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
