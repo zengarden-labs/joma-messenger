@@ -390,6 +390,23 @@ pub fn send_file(account: String, conversation: String, path: String) -> Result<
     joma_jami::send_file(&account, &conversation, &path)
 }
 
+/// A photo as it goes: its pixels turned the way its EXIF orientation says (the desktop
+/// does not read that tag; iOS's picker keeps it on the JPEG it writes), at most
+/// `max_side` pixels on its longer side, as a JPEG without the tag. Written to `dst`.
+pub fn upright_photo(src: String, dst: String, max_side: u32) -> Result<()> {
+    use image::ImageDecoder;
+    let mut decoder = image::ImageReader::open(&src)?.with_guessed_format()?.into_decoder()?;
+    let orientation = decoder.orientation()?;
+    let mut img = image::DynamicImage::from_decoder(decoder)?;
+    img.apply_orientation(orientation);
+    if img.width().max(img.height()) > max_side {
+        img = img.resize(max_side, max_side, image::imageops::FilterType::Lanczos3);
+    }
+    let out = std::io::BufWriter::new(std::fs::File::create(&dst)?);
+    img.to_rgb8().write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(out, 88))?;
+    Ok(())
+}
+
 /// Fetch a received file into the app's downloads ([`download_path`]); returns the path
 /// it will be at once [`JomaEvent::Transfer`] says `Done` (at once when it already is).
 pub fn download(account: String, conversation: String, interaction: String, file_id: String) -> Result<String> {
@@ -513,6 +530,36 @@ mod tests {
             _ => panic!("not a transfer"),
         };
         assert_eq!([state(5), state(6), state(8)], [TransferState::Going, TransferState::Done, TransferState::Failed]);
+    }
+
+    #[test]
+    fn a_photo_goes_upright() {
+        // A 4×2 JPEG tagged "rotate 90° clockwise" (EXIF orientation 6).
+        let dir = std::env::temp_dir().join(format!("joma-upright-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut jpeg = Vec::new();
+        image::DynamicImage::new_rgb8(4, 2)
+            .write_to(&mut std::io::Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)
+            .unwrap();
+        // APP1 Exif segment after SOI: big-endian TIFF, one IFD entry 0x0112 = 6.
+        let tiff: &[u8] = &[
+            b'M', b'M', 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0,
+        ];
+        let mut app1 = b"Exif\0\0".to_vec();
+        app1.extend_from_slice(tiff);
+        let len = (app1.len() + 2) as u16;
+        let mut tagged = vec![0xFF, 0xD8, 0xFF, 0xE1];
+        tagged.extend_from_slice(&len.to_be_bytes());
+        tagged.extend_from_slice(&app1);
+        tagged.extend_from_slice(&jpeg[2..]);
+        let (src, dst) = (dir.join("in.jpg"), dir.join("out.jpg"));
+        std::fs::write(&src, tagged).unwrap();
+        upright_photo(src.display().to_string(), dst.display().to_string(), 2560).unwrap();
+        let out = image::open(&dst).unwrap();
+        assert_eq!((out.width(), out.height()), (2, 4));
+        upright_photo(src.display().to_string(), dst.display().to_string(), 2).unwrap();
+        assert_eq!(image::open(&dst).unwrap().height(), 2);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

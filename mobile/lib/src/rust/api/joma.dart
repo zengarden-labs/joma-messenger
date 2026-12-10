@@ -93,6 +93,19 @@ Future<void> sendFile({
   path: path,
 );
 
+/// A photo as it goes: its pixels turned the way its EXIF orientation says (the desktop
+/// does not read that tag; iOS's picker keeps it on the JPEG it writes), at most
+/// `max_side` pixels on its longer side, as a JPEG without the tag. Written to `dst`.
+Future<void> uprightPhoto({
+  required String src,
+  required String dst,
+  required int maxSide,
+}) => RustLib.instance.api.crateApiJomaUprightPhoto(
+  src: src,
+  dst: dst,
+  maxSide: maxSide,
+);
+
 /// Fetch a received file into the app's downloads ([`download_path`]); returns the path
 /// it will be at once [`JomaEvent::Transfer`] says `Done` (at once when it already is).
 Future<String> download({

@@ -670,6 +670,7 @@ and **Decline**; an accepted one becomes a chat.
   tap one for the whole picture (pinch to zoom, share or save); other files show name and
   size, come on a tap, and a second tap opens them in another app or saves them. **+**
   beside the message box sends a photo from the library, one from the camera, or files.
+  Photos go upright, so the desktop shows them the right way up.
 
 ## Log
 - 0.6.0.dev8 (2026-12-08): a channel's recipe opens only from **edit channel** (with

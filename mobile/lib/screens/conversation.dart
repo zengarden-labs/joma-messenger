@@ -69,17 +69,17 @@ class _ConversationScreenState extends State<ConversationScreen> {
           if (f.path != null) picked.add((f.path!, f.name));
         }
       } else {
-        // JPEG at a size a phone shows well (iOS would otherwise send HEIC).
+        // A size set makes iOS's picker write a JPEG (else HEIC, which the desktop cannot
+        // show); turned upright and compressed once, in Rust.
         final x = await ImagePicker().pickImage(
           source: how == 'camera' ? ImageSource.camera : ImageSource.gallery,
-          maxWidth: 2560,
-          maxHeight: 2560,
-          imageQuality: 85,
+          maxWidth: 4096,
+          maxHeight: 4096,
         );
-        if (x != null) picked.add((x.path, _photoName(x.name)));
+        if (x != null) picked.add((x.path, _photoName('photo.jpg')));
       }
       for (final (path, name) in picked) {
-        await widget.model.sendFile(widget.chat, path, name);
+        await widget.model.sendFile(widget.chat, path, name, photo: how != 'file');
       }
     } catch (e) {
       _say('Not sent: $e');

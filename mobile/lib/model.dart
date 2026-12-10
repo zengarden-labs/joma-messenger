@@ -351,14 +351,21 @@ class JomaModel extends ChangeNotifier {
 
   /// Send a file under the name the other side sees. libjami links the file it sends, so
   /// the copy stays in the app's `outgoing` folder.
-  Future<void> sendFile(Chat c, String source, String name) async {
+  /// A photo (`photo`) goes upright, as a JPEG at most 2560 px: the desktop does not read
+  /// the EXIF orientation iOS's picker leaves on it.
+  Future<void> sendFile(Chat c, String source, String name, {bool photo = false}) async {
     final a = account, support = _support;
     if (a == null || support == null) return;
     final dir = Directory('${support.path}/outgoing/${DateTime.now().microsecondsSinceEpoch}');
     await dir.create(recursive: true);
     final safe = name.replaceAll(RegExp(r'[/\\:]'), '_');
-    final copy = await File(source).copy('${dir.path}/${safe.isEmpty ? 'file' : safe}');
-    await joma.sendFile(account: a.id, conversation: c.id, path: copy.path);
+    final path = '${dir.path}/${safe.isEmpty ? 'file' : safe}';
+    if (photo) {
+      await joma.uprightPhoto(src: source, dst: path, maxSide: 2560);
+    } else {
+      await File(source).copy(path);
+    }
+    await joma.sendFile(account: a.id, conversation: c.id, path: path);
   }
 
   @override

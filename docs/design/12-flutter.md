@@ -83,7 +83,10 @@ Downloads go to `<files>/downloads/<conversation>/<file id>`, a place under the 
 folder that the app finds on its own: on iOS the folder's absolute path changes with
 each install, so libjami's links in `conversation_data` go stale. A sent file is first
 copied to `<support>/outgoing/<time>/<name>` (libjami links the file it sends; the name
-is what the other side sees, `IMG_<date>_<time>.jpg` for a photo, JPEG at most 2560 px).
+is what the other side sees, `IMG_<date>_<time>.jpg` for a photo). A photo goes upright:
+`upright_photo` (the `image` crate) turns its pixels as its EXIF orientation says and
+writes a JPEG (at most 2560 px, quality 88) without the tag, since the desktop does not
+read it and iOS's picker keeps it.
 
 **Names** come from libjami's stored vCards (`<account>/profiles/<base64 uri>.vcf`) and
 `ProfileReceived`, then the name server: asked from Dart (`GET

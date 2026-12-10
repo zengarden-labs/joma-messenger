@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1496651913;
+  int get rustContentHash => 1561532602;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -140,6 +140,12 @@ abstract class RustLibApi extends BaseApi {
   });
 
   Future<void> crateApiJomaStart({required AppPaths paths});
+
+  Future<void> crateApiJomaUprightPhoto({
+    required String src,
+    required String dst,
+    required int maxSide,
+  });
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -632,6 +638,42 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiJomaStartConstMeta =>
       const TaskConstMeta(debugName: "start", argNames: ["paths"]);
+
+  @override
+  Future<void> crateApiJomaUprightPhoto({
+    required String src,
+    required String dst,
+    required int maxSide,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(src, serializer);
+          sse_encode_String(dst, serializer);
+          sse_encode_u_32(maxSide, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiJomaUprightPhotoConstMeta,
+        argValues: [src, dst, maxSide],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaUprightPhotoConstMeta => const TaskConstMeta(
+    debugName: "upright_photo",
+    argNames: ["src", "dst", "maxSide"],
+  );
 
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {
