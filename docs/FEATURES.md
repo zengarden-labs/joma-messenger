@@ -671,6 +671,12 @@ and **Decline**; an accepted one becomes a chat.
   size, come on a tap, and a second tap opens them in another app or saves them. **+**
   beside the message box sends a photo from the library, one from the camera, or files.
   Photos go upright, so the desktop shows them the right way up.
+- **Voice messages** play in the chat: a round play button, the level bars (tap or drag
+  along them to move), the time, and the desktop's transcript under it ("more" for long
+  ones); they come by themselves, one plays at a time, also with the phone on silent.
+  With the message box empty the **microphone** records one (the time and level show;
+  the arrow sends it, the bin drops it); it goes as .m4a, which the desktop plays and
+  transcribes.
 
 ## Log
 - 0.6.0.dev9 (2026-12-10): a picture in a chat shows as a picture: a box saying

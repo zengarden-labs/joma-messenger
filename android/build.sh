@@ -130,7 +130,10 @@ libs() {
         "$strip" -S -o "$OUT/jami/lib/$(basename "$f")" "$f" 2>/dev/null || cp "$f" "$OUT/jami/lib/"
     done
     cp "$WORK"/daemon/src/jami/*.h "$OUT/jami/include/jami/"
-    cp -r "$contrib/include/json" "$contrib/include/libavutil" "$OUT/jami/include/"
+    # FFmpeg's headers too: joma-jami's audio.cpp decodes voice messages with them.
+    for h in json libavutil libavcodec libavformat libswresample; do
+        cp -r "$contrib/include/$h" "$OUT/jami/include/"
+    done
     echo "$OUT/jami"
 }
 

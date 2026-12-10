@@ -26,6 +26,8 @@ pub struct Message {
     pub timestamp: i64,
     /// The file a `application/data-transfer+json` message carries (none once withdrawn).
     pub file: Option<FileRef>,
+    /// The message this one answers (the desktop's transcript answers its voice message).
+    pub reply_to: String,
 }
 
 pub struct FileRef {
@@ -55,6 +57,7 @@ impl Message {
             text: m.text().into(),
             timestamp: m.timestamp(),
             file,
+            reply_to: m.body.get("reply-to").cloned().unwrap_or_default(),
         }
     }
 }
@@ -175,6 +178,8 @@ impl TransferState {
 static EVENTS: Mutex<Option<StreamSink<JomaEvent>>> = Mutex::new(None);
 /// libjami's "files" folder, where each account keeps its peers' vCards.
 static FILES: OnceLock<String> = OnceLock::new();
+/// libjami's cache folder; decoded voice messages go in its `voice` folder.
+static CACHE: OnceLock<String> = OnceLock::new();
 
 /// `ring:<id>@<device>` → `<id>`.
 fn bare(uri: &str) -> &str {
@@ -207,6 +212,7 @@ pub fn start(paths: AppPaths) -> Result<()> {
         std::fs::create_dir_all(d).with_context(|| format!("cannot make {d}"))?;
     }
     let _ = FILES.set(paths.files.clone());
+    let _ = CACHE.set(paths.cache.clone());
     #[cfg(any(target_os = "android", target_os = "ios"))]
     joma_jami::set_app_paths(&paths.files, &paths.config, &paths.cache, &paths.device)?;
     // No local media yet: calls come with the native plugins (D-29, question 3).
@@ -407,6 +413,66 @@ pub fn upright_photo(src: String, dst: String, max_side: u32) -> Result<()> {
     Ok(())
 }
 
+/// A voice message ready to play: a 16-bit .wav both phones play, its length and its
+/// level bars (the loudest sample of each slice, the loudest slice 1).
+pub struct Sound {
+    pub wav: String,
+    pub millis: i64,
+    pub bars: Vec<f32>,
+}
+
+/// How many bars a voice message shows.
+const BARS: usize = 36;
+
+/// Decode a voice message once (into `<cache>/voice/<file id>.wav`) with libjami's
+/// FFmpeg: iOS plays no Ogg Opus, which the desktop sends.
+pub fn voice(path: String, file_id: String) -> Result<Sound> {
+    let name = std::path::Path::new(&file_id).file_stem().context("a bad file id")?.to_string_lossy().into_owned();
+    let dir = std::path::Path::new(CACHE.get().context("libjami not started")?).join("voice");
+    let wav = dir.join(format!("{name}.wav"));
+    if !wav.is_file() {
+        std::fs::create_dir_all(&dir)?;
+        let part = dir.join(format!("{name}.part.wav"));
+        decode(&path, &part.to_string_lossy())?;
+        std::fs::rename(&part, &wav)?;
+    }
+    sound(&wav)
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn decode(input: &str, output: &str) -> Result<()> {
+    joma_jami::audio_to_wav(input, output)
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn decode(_: &str, _: &str) -> Result<()> {
+    bail!("voice messages are decoded on the phones only")
+}
+
+/// Length and bars of a .wav from `audio.cpp` (a 44-byte header, then 16-bit PCM).
+fn sound(wav: &std::path::Path) -> Result<Sound> {
+    let data = std::fs::read(wav)?;
+    if data.len() < 44 || &data[..4] != b"RIFF" || &data[36..40] != b"data" {
+        bail!("not a wav from audio.cpp");
+    }
+    let channels = u16::from_le_bytes([data[22], data[23]]).max(1) as usize;
+    let rate = u32::from_le_bytes([data[24], data[25], data[26], data[27]]).max(1) as i64;
+    let samples: Vec<i16> = data[44..].chunks_exact(2).map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+    let frames = samples.len() / channels;
+    let per = (frames / BARS).max(1);
+    let mut bars: Vec<f32> = (0..BARS)
+        .map(|i| {
+            let (from, to) = (i * per * channels, ((i + 1) * per * channels).min(samples.len()));
+            samples.get(from..to).map_or(0, |s| s.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0)) as f32
+        })
+        .collect();
+    let top = bars.iter().cloned().fold(0., f32::max);
+    for b in &mut bars {
+        *b = if top > 0. { (*b / top).max(0.08) } else { 0.3 };
+    }
+    Ok(Sound { wav: wav.to_string_lossy().into_owned(), millis: frames as i64 * 1000 / rate, bars })
+}
+
 /// Fetch a received file into the app's downloads ([`download_path`]); returns the path
 /// it will be at once [`JomaEvent::Transfer`] says `Done` (at once when it already is).
 pub fn download(account: String, conversation: String, interaction: String, file_id: String) -> Result<String> {
@@ -560,6 +626,36 @@ mod tests {
         upright_photo(src.display().to_string(), dst.display().to_string(), 2).unwrap();
         assert_eq!(image::open(&dst).unwrap().height(), 2);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_wavs_length_and_bars() {
+        // One second of mono 8 kHz: silence, then a loud half.
+        let rate = 8000u32;
+        let pcm: Vec<i16> = (0..rate).map(|i| if i < rate / 2 { 0 } else { 20000 }).collect();
+        let bytes = (pcm.len() * 2) as u32;
+        let mut wav = b"RIFF".to_vec();
+        wav.extend((36 + bytes).to_le_bytes());
+        wav.extend(b"WAVEfmt ");
+        wav.extend(16u32.to_le_bytes());
+        wav.extend(1u16.to_le_bytes());
+        wav.extend(1u16.to_le_bytes());
+        wav.extend(rate.to_le_bytes());
+        wav.extend((rate * 2).to_le_bytes());
+        wav.extend(2u16.to_le_bytes());
+        wav.extend(16u16.to_le_bytes());
+        wav.extend(b"data");
+        wav.extend(bytes.to_le_bytes());
+        for s in &pcm {
+            wav.extend(s.to_le_bytes());
+        }
+        let path = std::env::temp_dir().join(format!("joma-wav-{}.wav", std::process::id()));
+        std::fs::write(&path, wav).unwrap();
+        let s = sound(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(s.millis, 1000);
+        assert_eq!(s.bars.len(), BARS);
+        assert_eq!((s.bars[0], s.bars[BARS - 1]), (0.08, 1.0));
     }
 
     #[test]

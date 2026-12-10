@@ -1,6 +1,7 @@
 fn main() {
     println!("cargo:rerun-if-changed=shim/jami_shim.cpp");
     println!("cargo:rerun-if-changed=shim/mobile.cpp");
+    println!("cargo:rerun-if-changed=shim/audio.cpp");
     println!("cargo:rerun-if-env-changed=JOMA_JAMI_STATIC");
     let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let mobile = os == "android" || os == "ios";
@@ -43,6 +44,7 @@ fn static_jami(dir: &str, os: &str) {
         .std("c++20")
         .file("shim/jami_shim.cpp")
         .file("shim/mobile.cpp")
+        .file("shim/audio.cpp")
         .include(format!("{dir}/include/jami"))
         .include(format!("{dir}/include"))
         // The phones' libjami is newer than Arch's: exposed services are "shared" there.

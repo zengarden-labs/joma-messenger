@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'src/rust/api/joma.dart' as joma;
 import 'theme/palette.dart';
+import 'voice.dart';
 
 class Chat {
   Chat(this.id, this.title, this.peers);
@@ -21,17 +22,45 @@ class Chat {
 
   joma.Message? get last {
     for (final m in messages.reversed) {
-      if (shown(m)) return m;
+      if (shown(m) && !isTranscript(m)) return m;
+    }
+    return null;
+  }
+
+  /// What the conversation shows: texts and files, without the transcripts (shown under
+  /// their voice message).
+  List<joma.Message> get visible => messages.where((m) => shown(m) && !isTranscript(m)).toList();
+
+  /// The desktop's transcript of a voice or video message: a reply starting with "📝 "
+  /// (crates/joma: media::MARK) to a message with a file.
+  bool isTranscript(joma.Message m) {
+    if (m.kind != 'text/plain' || !m.text.startsWith(transcriptMark) || m.replyTo.isEmpty) return false;
+    return messages.any((x) => x.id == m.replyTo && x.file != null);
+  }
+
+  String? transcriptOf(joma.Message m) {
+    for (final x in messages.reversed) {
+      if (x.replyTo == m.id && x.kind == 'text/plain' && x.text.startsWith(transcriptMark)) {
+        return x.text.substring(transcriptMark.length);
+      }
     }
     return null;
   }
 }
 
+const transcriptMark = '📝 ';
+
 /// The messages the screens show: texts and files.
 bool shown(joma.Message m) => m.kind == 'text/plain' || m.file != null;
 
 /// A message in one line (the chat list).
-String preview(joma.Message m) => m.file != null ? 'file · ${m.file!.name}' : m.text;
+String preview(joma.Message m) {
+  final f = m.file;
+  if (f == null) return m.text;
+  if (isVoice(f.name)) return 'voice message';
+  if (isImage(f.name)) return 'photo';
+  return 'file · ${f.name}';
+}
 
 const _images = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif', 'bmp'};
 
@@ -45,6 +74,10 @@ const autoDownload = 50 * 1024 * 1024;
 enum FileState { remote, going, done, failed }
 
 class JomaModel extends ChangeNotifier {
+  JomaModel() {
+    recording.stopPlayback = voice.stop;
+  }
+
   List<joma.Account> accounts = [];
   final Map<String, Chat> chats = {};
   final Map<String, String> names = {};
@@ -340,10 +373,14 @@ class JomaModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// An image small enough is fetched as soon as it is shown.
+  /// Playing and recording voice messages.
+  final voice = Voice();
+  final recording = Recording();
+
+  /// A picture or a voice message small enough is fetched as soon as it is shown.
   void showing(Chat c, joma.Message m) {
     final f = m.file;
-    if (f == null || !isImage(f.name) || f.size.toInt() > autoDownload) return;
+    if (f == null || !(isImage(f.name) || isVoice(f.name)) || f.size.toInt() > autoDownload) return;
     if (stateOf(f) != FileState.remote) return;
     // Not during a build.
     scheduleMicrotask(() => download(c, m));
@@ -370,6 +407,8 @@ class JomaModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    voice.dispose();
+    recording.dispose();
     _events?.cancel();
     super.dispose();
   }

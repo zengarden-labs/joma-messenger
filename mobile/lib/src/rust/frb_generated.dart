@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1561532602;
+  int get rustContentHash => -972043714;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -145,6 +145,11 @@ abstract class RustLibApi extends BaseApi {
     required String src,
     required String dst,
     required int maxSide,
+  });
+
+  Future<Sound> crateApiJomaVoice({
+    required String path,
+    required String fileId,
   });
 }
 
@@ -675,6 +680,38 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     argNames: ["src", "dst", "maxSide"],
   );
 
+  @override
+  Future<Sound> crateApiJomaVoice({
+    required String path,
+    required String fileId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_String(fileId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_sound,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiJomaVoiceConstMeta,
+        argValues: [path, fileId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaVoiceConstMeta =>
+      const TaskConstMeta(debugName: "voice", argNames: ["path", "fileId"]);
+
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -777,6 +814,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       title: dco_decode_String(arr[1]),
       peers: dco_decode_list_String(arr[2]),
     );
+  }
+
+  @protected
+  double dco_decode_f_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
   }
 
   @protected
@@ -915,6 +958,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Float32List dco_decode_list_prim_f_32_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as Float32List;
+  }
+
+  @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as List<int>;
@@ -942,8 +991,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Message dco_decode_message(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6)
-      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return Message(
       id: dco_decode_String(arr[0]),
       kind: dco_decode_String(arr[1]),
@@ -951,6 +1000,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       text: dco_decode_String(arr[3]),
       timestamp: dco_decode_i_64(arr[4]),
       file: dco_decode_opt_box_autoadd_file_ref(arr[5]),
+      replyTo: dco_decode_String(arr[6]),
     );
   }
 
@@ -994,6 +1044,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       received: dco_decode_i_64(arr[2]),
       group: dco_decode_bool(arr[3]),
       title: dco_decode_String(arr[4]),
+    );
+  }
+
+  @protected
+  Sound dco_decode_sound(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return Sound(
+      wav: dco_decode_String(arr[0]),
+      millis: dco_decode_i_64(arr[1]),
+      bars: dco_decode_list_prim_f_32_strict(arr[2]),
     );
   }
 
@@ -1127,6 +1190,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_title = sse_decode_String(deserializer);
     var var_peers = sse_decode_list_String(deserializer);
     return Conversation(id: var_id, title: var_title, peers: var_peers);
+  }
+
+  @protected
+  double sse_decode_f_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat32();
   }
 
   @protected
@@ -1327,6 +1396,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Float32List sse_decode_list_prim_f_32_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getFloat32List(len_);
+  }
+
+  @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -1375,6 +1451,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_text = sse_decode_String(deserializer);
     var var_timestamp = sse_decode_i_64(deserializer);
     var var_file = sse_decode_opt_box_autoadd_file_ref(deserializer);
+    var var_replyTo = sse_decode_String(deserializer);
     return Message(
       id: var_id,
       kind: var_kind,
@@ -1382,6 +1459,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       text: var_text,
       timestamp: var_timestamp,
       file: var_file,
+      replyTo: var_replyTo,
     );
   }
 
@@ -1429,6 +1507,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       group: var_group,
       title: var_title,
     );
+  }
+
+  @protected
+  Sound sse_decode_sound(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_wav = sse_decode_String(deserializer);
+    var var_millis = sse_decode_i_64(deserializer);
+    var var_bars = sse_decode_list_prim_f_32_strict(deserializer);
+    return Sound(wav: var_wav, millis: var_millis, bars: var_bars);
   }
 
   @protected
@@ -1563,6 +1650,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.title, serializer);
     sse_encode_list_String(self.peers, serializer);
+  }
+
+  @protected
+  void sse_encode_f_32(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat32(self);
   }
 
   @protected
@@ -1747,6 +1840,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_prim_f_32_strict(
+    Float32List self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putFloat32List(self);
+  }
+
+  @protected
   void sse_encode_list_prim_u_8_loose(
     List<int> self,
     SseSerializer serializer,
@@ -1798,6 +1901,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.text, serializer);
     sse_encode_i_64(self.timestamp, serializer);
     sse_encode_opt_box_autoadd_file_ref(self.file, serializer);
+    sse_encode_String(self.replyTo, serializer);
   }
 
   @protected
@@ -1838,6 +1942,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_64(self.received, serializer);
     sse_encode_bool(self.group, serializer);
     sse_encode_String(self.title, serializer);
+  }
+
+  @protected
+  void sse_encode_sound(Sound self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.wav, serializer);
+    sse_encode_i_64(self.millis, serializer);
+    sse_encode_list_prim_f_32_strict(self.bars, serializer);
   }
 
   @protected

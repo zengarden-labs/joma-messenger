@@ -88,6 +88,16 @@ is what the other side sees, `IMG_<date>_<time>.jpg` for a photo). A photo goes 
 writes a JPEG (at most 2560 px, quality 88) without the tag, since the desktop does not
 read it and iOS's picker keeps it.
 
+**Voice messages** (`lib/voice.dart`, `voice()` in Rust): a file named like audio
+(`ogg opus oga m4a mp3 wav flac aac`) plays in the chat. Rust decodes it once with
+libjami's FFmpeg (`crates/joma-jami/shim/audio.cpp`, from the SwiftUI app; iOS plays no
+Ogg Opus) into `<cache>/voice/<id>.wav` and gives its length and 36 level bars;
+`audioplayers` plays the .wav, one at a time, with the iOS session in `playback` (sound
+with the ringer on silent). `record` records AAC .m4a, mono, 64 kbit/s, named
+`audio_YYYYMMDD_HHMMSS.m4a` like Jami for Android. The desktop's transcript, a reply
+starting with "📝 ", shows under its voice message and not on its own. Android's libjami
+bundle carries FFmpeg's headers for this (`android/build.sh libs`).
+
 **Names** come from libjami's stored vCards (`<account>/profiles/<base64 uri>.vcf`) and
 `ProfileReceived`, then the name server: asked from Dart (`GET
 https://ns.jami.net/addr/<id>`), not through libjami: there every `lookupAddress` ended in

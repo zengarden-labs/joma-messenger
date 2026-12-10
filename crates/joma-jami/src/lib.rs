@@ -63,6 +63,20 @@ extern "C" fn on_signal(json: *const c_char, _user: *mut c_void) {
 #[cfg(any(target_os = "android", target_os = "ios"))]
 extern "C" {
     fn joma_mobile_paths(files: *const c_char, config: *const c_char, cache: *const c_char, device: *const c_char);
+    fn joma_audio_to_wav(input: *const c_char, output: *const c_char) -> std::os::raw::c_int;
+}
+
+/// Decode a voice message (Ogg Opus, AAC, MP3, …) into a 16-bit PCM .wav with libjami's
+/// FFmpeg (shim/audio.cpp).
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn audio_to_wav(input: &str, output: &str) -> Result<()> {
+    let c = |s: &str| CString::new(s).map_err(|_| anyhow!("a path holds a NUL byte"));
+    let (i, o) = (c(input)?, c(output)?);
+    // SAFETY: two NUL-terminated strings, only read.
+    match unsafe { joma_audio_to_wav(i.as_ptr(), o.as_ptr()) } {
+        0 => Ok(()),
+        n => Err(anyhow!("could not decode {input} (step {n})")),
+    }
 }
 
 /// On a phone libjami asks the app for its folders and the device's name: answer with

@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import '../model.dart';
 import '../src/rust/api/joma.dart' as joma;
 import '../theme/palette.dart';
+import '../voice.dart';
 import 'chats.dart' show when;
 
 class ConversationScreen extends StatefulWidget {
@@ -22,6 +23,37 @@ class ConversationScreen extends StatefulWidget {
 
 class _ConversationScreenState extends State<ConversationScreen> {
   final text = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    // The microphone shows while the box is empty.
+    text.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    final m = widget.model;
+    if (m.recording.on) m.recording.cancel();
+    text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _record() async {
+    if (!await widget.model.recording.start()) {
+      _say('Joma may not use the microphone: allow it in Settings › Joma');
+    }
+  }
+
+  Future<void> _sendRecording() async {
+    final path = await widget.model.recording.finish();
+    if (path == null) return;
+    try {
+      await widget.model.sendFile(widget.chat, path, path.split('/').last);
+    } catch (e) {
+      _say('Not sent: $e');
+    }
+  }
 
   void _say(String s) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
@@ -102,7 +134,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
         final model = widget.model;
         final me = model.account?.uri;
         final l = model.look;
-        final msgs = widget.chat.messages.where(shown).toList().reversed.toList();
+        final msgs = widget.chat.visible.reversed.toList();
         return Scaffold(
           appBar: AppBar(title: Text(model.title(widget.chat))),
           body: Column(children: [
@@ -116,6 +148,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
                   final mine = m.author == me || m.author.isEmpty;
                   final f = m.file;
                   final photo = f != null && isImage(f.name);
+                  final sound = f != null && isVoice(f.name);
                   if (f != null) model.showing(widget.chat, m);
                   return Align(
                     alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
@@ -139,7 +172,9 @@ class _ConversationScreenState extends State<ConversationScreen> {
                                 ? Text(m.text, style: TextStyle(color: l.bright, fontSize: 14.5))
                                 : photo
                                     ? _Photo(model: model, chat: widget.chat, message: m)
-                                    : _File(model: model, chat: widget.chat, message: m),
+                                    : sound
+                                        ? VoiceBubble(model: model, chat: widget.chat, message: m)
+                                        : _File(model: model, chat: widget.chat, message: m),
                           ),
                           const SizedBox(height: 2),
                           Padding(
@@ -158,18 +193,28 @@ class _ConversationScreenState extends State<ConversationScreen> {
               child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-                  child: Row(children: [
-                    IconButton(onPressed: _attach, icon: Icon(Icons.add, color: l.bright), tooltip: 'Attach'),
-                    Expanded(
-                      child: TextField(
-                        controller: text,
-                        key: const Key('composer'),
-                        decoration: const InputDecoration(hintText: 'Message'),
-                        onSubmitted: (_) => _send(),
-                      ),
-                    ),
-                    IconButton(onPressed: _send, icon: Icon(Icons.send, color: l.accent), tooltip: 'Send'),
-                  ]),
+                  child: ListenableBuilder(
+                    listenable: model.recording,
+                    builder: (context, _) => model.recording.on
+                        ? _RecordingBar(model: model, onSend: _sendRecording)
+                        : Row(children: [
+                            IconButton(onPressed: _attach, icon: Icon(Icons.add, color: l.bright), tooltip: 'Attach'),
+                            Expanded(
+                              child: TextField(
+                                controller: text,
+                                key: const Key('composer'),
+                                decoration: const InputDecoration(hintText: 'Message'),
+                                onSubmitted: (_) => _send(),
+                              ),
+                            ),
+                            text.text.isEmpty
+                                ? IconButton(
+                                    onPressed: _record,
+                                    icon: Icon(Icons.mic_none, color: l.accent),
+                                    tooltip: 'Record a voice message')
+                                : IconButton(onPressed: _send, icon: Icon(Icons.send, color: l.accent), tooltip: 'Send'),
+                          ]),
+                  ),
                 ),
               ),
             ),
@@ -328,4 +373,171 @@ class PhotoScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// While recording: a red dot, the time, the level; the bin drops it, the arrow sends it.
+class _RecordingBar extends StatelessWidget {
+  const _RecordingBar({required this.model, required this.onSend});
+  final JomaModel model;
+  final Future<void> Function() onSend;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = model.look;
+    final r = model.recording;
+    return Row(children: [
+      IconButton(
+        onPressed: r.cancel,
+        icon: Icon(Icons.delete_outline, color: l.quiet),
+        tooltip: 'Drop it',
+      ),
+      Container(width: 10, height: 10, decoration: BoxDecoration(color: l.red, shape: BoxShape.circle)),
+      const SizedBox(width: 10),
+      Text(clock(r.elapsed), style: TextStyle(color: l.bright, fontSize: 15)),
+      const SizedBox(width: 14),
+      Expanded(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(l.radius),
+          child: LinearProgressIndicator(value: r.level, minHeight: 6, color: l.accent, backgroundColor: l.hair),
+        ),
+      ),
+      IconButton(onPressed: onSend, icon: Icon(Icons.arrow_upward, color: l.accent), tooltip: 'Send it'),
+    ]);
+  }
+}
+
+/// A voice message: a round play button, the level bars (tap or drag along them to move),
+/// the time, and the desktop's transcript under it.
+class VoiceBubble extends StatefulWidget {
+  const VoiceBubble({super.key, required this.model, required this.chat, required this.message});
+  final JomaModel model;
+  final Chat chat;
+  final joma.Message message;
+
+  @override
+  State<VoiceBubble> createState() => _VoiceBubbleState();
+}
+
+class _VoiceBubbleState extends State<VoiceBubble> {
+  bool more = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final model = widget.model;
+    final l = model.look;
+    final f = widget.message.file!;
+    final path = model.pathOf(f);
+    final v = model.voice;
+    if (path != null) v.prepare(f.id, path);
+    final transcript = widget.chat.transcriptOf(widget.message);
+    return ListenableBuilder(
+      listenable: v,
+      builder: (context, _) {
+        final s = v.sound(f.id);
+        final mine = v.current == f.id;
+        final at = s == null || !mine || s.millis == 0 ? 0.0 : v.position.inMilliseconds / s.millis.toInt();
+        final state = model.stateOf(f);
+        final Widget button = switch ((path, s)) {
+          (null, _) when state == FileState.going =>
+            SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: l.background)),
+          (null, _) => Icon(state == FileState.failed ? Icons.refresh : Icons.download, color: l.background),
+          (_, null) when v.broken(f.id) => Icon(Icons.error_outline, color: l.background),
+          (_, null) => SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2, color: l.background)),
+          _ => Icon(mine && v.playing ? Icons.pause : Icons.play_arrow, color: l.background),
+        };
+        final time = s == null
+            ? (path == null ? size(f.size.toInt()) : '')
+            : mine
+                ? '${clock(v.position)} / ${clock(Duration(milliseconds: s.millis.toInt()))}'
+                : clock(Duration(milliseconds: s.millis.toInt()));
+        return SizedBox(
+          width: 250,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              GestureDetector(
+                onTap: () {
+                  if (path == null) {
+                    model.download(widget.chat, widget.message);
+                  } else {
+                    v.toggle(f.id);
+                  }
+                },
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: l.accent, shape: BoxShape.circle),
+                  child: button,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: LayoutBuilder(builder: (context, box) {
+                  void go(double x) {
+                    if (s != null) v.seek(f.id, x / box.maxWidth);
+                  }
+                  return GestureDetector(
+                    onTapDown: (d) => go(d.localPosition.dx),
+                    onHorizontalDragUpdate: (d) => go(d.localPosition.dx),
+                    child: SizedBox(
+                      height: 30,
+                      child: CustomPaint(painter: _Bars(s?.bars ?? const [], at, l.accent, l.quiet)),
+                    ),
+                  );
+                }),
+              ),
+            ]),
+            Padding(
+              padding: const EdgeInsets.only(left: 48, top: 2),
+              child: Text(v.broken(f.id) ? 'cannot play this one' : time,
+                  style: TextStyle(color: v.broken(f.id) ? l.red : l.quiet, fontSize: 11)),
+            ),
+            if (transcript != null && transcript.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(transcript,
+                  style: TextStyle(color: l.bright, fontSize: 13),
+                  maxLines: more ? null : 6,
+                  overflow: more ? null : TextOverflow.ellipsis),
+              if (transcript.length > 200)
+                GestureDetector(
+                  onTap: () => setState(() => more = !more),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(more ? 'less' : 'more', style: TextStyle(color: l.accent, fontSize: 12)),
+                  ),
+                ),
+            ],
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// The level bars, played ones in the accent.
+class _Bars extends CustomPainter {
+  _Bars(this.bars, this.at, this.played, this.rest);
+  final List<double> bars;
+  final double at;
+  final Color played, rest;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final n = bars.isEmpty ? 36 : bars.length;
+    final step = size.width / n;
+    final w = (step * 0.55).clamp(1.5, 4.0);
+    for (var i = 0; i < n; i++) {
+      final b = bars.isEmpty ? 0.15 : bars[i];
+      final h = (size.height * b).clamp(2.0, size.height);
+      final x = i * step + (step - w) / 2;
+      final paint = Paint()..color = (i + 0.5) / n <= at ? played : rest;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(x, (size.height - h) / 2, w, h), Radius.circular(w / 2)),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Bars old) => old.at != at || old.bars != bars || old.played != played;
 }

@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'joma.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `bare`, `download_path`, `event`, `of`, `of`, `of`, `saved_file`, `vcard_name`
+// These functions are ignored because they are not marked as `pub`: `bare`, `decode`, `download_path`, `event`, `of`, `of`, `of`, `saved_file`, `sound`, `vcard_name`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `eq`, `fmt`
 
 /// libjami's signals, from [`start`] on; replaces an earlier listener. Call before [`start`].
@@ -105,6 +105,11 @@ Future<void> uprightPhoto({
   dst: dst,
   maxSide: maxSide,
 );
+
+/// Decode a voice message once (into `<cache>/voice/<file id>.wav`) with libjami's
+/// FFmpeg: iOS plays no Ogg Opus, which the desktop sends.
+Future<Sound> voice({required String path, required String fileId}) =>
+    RustLib.instance.api.crateApiJomaVoice(path: path, fileId: fileId);
 
 /// Fetch a received file into the app's downloads ([`download_path`]); returns the path
 /// it will be at once [`JomaEvent::Transfer`] says `Done` (at once when it already is).
@@ -356,6 +361,9 @@ class Message {
   /// The file a `application/data-transfer+json` message carries (none once withdrawn).
   final FileRef? file;
 
+  /// The message this one answers (the desktop's transcript answers its voice message).
+  final String replyTo;
+
   const Message({
     required this.id,
     required this.kind,
@@ -363,6 +371,7 @@ class Message {
     required this.text,
     required this.timestamp,
     this.file,
+    required this.replyTo,
   });
 
   @override
@@ -372,7 +381,8 @@ class Message {
       author.hashCode ^
       text.hashCode ^
       timestamp.hashCode ^
-      file.hashCode;
+      file.hashCode ^
+      replyTo.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -384,7 +394,8 @@ class Message {
           author == other.author &&
           text == other.text &&
           timestamp == other.timestamp &&
-          file == other.file;
+          file == other.file &&
+          replyTo == other.replyTo;
 }
 
 class PeerName {
@@ -448,6 +459,28 @@ class Request {
           received == other.received &&
           group == other.group &&
           title == other.title;
+}
+
+/// A voice message ready to play: a 16-bit .wav both phones play, its length and its
+/// level bars (the loudest sample of each slice, the loudest slice 1).
+class Sound {
+  final String wav;
+  final PlatformInt64 millis;
+  final Float32List bars;
+
+  const Sound({required this.wav, required this.millis, required this.bars});
+
+  @override
+  int get hashCode => wav.hashCode ^ millis.hashCode ^ bars.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Sound &&
+          runtimeType == other.runtimeType &&
+          wav == other.wav &&
+          millis == other.millis &&
+          bars == other.bars;
 }
 
 /// libjami's `DataTransferEventCode`, as the app needs it.
