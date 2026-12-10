@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
+import 'notify.dart';
 import 'src/rust/api/joma.dart' as joma;
 import 'theme/palette.dart';
 import 'voice.dart';
@@ -76,6 +77,43 @@ enum FileState { remote, going, done, failed }
 class JomaModel extends ChangeNotifier {
   JomaModel() {
     recording.stopPlayback = voice.stop;
+    notifier = Notifier(onOpen: _openChat, onReply: _reply);
+  }
+
+  late final Notifier notifier;
+  bool _notifying = false;
+
+  /// Shows a conversation (main.dart's navigator); a tapped notification calls it.
+  void Function(Chat chat)? showChat;
+
+  void _openChat(String id) {
+    final c = chats[id];
+    if (c != null) showChat?.call(c);
+  }
+
+  /// Text typed under a notification.
+  Future<void> _reply(String id, String text) async {
+    final c = chats[id], a = account;
+    if (c == null || a == null) return;
+    await joma.send(account: a.id, conversation: c.id, text: text);
+    await notifier.add(c.id, title(c), c.peers.length > 1, name(a.uri),
+        Line(name(a.uri), text, DateTime.now().millisecondsSinceEpoch, mine: true));
+  }
+
+  /// The conversation on screen (none: null); its notification goes.
+  void viewing(Chat? c) {
+    notifier.open = c?.id;
+    if (c != null) notifier.clear(c.id);
+  }
+
+  /// A message from someone else, not on screen and not older than three days (a long
+  /// sync's history): a notification.
+  void _notify(Chat c, joma.Message m) {
+    final a = account;
+    if (a == null || m.author == a.uri || !shown(m) || c.isTranscript(m) || notifier.seen(c.id)) return;
+    final at = m.timestamp * 1000;
+    if (DateTime.now().millisecondsSinceEpoch - at > const Duration(days: 3).inMilliseconds) return;
+    notifier.add(c.id, title(c), c.peers.length > 1, name(a.uri), Line(name(m.author), preview(m), at));
   }
 
   List<joma.Account> accounts = [];
@@ -169,6 +207,10 @@ class JomaModel extends ChangeNotifier {
   Future<void> refresh() async {
     accounts = await joma.accounts();
     final a = account;
+    if (a != null && !_notifying) {
+      _notifying = true;
+      notifier.begin();
+    }
     if (a != null) {
       for (final n in await joma.names(account: a.id)) {
         names[n.uri] = n.name;
@@ -267,8 +309,14 @@ class JomaModel extends ChangeNotifier {
       case joma.JomaEvent_Registration():
         refresh();
         return;
-      case joma.JomaEvent_ConversationRequest():
-        refresh();
+      case joma.JomaEvent_ConversationRequest(:final conversation):
+        refresh().then((_) {
+          for (final r in requests.where((r) => r.conversation == conversation)) {
+            final who = name(r.from);
+            notifier.request(r.conversation, r.group ? (r.title.isNotEmpty ? r.title : 'A group') : who,
+                r.group ? 'invited by $who' : 'wants to talk');
+          }
+        });
         return;
       case joma.JomaEvent_Loaded(:final conversation, :final messages):
         final c = chats[conversation];
@@ -282,7 +330,10 @@ class JomaModel extends ChangeNotifier {
           refresh();
           return;
         }
-        if (!c.messages.any((m) => m.id == message.id)) c.messages.add(message);
+        if (!c.messages.any((m) => m.id == message.id)) {
+          c.messages.add(message);
+          _notify(c, message);
+        }
       case joma.JomaEvent_Updated(:final conversation, :final message):
         final c = chats[conversation];
         final i = c?.messages.indexWhere((m) => m.id == message.id) ?? -1;
@@ -331,6 +382,7 @@ class JomaModel extends ChangeNotifier {
     final a = account;
     if (a == null) return;
     requests.removeWhere((x) => x.conversation == r.conversation);
+    notifier.clearRequest(r.conversation);
     notifyListeners();
     try {
       if (accept) {

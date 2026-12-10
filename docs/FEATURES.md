@@ -677,6 +677,13 @@ and **Decline**; an accepted one becomes a chat.
   With the message box empty the **microphone** records one (the time and level show;
   the arrow sends it, the bin drops it); it goes as .m4a, which the desktop plays and
   transcribes.
+- **Notifications** (Android): a message or a request while Joma is closed or in another
+  conversation, one notification per chat with its unread messages and **Reply**; a tap
+  opens the chat. Joma stays connected in the background (the quiet "Joma is connected"
+  notification, which you can hide in Android's settings) and starts with the phone. The
+  first start asks to notify and to always run in the background: allow both, Joma has no
+  push. On some phones (Xiaomi, Huawei…) also allow it to start by itself in the phone's
+  own battery or autostart settings.
 
 ## Log
 - 0.6.0.dev9 (2026-12-10): a picture in a chat shows as a picture: a box saying

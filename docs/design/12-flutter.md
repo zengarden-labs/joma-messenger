@@ -40,6 +40,17 @@ devices (`application/x-joma-theme+json` account message); Settings picks anothe
 choice is kept in `joma-settings.json` in the app's folder. Icon: the mark on black
 (`assets/icon/joma.svg`), adaptive on Android, one 1024 px image on iOS.
 
+**Notifications (Android)**: Joma has no push, so it notifies only while libjami runs.
+`JomaApplication` starts one Flutter engine for the process and the activity attaches to
+it without destroying it, so Dart and libjami go on with no screen; `JomaService`, a
+foreground service (`specialUse`) with a quiet "Running" notification, keeps the process
+alive, also from boot. Dart decides (`lib/notify.dart`: a message from someone else, not
+on screen, at most three days old; requests) and `Notify.kt` posts one notification per
+conversation in Android's messaging style with Reply, on the channel `joma/notify`. The
+first start asks for the permission, then once to be left out of battery optimisation.
+iOS has no push without a paid developer account: local notifications only while the
+app runs (later).
+
 **Folders**: Application Support/jami (config in `config/`) and the cache's `jami`, as
 the SwiftUI app does it.
 

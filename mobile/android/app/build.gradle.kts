@@ -57,6 +57,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // Notifications in Android's messaging style, with Reply (Notify.kt).
+    implementation("androidx.core:core-ktx:1.17.0")
+}
+
 flutter {
     source = "../.."
 }

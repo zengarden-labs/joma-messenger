@@ -6,6 +6,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'model.dart';
 import 'screens/chats.dart';
+import 'screens/conversation.dart';
 import 'screens/restore.dart';
 import 'src/rust/frb_generated.dart';
 import 'theme/look.dart';
@@ -16,9 +17,18 @@ Future<void> main() async {
   await RustLib.init(
       externalLibrary: Platform.isIOS ? ExternalLibrary.process(iKnowHowToUseIt: true) : null);
   final model = JomaModel();
+  // A tapped notification: its conversation over the chat list.
+  model.showChat = (chat) {
+    final nav = navigator.currentState;
+    if (nav == null) return;
+    nav.popUntil((r) => r.isFirst);
+    nav.push(MaterialPageRoute<void>(builder: (_) => ConversationScreen(model: model, chat: chat)));
+  };
   runApp(JomaApp(model: model));
   await model.start();
 }
+
+final navigator = GlobalKey<NavigatorState>();
 
 class JomaApp extends StatelessWidget {
   const JomaApp({super.key, required this.model});
@@ -30,6 +40,7 @@ class JomaApp extends StatelessWidget {
       listenable: model,
       builder: (context, _) => MaterialApp(
         title: 'Joma',
+        navigatorKey: navigator,
         debugShowCheckedModeBanner: false,
         theme: themeOf(model.look),
         // Its own listener: the Navigator keeps the first page it built, so the app's

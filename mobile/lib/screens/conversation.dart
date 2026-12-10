@@ -27,6 +27,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void initState() {
     super.initState();
+    widget.model.viewing(widget.chat);
     // The microphone shows while the box is empty.
     text.addListener(() => setState(() {}));
   }
@@ -34,6 +35,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
   @override
   void dispose() {
     final m = widget.model;
+    if (m.notifier.open == widget.chat.id) m.viewing(null);
     if (m.recording.on) m.recording.cancel();
     text.dispose();
     super.dispose();
