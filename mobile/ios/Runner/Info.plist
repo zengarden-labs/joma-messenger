@@ -8,6 +8,14 @@
 	<string>Joma sends the photos you pick to your conversation.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Joma sends the photo you take to your conversation.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>joma.refresh</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>

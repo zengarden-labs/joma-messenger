@@ -401,6 +401,8 @@ dispatch(const std::string& m, const Json::Value& a)
         return setAccountDetails(str(a, 0), smap(a, 1)), Json::Value();
     if (m == "setAccountActive")
         return setAccountActive(str(a, 0), flag(a, 1)), Json::Value();
+    if (m == "connectivityChanged")
+        return connectivityChanged(), Json::Value();
     if (m == "updateProfile")
         return updateProfile(str(a, 0), str(a, 1), str(a, 2), str(a, 3), str(a, 4), (int32_t) num(a, 5)), Json::Value();
     if (m == "registerName")

@@ -684,6 +684,10 @@ and **Decline**; an accepted one becomes a chat.
   first start asks to notify and to always run in the background: allow both, Joma has no
   push. On some phones (Xiaomi, Huawei…) also allow it to start by itself in the phone's
   own battery or autostart settings.
+- **Notifications on the iPhone**: the same, while Joma is open and for half a minute
+  after you leave it. After that iOS wakes Joma now and then (every 15 minutes at best,
+  often less: iOS decides) to fetch what came and notify, so messages can come late. A
+  free Apple account gives no push.
 
 ## Log
 - 0.6.0.dev9 (2026-12-10): a picture in a chat shows as a picture: a box saying

@@ -125,6 +125,10 @@ Future<String> download({
   fileId: fileId,
 );
 
+/// The app was woken (iOS's background refresh, or back from suspended): libjami
+/// reconnects, and what came meanwhile arrives as events.
+Future<void> wake() => RustLib.instance.api.crateApiJomaWake();
+
 /// Ask the name server for a Jami id's username; it comes as [`JomaEvent::NameFound`].
 Future<void> lookup({required String account, required String uri}) =>
     RustLib.instance.api.crateApiJomaLookup(account: account, uri: uri);

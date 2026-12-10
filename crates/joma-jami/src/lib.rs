@@ -294,6 +294,12 @@ pub fn revoke_device(account: &str, device: &str) -> Result<bool> {
 }
 
 /// Rename this device.
+/// Tell libjami the network may have changed: it reconnects its accounts (a phone app
+/// woken by its system after being suspended).
+pub fn connectivity_changed() -> Result<()> {
+    call("connectivityChanged", json!([])).map(drop)
+}
+
 pub fn set_device_name(account: &str, name: &str) -> Result<()> {
     let mut d = Details::new();
     d.insert("Account.deviceName".into(), name.into());

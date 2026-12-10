@@ -67,7 +67,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -972043714;
+  int get rustContentHash => 554636144;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -151,6 +151,8 @@ abstract class RustLibApi extends BaseApi {
     required String path,
     required String fileId,
   });
+
+  Future<void> crateApiJomaWake();
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -711,6 +713,33 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiJomaVoiceConstMeta =>
       const TaskConstMeta(debugName: "voice", argNames: ["path", "fileId"]);
+
+  @override
+  Future<void> crateApiJomaWake() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 18,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_AnyhowException,
+        ),
+        constMeta: kCrateApiJomaWakeConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiJomaWakeConstMeta =>
+      const TaskConstMeta(debugName: "wake", argNames: []);
 
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw) {

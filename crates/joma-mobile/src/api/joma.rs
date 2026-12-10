@@ -487,6 +487,12 @@ pub fn download(account: String, conversation: String, interaction: String, file
     Ok(p)
 }
 
+/// The app was woken (iOS's background refresh, or back from suspended): libjami
+/// reconnects, and what came meanwhile arrives as events.
+pub fn wake() -> Result<()> {
+    joma_jami::connectivity_changed()
+}
+
 /// Ask the name server for a Jami id's username; it comes as [`JomaEvent::NameFound`].
 pub fn lookup(account: String, uri: String) -> Result<()> {
     joma_jami::lookup_address(&account, &uri).map(|_| ())

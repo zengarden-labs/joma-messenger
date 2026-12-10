@@ -77,7 +77,9 @@ enum FileState { remote, going, done, failed }
 class JomaModel extends ChangeNotifier {
   JomaModel() {
     recording.stopPlayback = voice.stop;
-    notifier = Notifier(onOpen: _openChat, onReply: _reply);
+    notifier = Notifier(onOpen: _openChat, onReply: _reply, onWake: () {
+      if (started) joma.wake().catchError((_) {});
+    });
   }
 
   late final Notifier notifier;

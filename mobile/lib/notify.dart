@@ -1,4 +1,5 @@
-// Notifications (Android for now: android/.../Notify.kt; iOS needs push for a closed app).
+// Notifications: Android's Notify.kt and iOS's AppDelegate.swift (no push there: while the
+// app runs, and when iOS wakes it for a background refresh, which calls [onWake]).
 // One per conversation with its unread messages, in Android's messaging style, with
 // Reply; none for the conversation on screen; cleared when it opens.
 import 'dart:io';
@@ -16,7 +17,7 @@ class Line {
 }
 
 class Notifier {
-  Notifier({required this.onOpen, required this.onReply}) {
+  Notifier({required this.onOpen, required this.onReply, required this.onWake}) {
     if (!supported) return;
     _ch.setMethodCallHandler((call) async {
       switch (call.method) {
@@ -26,6 +27,8 @@ class Notifier {
         case 'reply':
           final a = (call.arguments as Map).cast<String, Object?>();
           await onReply(a['chat']! as String, a['text']! as String);
+        case 'wake':
+          onWake();
       }
     });
     _lifecycle = AppLifecycleListener(onStateChange: (s) {
@@ -35,10 +38,11 @@ class Notifier {
   }
 
   static const _ch = MethodChannel('joma/notify');
-  static bool get supported => Platform.isAndroid;
+  static bool get supported => Platform.isAndroid || Platform.isIOS;
 
   final void Function(String chat) onOpen;
   final Future<void> Function(String chat, String text) onReply;
+  final void Function() onWake;
   // ignore: unused_field
   AppLifecycleListener? _lifecycle;
 

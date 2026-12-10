@@ -40,7 +40,7 @@ devices (`application/x-joma-theme+json` account message); Settings picks anothe
 choice is kept in `joma-settings.json` in the app's folder. Icon: the mark on black
 (`assets/icon/joma.svg`), adaptive on Android, one 1024 px image on iOS.
 
-**Notifications (Android)**: Joma has no push, so it notifies only while libjami runs.
+**Notifications**: Joma has no push, so it notifies only while libjami runs.
 `JomaApplication` starts one Flutter engine for the process and the activity attaches to
 it without destroying it, so Dart and libjami go on with no screen; `JomaService`, a
 foreground service (`specialUse`) with a quiet "Running" notification, keeps the process
@@ -48,8 +48,13 @@ alive, also from boot. Dart decides (`lib/notify.dart`: a message from someone e
 on screen, at most three days old; requests) and `Notify.kt` posts one notification per
 conversation in Android's messaging style with Reply, on the channel `joma/notify`. The
 first start asks for the permission, then once to be left out of battery optimisation.
-iOS has no push without a paid developer account: local notifications only while the
-app runs (later).
+On iOS (no push without a paid developer account, user's choice 2026-12-10: "check now
+and then") `AppDelegate.swift` posts the same notifications locally, grouped by
+conversation, with Reply, while the app runs and in the half minute iOS gives after
+leaving it; a background refresh (`joma.refresh`, `UIBackgroundModes: fetch`, 15 minutes
+at the earliest, iOS picks the time) wakes the app, `wake()` tells libjami the network
+changed (`connectivityChanged`) and it has about 25 s to fetch. Only a suspended app has
+its engine: one iOS ended is not woken into Dart.
 
 **Folders**: Application Support/jami (config in `config/`) and the cache's `jami`, as
 the SwiftUI app does it.
