@@ -659,6 +659,46 @@ impl Joma {
                 }
                 // A voice or video message plays inside Joma.
                 Some(file) if crate::app::media_name(&file.name) => bubble.child(self.media_bubble(t, &conv.id, &m.id, &file, inner, cx)),
+                // A picture shows as itself: a box saying where it is until it is here,
+                // then only the picture (no file line over it); a click opens the viewer.
+                Some(file) if is_picture(std::path::Path::new(&file.name)) => {
+                    let saved = self.saved_file(&conv.id, &file.id).filter(|p| is_picture(p));
+                    let (conv_id, msg_id) = (conv.id.clone(), m.id.clone());
+                    let name = file.name.clone();
+                    let state = match self.downloads.contains_key(&file.id) {
+                        true => "downloading…".to_owned(),
+                        false => format!("{} · {} · download", name, size_label(file.size)),
+                    };
+                    let body = match saved {
+                        Some(path) => {
+                            // Sized from the file's header, so the list does not jump when
+                            // the picture loads.
+                            let (w, h) = picture_box(&path, inner.min(360.), 260.);
+                            div().w(px(w)).h(px(h)).rounded(px(radius())).overflow_hidden().child(gpui::img(path).w(px(w)).h(px(h)).object_fit(ObjectFit::Contain))
+                        }
+                        None => div()
+                            .w(px(inner.min(360.)))
+                            .h(px(160.))
+                            .rounded(px(radius()))
+                            .bg(t.raised)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .px(px(S1))
+                            .text_color(t.muted)
+                            .child(div().truncate().child(state)),
+                    };
+                    bubble.child(
+                        div()
+                            .id(SharedString::from(format!("file-{}", m.id)))
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.file_clicked(&conv_id, &msg_id, &file, cx);
+                                cx.notify();
+                            }))
+                            .child(body),
+                    )
+                }
                 // A file: click to open it, or to download one too big to come by itself.
                 Some(file) => {
                     let saved = self.saved_file(&conv.id, &file.id);

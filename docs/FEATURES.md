@@ -673,6 +673,9 @@ and **Decline**; an accepted one becomes a chat.
   Photos go upright, so the desktop shows them the right way up.
 
 ## Log
+- 0.6.0.dev9 (2026-12-10): a picture in a chat shows as a picture: a box saying
+  "downloading…" until it is here, then only the picture (the file line no longer stays
+  over it); a click opens the viewer.
 - 0.6.0.dev8 (2026-12-08): a channel's recipe opens only from **edit channel** (with
   edit, @joma, hide); the window's ✕ over a Feed panel closes the panel; every card says
   its dates (news published and found, stories updated, always with the day), on the
