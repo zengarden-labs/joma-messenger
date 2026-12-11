@@ -1,1 +1,1 @@
-../../../../crates/joma-jami/shim/jami_shim.cpp
+../../../../crates/copper-jami/shim/jami_shim.cpp
