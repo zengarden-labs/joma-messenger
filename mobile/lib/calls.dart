@@ -1,5 +1,5 @@
 // Calls (audio for now, Android first): libjami plays and records the call; the phone's
-// side (android/.../Calls.kt, channel `joma/call`) rings, shows the call over the lock
+// side (android/.../Calls.kt, channel `copper/call`) rings, shows the call over the lock
 // screen and routes the sound. One call at a time; a second caller hears busy.
 import 'dart:async';
 import 'dart:io';
@@ -40,7 +40,7 @@ class CallBridge {
     _ch.setMethodCallHandler((c) async => onAction(c.method, c.arguments as String));
   }
 
-  static const _ch = MethodChannel('joma/call');
+  static const _ch = MethodChannel('copper/call');
   static bool get supported => Platform.isAndroid;
 
   Future<void> _say(String method, [Map<String, Object>? args]) async {
@@ -67,7 +67,7 @@ class CallBridge {
 /// microphone, loudspeaker and hang up while it goes on). Closes itself when it ends.
 class CallScreen extends StatefulWidget {
   const CallScreen({super.key, required this.model});
-  final JomaModel model;
+  final CopperModel model;
 
   @override
   State<CallScreen> createState() => _CallScreenState();

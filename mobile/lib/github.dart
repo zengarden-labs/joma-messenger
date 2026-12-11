@@ -1,5 +1,5 @@
-// Joma's GitHub App (crates/joma/github-app.json): the device flow and the backup
-// repository's files, as Android's JomaRestoreActivity and iOS's GitHub.swift do it. The
+// Copper's GitHub App (crates/copper/github-app.json): the device flow and the backup
+// repository's files, as Android's CopperRestoreActivity and iOS's GitHub.swift do it. The
 // token stays in memory.
 import 'dart:convert';
 import 'dart:io';
@@ -7,9 +7,9 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 const clientId = 'Iv23liiV6E1tE6ePUfr7';
-const installUrl = 'https://github.com/apps/joma-messenger/installations/new';
-const backupRepo = 'joma-backup';
-const _agent = 'joma-flutter';
+const installUrl = 'https://github.com/apps/copper-messenger/installations/new';
+const backupRepo = 'copper-backup';
+const _agent = 'copper-flutter';
 
 class GitHubFailure implements Exception {
   GitHubFailure(this.message);
@@ -48,7 +48,7 @@ Future<Map<String, dynamic>> _post(String url, Map<String, String> form) async {
 }
 
 String _explain(Map<String, dynamic> r) => switch (r['error'] as String? ?? '') {
-      'device_flow_disabled' => "Joma's GitHub App has the device flow off (its settings: Enable Device Flow).",
+      'device_flow_disabled' => "Copper's GitHub App has the device flow off (its settings: Enable Device Flow).",
       'access_denied' => 'You cancelled the sign-in on GitHub.',
       'expired_token' => 'The code expired. Ask for a new one.',
       final e => 'GitHub: $e ${r['error_description'] ?? ''}'.trim(),
@@ -113,7 +113,7 @@ Future<List<int>?> api(String path, String token, {bool raw = false}) async {
   };
 }
 
-/// Your login and the accounts in index.json of `<login>/joma-backup`.
+/// Your login and the accounts in index.json of `<login>/copper-backup`.
 Future<(String, List<BackupEntry>)> backups(String token) async {
   final user = await api('user', token);
   final login = user == null ? null : (jsonDecode(utf8.decode(user)) as Map)['login'];

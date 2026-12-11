@@ -1,5 +1,5 @@
 // One Omarchy theme's colours by role (palettes.g.dart, from android/themes) and the
-// roles the screens use, as on iOS (ios/app/Sources/Joma/Theme.swift) and Android
+// roles the screens use, as on iOS (ios/app/Sources/Copper/Theme.swift) and Android
 // (android/tools/brand.py): flat fills, hairlines, the accent for state and the main
 // action, your bubbles a little accent, theirs the panel's fill.
 import 'dart:ui';
@@ -26,7 +26,7 @@ class Palette {
   final int background, darkBackground, darkerBackground, lighterBackground;
   final int foreground, brightForeground, darkForeground, accent, red;
 
-  /// The desktop's fallback (crates/joma-theme: Palette::default).
+  /// The desktop's fallback (crates/copper-theme: Palette::default).
   static const fallback = 'tokyo-night';
 
   static Palette? named(String name) {

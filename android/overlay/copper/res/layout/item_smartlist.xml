@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+copper: a conversation in the list as on the desktop's compact panel (0.5.3.dev14): one
+line, a small avatar, the name in bold, the last message after it in the quiet colour,
+the time at the end. Same ids and view types as Jami's item_smartlist.xml (its code
+binds them).
+-->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="52dp"
+    android:background="@drawable/background_item_smartlist"
+    android:foreground="?attr/selectableItemBackground"
+    android:descendantFocusability="blocksDescendants"
+    android:paddingLeft="12dp"
+    android:paddingTop="6dp"
+    android:paddingRight="12dp"
+    android:paddingBottom="6dp">
+
+    <cx.ring.views.AvatarView
+        android:id="@+id/photo"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:layout_centerVertical="true"
+        android:layout_marginEnd="10dp" />
+
+    <!-- copper: quick chat and call on the contacts tab (CopperRows). -->
+    <LinearLayout
+        android:id="@+id/copper_quick"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentEnd="true"
+        android:layout_centerVertical="true"
+        android:layout_marginStart="4dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/copper_quick_chat"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="10dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/copper_quick_chat"
+            android:src="@drawable/copper_ic_chat" />
+
+        <ImageView
+            android:id="@+id/copper_quick_call"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="10dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/copper_quick_call"
+            android:src="@drawable/copper_ic_phone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/conv_last_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_toStartOf="@id/copper_quick"
+        android:layout_alignWithParentIfMissing="true"
+        android:layout_centerVertical="true"
+        android:layout_marginStart="8dp"
+        android:maxLines="1"
+        android:textColor="?attr/jc_copper_quiet"
+        android:textSize="11sp"
+        tools:text="Sat 28" />
+
+    <!-- copper: how you were last in touch (CopperRows.mark). -->
+    <ImageView
+        android:id="@+id/copper_mark"
+        android:layout_width="12dp"
+        android:layout_height="12dp"
+        android:layout_centerVertical="true"
+        android:layout_marginStart="6dp"
+        android:layout_toStartOf="@id/conv_last_time"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
+    <RelativeLayout
+        android:id="@+id/conv_info"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_centerVertical="true"
+        android:layout_toStartOf="@id/copper_mark"
+        android:layout_toEndOf="@id/photo">
+
+        <LinearLayout
+            android:id="@+id/conv_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
+            android:layout_centerVertical="true"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/conv_participant"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxWidth="190dp"
+                android:maxLines="1"
+                android:singleLine="true"
+                android:textAlignment="viewStart"
+                android:textColor="?attr/jc_copper_bright"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                tools:text="file test fb" />
+
+            <cx.ring.views.ContactLabelsView
+                android:id="@+id/contact_labels"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:visibility="gone" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/conv_last_item"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerVertical="true"
+            android:layout_marginStart="8dp"
+            android:layout_toEndOf="@id/conv_title"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:singleLine="true"
+            android:textAlignment="viewStart"
+            android:textColor="?attr/jc_copper_quiet"
+            android:textSize="12sp"
+            tools:text="ciao telefono, test notturno" />
+
+    </RelativeLayout>
+
+</RelativeLayout>

@@ -1,4 +1,4 @@
-// Joma on the phones (D-29): Flutter screens on Joma's Rust crates.
+// Copper on the phones (D-29): Flutter screens on Copper's Rust crates.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,10 +14,10 @@ import 'theme/look.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // iOS: the Rust library is linked into the app (plugins/joma_native); Android: a .so.
+  // iOS: the Rust library is linked into the app (plugins/copper_native); Android: a .so.
   await RustLib.init(
       externalLibrary: Platform.isIOS ? ExternalLibrary.process(iKnowHowToUseIt: true) : null);
-  final model = JomaModel();
+  final model = CopperModel();
   // A tapped notification: its conversation over the chat list.
   model.showChat = (chat) {
     final nav = navigator.currentState;
@@ -27,22 +27,22 @@ Future<void> main() async {
   };
   model.showCallScreen = () =>
       navigator.currentState?.push(MaterialPageRoute<void>(builder: (_) => CallScreen(model: model)));
-  runApp(JomaApp(model: model));
+  runApp(CopperApp(model: model));
   await model.start();
 }
 
 final navigator = GlobalKey<NavigatorState>();
 
-class JomaApp extends StatelessWidget {
-  const JomaApp({super.key, required this.model});
-  final JomaModel model;
+class CopperApp extends StatelessWidget {
+  const CopperApp({super.key, required this.model});
+  final CopperModel model;
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: model,
       builder: (context, _) => MaterialApp(
-        title: 'Joma',
+        title: 'Copper',
         navigatorKey: navigator,
         debugShowCheckedModeBanner: false,
         theme: themeOf(model.look),
@@ -55,7 +55,7 @@ class JomaApp extends StatelessWidget {
 
   Widget _home() {
     if (model.error != null) {
-      return Scaffold(body: Center(child: Text('Joma could not start: ${model.error}')));
+      return Scaffold(body: Center(child: Text('Copper could not start: ${model.error}')));
     }
     if (!model.started) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (model.account == null) return RestoreScreen(model: model);

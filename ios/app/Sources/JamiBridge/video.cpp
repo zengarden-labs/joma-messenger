@@ -2,7 +2,7 @@
 // (addVideoDevice: its format, size and rate), libjami asks for it with StartCapture and
 // StopCapture, and the app hands it each picture (getNewFrame, then publishFrame), as
 // Jami's iOS app does. The other side's pictures come out of the shim's sinks
-// (attachSink, joma_jami_sink_frame).
+// (attachSink, copper_jami_sink_frame).
 #include <TargetConditionals.h>
 
 #include "jami_bridge.h"
@@ -21,10 +21,10 @@ extern "C" {
 #include <string>
 #include <vector>
 
-static joma_camera_cb g_camera_cb = nullptr;
+static copper_camera_cb g_camera_cb = nullptr;
 static void *g_camera_user = nullptr;
 
-extern "C" void joma_ios_camera(joma_camera_cb cb, void *user) {
+extern "C" void copper_ios_camera(copper_camera_cb cb, void *user) {
     g_camera_cb = cb;
     g_camera_user = user;
     using namespace libjami;
@@ -38,7 +38,7 @@ extern "C" void joma_ios_camera(joma_camera_cb cb, void *user) {
     registerSignalHandlers(h);
 }
 
-extern "C" void joma_ios_add_camera(const char *name, int width, int height, int rate) {
+extern "C" void copper_ios_add_camera(const char *name, int width, int height, int rate) {
     std::vector<std::map<std::string, std::string>> info {{
         {"format", "BGRA"},
         {"width", std::to_string(width)},
@@ -49,7 +49,7 @@ extern "C" void joma_ios_add_camera(const char *name, int width, int height, int
     libjami::setDefaultDevice(name);
 }
 
-extern "C" int joma_ios_camera_frame(const char *device, const uint8_t *bgra, size_t stride, int width, int height) {
+extern "C" int copper_ios_camera_frame(const char *device, const uint8_t *bgra, size_t stride, int width, int height) {
     auto *frame = libjami::getNewFrame(device);
     if (!frame) return -1;
     frame->reserve(AV_PIX_FMT_BGRA, width, height);

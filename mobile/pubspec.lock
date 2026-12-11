@@ -552,10 +552,10 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.0"
-  joma_native:
+  copper_native:
     dependency: "direct main"
     description:
-      path: "plugins/joma_native"
+      path: "plugins/copper_native"
       relative: true
     source: path
     version: "0.1.0"

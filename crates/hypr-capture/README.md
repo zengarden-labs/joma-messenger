@@ -1,6 +1,6 @@
 # hypr-capture (vendored)
 
-From gliff (github.com/omacom/gliff, rev `58c74245`, MIT, see `LICENSE`). Joma's only
+From gliff (github.com/omacom/gliff, rev `58c74245`, MIT, see `LICENSE`). Copper's only
 change: `CaptureConfig::toplevel` captures one window instead of the output, through
 `ext-foreign-toplevel-image-capture-source-manager-v1` with the handle found in
 `ext-foreign-toplevel-list-v1` (`Toplevel::pick`: the identifier, Hyprland's `stableId`,

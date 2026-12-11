@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep the phone receiving (joma has no push: the app stays in the background).
+"""Keep the phone receiving (copper has no push: the app stays in the background).
 
 On 2026-12-01 the Pixel stopped receiving overnight until the app was restarted. Jami's
 DaemonNetworkMonitor turns the accounts off when the network looks gone, and Doze blocks
@@ -9,11 +9,11 @@ network to be back, so the accounts stayed off.
 
 - the monitor looks again after leaving Doze for a minute (1, 5, 15, 60 s), and when the
   default network comes or its blocked state changes;
-- the app asks once to be exempted from battery optimisation (cx.ring.joma.JomaWake), so
+- the app asks once to be exempted from battery optimisation (cx.ring.copper.CopperWake), so
   Doze does not block its network at all (what messengers without push do).
 
 On 2026-12-03 (dev8, exemption refused) it stopped again and opening the app did not
-help: cx.ring.joma.JomaWatch checks the accounts and reconnects when the app opens, the
+help: cx.ring.copper.CopperWatch checks the accounts and reconnects when the app opens, the
 screen turns on, and every minute while the phone is awake.
 
 Usage: wake.py <jami-android work dir>
@@ -39,16 +39,16 @@ def main():
          "                    handler.postDelayed(connectivityChecker, 100)\n",
          "                    connectivityChecker.run()\n"
          "                    handler.postDelayed(connectivityChecker, 100)\n"
-         "                    // joma: the network comes back later than 100 ms after Doze.\n"
+         "                    // copper: the network comes back later than 100 ms after Doze.\n"
          "                    for (d in longArrayOf(1_000, 5_000, 15_000, 60_000)) handler.postDelayed(connectivityChecker, d)\n")
     edit(mon,
          "            cancelNetworkDeactivation()\n        }\n\n        override fun onLinkPropertiesChanged",
          "            cancelNetworkDeactivation()\n"
-         "            // joma: a network that comes turns the accounts back on.\n"
+         "            // copper: a network that comes turns the accounts back on.\n"
          "            handler.post(connectivityChecker)\n"
          "        }\n\n"
          "        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {\n"
-         "            // joma: Doze blocks and unblocks the network without losing it.\n"
+         "            // copper: Doze blocks and unblocks the network without losing it.\n"
          "            if (!receiverRegistered || network != defaultNetwork) return\n"
          "            Log.i(TAG, \"Default network blocked: $blocked\")\n"
          "            handler.post(connectivityChecker)\n"
@@ -61,20 +61,20 @@ def main():
          '    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />\n')
     edit(java / "client/HomeActivity.kt",
          '        Log.d(TAG, "onStart")\n        super.onStart()\n',
-         '        Log.d(TAG, "onStart")\n        super.onStart()\n        cx.ring.joma.JomaWake.ask(this)\n')
+         '        Log.d(TAG, "onStart")\n        super.onStart()\n        cx.ring.copper.CopperWake.ask(this)\n')
     app = java / "application/JamiApplication.kt"
     edit(app,
          "            networkMonitor.start()\n",
          "            networkMonitor.start()\n"
-         "            cx.ring.joma.JomaWatch.start(this, mAccountService, mCallService, hardwareService, mPreferencesService)\n")
+         "            cx.ring.copper.CopperWatch.start(this, mAccountService, mCallService, hardwareService, mPreferencesService)\n")
     edit(app,
          "                if (startedActivityCount == 1) appInForeground.onNext(true)\n",
          "                if (startedActivityCount == 1) appInForeground.onNext(true)\n"
-         "                if (startedActivityCount == 1) cx.ring.joma.JomaWatch.foreground()\n")
+         "                if (startedActivityCount == 1) cx.ring.copper.CopperWatch.foreground()\n")
     edit(app,
          "                if (startedActivityCount == 0) appInForeground.onNext(false)\n",
          "                if (startedActivityCount == 0) appInForeground.onNext(false)\n"
-         "                if (startedActivityCount == 0) cx.ring.joma.JomaWatch.background()\n")
+         "                if (startedActivityCount == 0) cx.ring.copper.CopperWatch.background()\n")
 
 
 if __name__ == "__main__":

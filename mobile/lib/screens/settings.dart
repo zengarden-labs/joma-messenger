@@ -7,7 +7,7 @@ import '../theme/palettes.g.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.model});
-  final JomaModel model;
+  final CopperModel model;
 
   @override
   Widget build(BuildContext context) {

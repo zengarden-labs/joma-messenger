@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build libjami for joma on iOS (arm64 iPhoneOS devices) on Linux, into $JOMA_IOS_BUILD
-# (default ~/builds/joma-ios), never inside the repository. No Mac: clang and LLVM's
+# Build libjami for copper on iOS (arm64 iPhoneOS devices) on Linux, into $COPPER_IOS_BUILD
+# (default ~/builds/copper-ios), never inside the repository. No Mac: clang and LLVM's
 # tools, xtool's iPhoneOS SDK and xtool's ld64.lld, with ios/tools standing in for
 # Xcode's commands, so Jami's own iOS recipe runs as on a Mac. Steps:
 #   1. tools:   the SDK and linker in place, the stand-ins in $OUT/bin;
@@ -11,7 +11,7 @@
 #               (the app links with -all_load, see "libs" below), for ios/app.
 # Usage: ios/build.sh [tools|fetch|contrib|daemon|libs] (default: all of them).
 # The SDK and linker come from xtool (`xtool setup` puts them in ~/.config/swiftpm):
-# JOMA_IOS_SDK=<iPhoneOS.sdk> and JOMA_IOS_LD=<ld64.lld> point elsewhere (the build
+# COPPER_IOS_SDK=<iPhoneOS.sdk> and COPPER_IOS_LD=<ld64.lld> point elsewhere (the build
 # machine of scripts/remote-build.sh gets copies).
 set -euo pipefail
 
@@ -19,18 +19,18 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(dirname "$HERE")"
 # shellcheck source=../android/jami.env
 source "$REPO/android/jami.env"
-OUT="${JOMA_IOS_BUILD:-$HOME/builds/joma-ios}"
+OUT="${COPPER_IOS_BUILD:-$HOME/builds/copper-ios}"
 case "$OUT" in "$REPO"/*) echo "refusing to build inside the repository: $OUT" >&2; exit 1 ;; esac
 XTOOL="$HOME/.config/swiftpm/swift-sdks/darwin.artifactbundle"
-SDK_IN="${JOMA_IOS_SDK:-$XTOOL/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk}"
-LD_IN="${JOMA_IOS_LD:-$XTOOL/toolset/bin/orig/ld64.lld}"
+SDK_IN="${COPPER_IOS_SDK:-$XTOOL/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk}"
+LD_IN="${COPPER_IOS_LD:-$XTOOL/toolset/bin/orig/ld64.lld}"
 DAEMON="$OUT/src/jami-daemon"
 NATIVE="$DAEMON/contrib/native-ios"
 PREFIX="$DAEMON/contrib/aarch64-apple-darwin_ios"
 JOBS="${JOBS:-$(nproc)}"
 STEP="${1:-all}"
 
-export JOMA_IOS_ROOT="$OUT" MIN_IOS_VERSION=15.0 BUILDFORIOS=1 IOS_TARGET_PLATFORM=iPhoneOS
+export COPPER_IOS_ROOT="$OUT" MIN_IOS_VERSION=15.0 BUILDFORIOS=1 IOS_TARGET_PLATFORM=iPhoneOS
 export PATH="$OUT/bin:$HOME/.cargo/bin:$PATH"
 PLATFORM="$OUT/xcode/Developer/Platforms/iPhoneOS.platform"
 export SDKROOT="$PLATFORM/Developer/SDKs/iPhoneOS.sdk"
@@ -53,8 +53,8 @@ tools() {
         echo "Rust: https://rustup.rs" >&2
         exit 1
     fi
-    [ -d "$SDK_IN" ] || { echo "no iPhoneOS SDK at $SDK_IN: run xtool setup, or set JOMA_IOS_SDK" >&2; exit 1; }
-    [ -x "$LD_IN" ] || { echo "no ld64.lld at $LD_IN: run xtool setup, or set JOMA_IOS_LD" >&2; exit 1; }
+    [ -d "$SDK_IN" ] || { echo "no iPhoneOS SDK at $SDK_IN: run xtool setup, or set COPPER_IOS_SDK" >&2; exit 1; }
+    [ -x "$LD_IN" ] || { echo "no ld64.lld at $LD_IN: run xtool setup, or set COPPER_IOS_LD" >&2; exit 1; }
     rustup target list --installed | grep -qx aarch64-apple-ios || rustup target add aarch64-apple-ios
     mkdir -p "$OUT/bin" "$PLATFORM/Developer/SDKs" "$PLATFORM/Developer/usr/bin"
     # The SDK and linker are linked, not copied (the SDK is 300 MB).
@@ -113,7 +113,7 @@ daemon() {
         -DCMAKE_INSTALL_PREFIX="$OUT/install" \
         -DCMAKE_FIND_ROOT_PATH="$PREFIX" -DCMAKE_PREFIX_PATH="$PREFIX" \
         -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DJAMI_DBUS=OFF -DJAMI_PLUGIN=OFF \
-        -DBUILD_CONTRIB=OFF -DCMAKE_BUILD_TYPE="${JOMA_IOS_BUILD_TYPE:-Release}"
+        -DBUILD_CONTRIB=OFF -DCMAKE_BUILD_TYPE="${COPPER_IOS_BUILD_TYPE:-Release}"
     nice cmake --build "$OUT/build-daemon" --parallel "$JOBS"
     cmake --install "$OUT/build-daemon"
 }
@@ -127,7 +127,7 @@ libs() {
     done
     cp -r "$OUT/install/include/jami" "$OUT/jami/include/"
     # The headers the bridge uses besides libjami's: the desktop's shim
-    # (crates/joma-jami/shim) needs jsoncpp and libavutil, the backup's key argon2, the
+    # (crates/copper-jami/shim) needs jsoncpp and libavutil, the backup's key argon2, the
     # voice messages FFmpeg's decoding (an .ogg from the desktop becomes a .wav to play).
     cp -r "$PREFIX/include/json" "$PREFIX/include/libavutil" "$PREFIX/include/libavformat" \
         "$PREFIX/include/libavcodec" "$PREFIX/include/libswresample" "$PREFIX/include/argon2.h" \

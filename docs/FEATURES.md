@@ -29,15 +29,15 @@ bar along the bottom, hidden while a conversation or a folder fills the panel.
 ## Account
 Creating an account asks for your name (what contacts see), then an optional username:
 it is registered on Jami's name server once the account is online, so contacts can find
-you by it. Without one, "choose a username" in your picture's menu registers it later. Joma
-writes the profile contacts receive (accounts made by Joma 0.2 and earlier had none, so
+you by it. Without one, "choose a username" in your picture's menu registers it later. Copper
+writes the profile contacts receive (accounts made by Copper 0.2 and earlier had none, so
 contacts saw a 40-digit ID; it is added the next time the account comes online).
 
 One machine can hold several accounts, each its own identity with its own contacts and
 history. The **accounts** tab shows the open one, the others on this machine (a click
 opens one), **create a new account** and **log in with another device** (brings an
-account you already have; its username comes with it, nothing to choose) (`joma accounts`,
-`joma account <name>`). Joma reopens the last one at start. The others stay connected,
+account you already have; its username comes with it, nothing to choose) (`copper accounts`,
+`copper account <name>`). Copper reopens the last one at start. The others stay connected,
 but only the open one is shown and notifies. The bin next to your name removes the
 account from this machine: two clicks when your other devices keep it, else typing
 `delete`, since an account no other device has is lost for good.
@@ -47,19 +47,19 @@ The sliders icon at the bottom of the rail opens a page in place of the list and
 conversation (the icon again, ✕ or Esc closes it), with sections on the left:
 **audio**, **video**, **desktop share**, **about** (version, account, keys, corners).
 Colours, the font and the window's corners come from Omarchy, so there is no interface
-section; **corners** in about makes Joma's own panels, buttons and cards rounded to try
-that look (square is Joma's; the phone follows it; `joma corners square|rounded`). Audio and video: microphone, speakers and the device that rings;
+section; **corners** in about makes Copper's own panels, buttons and cards rounded to try
+that look (square is Copper's; the phone follows it; `copper corners square|rounded`). Audio and video: microphone, speakers and the device that rings;
 noise and echo removal (auto, Jami's, the system's, off) and automatic gain; the camera,
 its resolution and frame rate; call quality (auto lets Jami adapt; low, medium, high
 fix the video bitrate at 0.5, 1.5 or 4 Mb/s, applied again at every start since the
-daemon forgets it); the Joma desktop share's frame rate (30 or 60). Saved in Jami's own
+daemon forgets it); the Copper desktop share's frame rate (30 or 60). Saved in Jami's own
 configuration, and `share_fps`, `video_quality` in `quick.toml`.
 
 ## Your picture
 Your picture at the bottom of the rail opens your account: **change avatar** (or a click on the
 big picture there): choose a
 picture (cropped square) or **draw**. Contacts receive it with your profile and see it in their
-lists, headers and messages; `joma avatar <file>|--remove`. Pictures of contacts show wherever
+lists, headers and messages; `copper avatar <file>|--remove`. Pictures of contacts show wherever
 they appear.
 
 **Draw:** a grid from 8×8 to 128×128 cells (the slider under it; the picture is scaled
@@ -67,8 +67,8 @@ along), pen, eraser, fill, line, box and circle (press and drag; a circle from i
 the pen's width from 1 to 8 cells (for the eraser, line, box and circle too), mirror,
 colours from a grid of hues and greys (shift+click a colour: the background), **undo** and
 **redo**, clear, a live preview. **save image** opens the save dialog (it starts in
-Pictures/Joma) for the folder and the name of a PNG of about 1024 pixels; **use as avatar**
-sets it. `joma drawing pen <1-8>`, `joma drawing save [file]` (without a file: the dialog).
+Pictures/Copper) for the folder and the name of a PNG of about 1024 pixels; **use as avatar**
+sets it. `copper drawing pen <1-8>`, `copper drawing save [file]` (without a file: the dialog).
 
 **Turtle!** (beside draw): Logo's turtle with Scratch's blocks. Click a block to add it
 where the orange ▸ line is: after the chosen line, inside a chosen repeat or if. **end
@@ -82,20 +82,20 @@ line, the bin removes it. **run** walks the turtle over the grid (slow, normal, 
 once; "clear first" starts from an empty grid), and a change to a value runs it again.
 **examples**: square, circle, star, flower, square spiral, swirl, golden sunflower,
 staircase, snowflake, rainbow rose. The program is kept per account.
-`joma turtle --list`, `joma turtle <example>|<program.json> [--size N] [--out file.png]`
-runs one without the window; `joma ui turtle:<example>` shows one running.
+`copper turtle --list`, `copper turtle <example>|<program.json> [--size N] [--out file.png]`
+runs one without the window; `copper ui turtle:<example>` shows one running.
 
 ## Presence
 Jami only knows whether a contact has a device on the network (phones with push and a
-Jami app in the background always do), so Joma users tell each other more:
-- a full green dot: active on Joma (input in the last 5 minutes);
-- a faint dot: reachable on Jami, or away on Joma;
+Jami app in the background always do), so Copper users tell each other more:
+- a full green dot: active on Copper (input in the last 5 minutes);
+- a faint dot: reachable on Jami, or away on Copper;
 - the conversation header says "active now", "away since 14:20", or "on Jami · seen
-  14:32" (the last time they were active on Joma, or wrote).
+  14:32" (the last time they were active on Copper, or wrote).
 
 **become invisible / visible** in your picture's menu: invisible sends contacts nothing, and those who
 saw you active forget it; you still see theirs. Jami's own reachability cannot be
-hidden. Saved as `invisible` in `~/.config/joma/quick.toml`.
+hidden. Saved as `invisible` in `~/.config/copper/quick.toml`.
 
 ## Contacts
 The **contacts** tab (Ctrl+3, or Ctrl+Shift+K) lists everyone you added, with or
@@ -107,28 +107,28 @@ without a chat:
   row) to put them in any order. Dropping one among the starred stars it, below them
   unstars it;
 - **block** (click twice): Jami's ban. No messages, calls or requests from them, and no
-  Joma presence to them; they are not told. The history stays. Blocked contacts are at
+  Copper presence to them; they are not told. The history stays. Blocked contacts are at
   the bottom with **unblock**; unblocking brings the old chat back (Jami also starts a
-  new empty one, which Joma hides);
+  new empty one, which Copper hides);
 - **remove** (click twice): the contact and your chat with them leave Jami; add them
   again with + if needed.
 
-Saved in `~/.config/joma/quick.toml` (`starred`, `contact_order`).
+Saved in `~/.config/copper/quick.toml` (`starred`, `contact_order`).
 
 ## Your devices
-One Jami account can live on several devices (Joma or the Jami app); each has every
+One Jami account can live on several devices (Copper or the Jami app); each has every
 conversation. A message you send reaches your other devices first, and a contact who
 was offline gets it from whichever of your devices is online, even if the one you wrote
 on is off (tested: sender off, the second device delivered within seconds).
-- **Devices** tab: your devices, "this device" first. A dot shows which ones run Joma
+- **Devices** tab: your devices, "this device" first. A dot shows which ones run Copper
   now (active or away; they tell each other, also when you are invisible to contacts).
   The pencil renames this device; ⊘ revokes another (click twice): it loses the account.
 - **Link a device:**
-  1. on the new machine, Joma's welcome screen: **link to your account** shows a code and
-     its QR (or `joma link` prints it);
+  1. on the new machine, Copper's welcome screen: **link to your account** shows a code and
+     its QR (or `copper link` prints it);
   2. on a device that has the account: **Devices → paste the code** (the tab shows the
-     steps and the commands to copy) (or `joma link-device <code>`; the Jami app scans the QR);
-  3. Joma asks whether to send the account to the device at that address; the command
+     steps and the commands to copy) (or `copper link-device <code>`; the Jami app scans the QR);
+  3. Copper asks whether to send the account to the device at that address; the command
      line sends it without asking. An account with a password asks for it on the new
      device.
 
@@ -140,24 +140,24 @@ channels open on it (messages, conversation sync, file transfers, tunnels). The 
 **relayed** (through the account's TURN server, turn.jami.net by default: shown in yellow,
 slow), **Tailscale** (or Tailscale through a DERP relay, also yellow), **local network** or
 **direct**. Devices connect when there is something to send, so "not connected now" is
-normal. `joma connections [<to>] [--json]` prints the same for every connection, or for one
+normal. `copper connections [<to>] [--json]` prints the same for every connection, or for one
 conversation's members.
 
 ## Folder sync
 The **files** view (the folder icon in the rail, Ctrl+7) holds every synced folder. Turn
-sync on there, **add folder**, and it is kept the same on all your devices that run Joma
-with sync on (Joma runs its own Syncthing, reached through Jami: no server, no account).
-Folders from your other devices appear in `~/joma-sync/`. Devices keeps one line and a
+sync on there, **add folder**, and it is kept the same on all your devices that run Copper
+with sync on (Copper runs its own Syncthing, reached through Jami: no server, no account).
+Folders from your other devices appear in `~/copper-sync/`. Devices keeps one line and a
 link here. Needs `syncthing` installed.
 - **With people.** **share…** on one of your folders offers it to a contact or to a
   conversation's members. They see the offer in the conversation and in files (join /
-  not now); joined, it syncs into `~/joma-sync/<name>`. The owner writes, members read;
+  not now); joined, it syncs into `~/copper-sync/<name>`. The owner writes, members read;
   the owner (or an admin) switches a member to **writes**, or **everybody** at once; the
   owner names **admins** (group chats that become working groups). A member who only reads keeps
   what they change or delete on their side (the file stays in the folder for the
   others); **undo my changes** brings the shared files back.
 - **A conversation's files.** With sync on, a file you send in a conversation is also
-  copied into the conversation's folder, `~/joma-sync/conversations/<conversation>/<you>/`,
+  copied into the conversation's folder, `~/copper-sync/conversations/<conversation>/<you>/`,
   sorted into `images`, `gifs`, `audio` (voice messages in `audio/messages`), `video`
   (`video/messages`) and `documents`. Each member's files are their own folder: they
   write it, the others read it. The first file offers the folder to the members; once
@@ -178,76 +178,76 @@ link here. Needs `syncthing` installed.
   join by themselves. Inside a folder, **new folder** makes a sub-folder (if you edit it).
   **open in file browser** opens where you are in the system's file manager. Files
   dropped at the top or on Chat are sent in the chat; dropped on a folder you edit, they
-  are copied into it. What Joma adds to a folder (a new folder, dropped files) is told in
+  are copied into it. What Copper adds to a folder (a new folder, dropped files) is told in
   the chat as one coloured line, “Mara added folder Trip plans”, “Mara added Trip
   plans/plan.pdf”, or “added 3 files to Trip plans ▸”, which a click opens into the list;
   a click on a file opens the folder with it chosen. It is a text message starting with
-  📁, so the Jami app shows it as text. The folder again, or **messages**, goes back. `joma files chat <to>
-  [kind] [--json]`, `joma files folder <to> <name> [owner|everyone]`, `joma files put <to>
-  <folder[/sub]> <file…>`, `joma files add <to>
-  <file>`, `joma ui chat-files`.
+  📁, so the Jami app shows it as text. The folder again, or **messages**, goes back. `copper files chat <to>
+  [kind] [--json]`, `copper files folder <to> <name> [owner|everyone]`, `copper files put <to>
+  <folder[/sub]> <file…>`, `copper files add <to>
+  <file>`, `copper ui chat-files`.
 - **The folder view** shows the members (who reads, who writes), each device that syncs
   it with the path to it (relayed in yellow: slow for large files), your devices with a
   switch each, and the files: a folder opens, a click selects, a double click opens
-  (pictures in Joma's viewer), **show in folder**, **copy path**, **open in file
+  (pictures in Copper's viewer), **show in folder**, **copy path**, **open in file
   manager**; keys: j/k or the arrows move, Enter opens (a folder: goes in), Space shows a
   picture, Backspace goes up, Delete deletes (asking first); dropping files copies them in; the bin on a selected file moves it to the
   trash after a second click (it goes from the other devices too, which the second click
   says). When two devices changed a file at once, its row says **conflict** with **keep
   this** and **keep the other** (Syncthing's `.sync-conflict-` copy is folded under it).
   Old versions of changed and deleted files stay 30 days in the folder's `.stversions`.
-- Commands: `joma sync on|off|status [--json]`, `joma sync add <path> [label]`, `joma
-  sync remove <folder>`, `joma sync share <folder|path> <contact|conversation>`, `joma sync
-  offers`, `joma sync join <folder> [path]`, `joma sync decline|leave <folder>`, `joma
-  sync write <folder> <contact|all> on|off`, `joma sync admin <folder> <contact> on|off`, `joma sync device <folder> <device> on|off`,
-  `joma files [--json]`, `joma files ls <folder> [path] [--json]`, `joma files show
-  <folder>`, `joma files open <file>`. Contacts: `joma add <id>`, `joma requests`, `joma
+- Commands: `copper sync on|off|status [--json]`, `copper sync add <path> [label]`, `copper
+  sync remove <folder>`, `copper sync share <folder|path> <contact|conversation>`, `copper sync
+  offers`, `copper sync join <folder> [path]`, `copper sync decline|leave <folder>`, `copper
+  sync write <folder> <contact|all> on|off`, `copper sync admin <folder> <contact> on|off`, `copper sync device <folder> <device> on|off`,
+  `copper files [--json]`, `copper files ls <folder> [path] [--json]`, `copper files show
+  <folder>`, `copper files open <file>`. Contacts: `copper add <id>`, `copper requests`, `copper
   accept|decline <name|id>`.
 
 ## Backups
-`joma backup` encrypts the open account (or `joma backup <name>…`, `--all`) with one
-password and puts it in your private repo `github.com/<you>/joma-backup`, through your
-`gh` login (Joma creates the repo, private, and refuses a public one). `--file <path>`
-writes the backup to a file or a folder instead. `joma restore [<name>…] [--file <path>]`
+`copper backup` encrypts the open account (or `copper backup <name>…`, `--all`) with one
+password and puts it in your private repo `github.com/<you>/copper-backup`, through your
+`gh` login (Copper creates the repo, private, and refuses a public one). `--file <path>`
+writes the backup to a file or a folder instead. `copper restore [<name>…] [--file <path>]`
 brings accounts back, with the same Jami id (contacts and username stay valid); the
-conversation history comes back from your contacts and other devices. Joma asks for the
+conversation history comes back from your contacts and other devices. Copper asks for the
 password in its window (twice for a backup), never on the command line: a forgotten
-password makes the backup useless. `joma backup list`, `joma github status`.
+password makes the backup useless. `copper backup list`, `copper github status`.
 - **On a fresh install** (or Accounts → new account): **restore from your backup** on
   the welcome screen lists the accounts in your backup repo; pick them, type the
-  password once, and the account opens. `joma restore` works there too.
+  password once, and the account opens. `copper restore` works there too.
 - **Synced folders come back too**: a backup also keeps, encrypted beside the account
-  (`<id>.sync.jomabk`), whether sync was on, the folders and the folders shared with
+  (`<id>.sync.copperbk`), whether sync was on, the folders and the folders shared with
   contacts. After a restore, files shows **From your backup · set them up again** (or
-  `joma sync restored [yes|no]`): the folders return at their places (moved under the new
+  `copper sync restored [yes|no]`): the folders return at their places (moved under the new
   home folder if it differs) and fill from your other devices and contacts.
 - **An account that still runs elsewhere** gets this machine as a new device. Your other
   devices then show "new device … joined your account" in Devices with **keep** and
   **revoke** (also for a device linked from another of your devices), until you choose.
-  `joma devices [--json]` lists them, `joma devices keep <name|id>` keeps one.
-- **Without gh**: Joma signs in with its own GitHub App (Joma Messenger). It shows a code
+  `copper devices [--json]` lists them, `copper devices keep <name|id>` keeps one.
+- **Without gh**: Copper signs in with its own GitHub App (Copper Messenger). It shows a code
   (copy it, open github.com/login/device, type it); the app may write only your badge
-  gist and the repo `joma-backup`. Joma keeps the token in memory until it quits. The
-  app cannot create the repo: Joma says where to create it (private) and where to give
-  the app that repo. `joma github signin` shows the code in the window.
+  gist and the repo `copper-backup`. Copper keeps the token in memory until it quits. The
+  app cannot create the repo: Copper says where to create it (private) and where to give
+  the app that repo. `copper github signin` shows the code in the window.
 - **Back up now** in Accounts asks the password each time (twice) and backs up every
   account on this machine; the line says when the last backup worked.
-- **Automatic backups** (off unless you turn them on, Accounts → automatic): Joma asks
+- **Automatic backups** (off unless you turn them on, Accounts → automatic): Copper asks
   the password once and keeps it, with the GitHub App's refresh token when there is no
   gh, in the system keyring (libsecret); then it backs up all accounts once a day.
-  Turning it off deletes both from the keyring. `joma backup auto [on|off] [--json]`.
+  Turning it off deletes both from the keyring. `copper backup auto [on|off] [--json]`.
 
 ## The ✓ GitHub badge
 - **Show yours:** Accounts → **link to GitHub** lists the open account in a public
-  gist `joma.json` on your GitHub (through your `gh` login) and puts your GitHub name in
+  gist `copper.json` on your GitHub (through your `gh` login) and puts your GitHub name in
   the profile your contacts receive. Only the accounts you switch on are listed: one can
   be backed up and stay private. **unlink** takes it off again (the gist goes when it
-  lists nothing). `joma github publish [label]`, `joma github unpublish`.
+  lists nothing). `copper github publish [label]`, `copper github unpublish`.
 - **See theirs:** a contact whose profile names a GitHub user, and whose gist lists that
   Jami account, shows **✓ github.com/<name>** in the conversation's header. Checked when
   the profile arrives and again every 3 days, without a GitHub login.
-- **Add by GitHub name:** type `gh:<name>` in the add field: Joma shows the accounts that
-  user lists and adds the one you pick. `joma github find <name> [--json]`, `joma github
+- **Add by GitHub name:** type `gh:<name>` in the add field: Copper shows the accounts that
+  user lists and adds the one you pick. `copper github find <name> [--json]`, `copper github
   add <name> [label]`.
 - **When they move:** someone added by GitHub name stays tied to that name. If their gist
   later lists another Jami account (a lost or new one), their conversation offers to add
@@ -258,22 +258,22 @@ The bin in a conversation's header takes it off the lists (window, bar, notifica
 it stays in Jami, and its messages keep arriving quietly. The bin next to + in the chats
 list shows the removed ones: **restore** puts one back, **delete history** (click twice)
 deletes the conversation on your devices only. The contact stays: Jami starts a new
-empty chat with them. The removed list is `removed` in `~/.config/joma/quick.toml`.
+empty chat with them. The removed list is `removed` in `~/.config/copper/quick.toml`.
 
 ## Messages
 Requests on top (accept with Ctrl+Enter), then starred chats (the star in the header,
 Ctrl+Shift+F) in the order you drag them to, then the others newest first. Add a contact by
 Jami username or ID (Ctrl+N). History, typing indicator, unread counts, desktop
-notifications when the window is not active: the sender's picture with Joma's logo in a
-corner (their colour when they have none); @joma's messages with Joma's logo; a channel's
+notifications when the window is not active: the sender's picture with Copper's logo in a
+corner (their colour when they have none); @copper's messages with Copper's logo; a channel's
 new posts do not notify (the Feed tab counts them). Names come from peers' profiles and the
 name server.
 
 Ticks after the time of your messages, as in WhatsApp: ✓ sent from here, ✓✓ on the others'
 devices, ✓✓ in the accent colour once read (in a group, when everyone has); `!` in red if it
-failed. Reading is what Jami calls "displayed": Joma sends it when you open the chat, when a
+failed. Reading is what Jami calls "displayed": Copper sends it when you open the chat, when a
 message comes into the open chat, and when you come back to the window with it open. The
-Jami apps show the same states. `joma chat <who>` gives them as `ticks`.
+Jami apps show the same states. `copper chat <who>` gives them as `ticks`.
 
 ## Replies, reactions, edits
 Click a message (right click a file or picture) for what can be done with it:
@@ -293,14 +293,14 @@ Beside the message box:
 - ☺ **emoji**: a grid; a click types one at the cursor.
 - ▶ **YouTube**: searches YouTube for what is typed (yt-dlp, no account), a click puts
   the link in the box. A YouTube link in a conversation shows its thumbnail, title and
-  channel (fetched once from YouTube and kept in `~/.cache/joma/youtube`); a click opens
+  channel (fetched once from YouTube and kept in `~/.cache/copper/youtube`); a click opens
   it in the browser.
 - **GIFs** (the picture icon): the GIFs you keep in `~/Pictures/gifs` (`gif_dir` in
   `quick.toml` names another folder); typing in the message field filters them by
   name, a click sends one as a file, so it plays in the Jami app too. No online search:
   that needs an account and a key with Giphy or Tenor.
 - 🎤 **voice message** and 🎥 **video message** (from the camera): record, then send
-  or ✕. They go as files (`.ogg`, `.webm`) and play inside Joma:
+  or ✕. They go as files (`.ogg`, `.webm`) and play inside Copper:
   - a **voice message** looks like the Jami app's: a round play/pause button, the bars
     of its sound (they fill as it plays; a click on one jumps there), its length, and
     its words under it;
@@ -312,22 +312,22 @@ Beside the message box:
 ## Transcribing voice and video messages
 Voice and video messages (`.ogg`, `.m4a` from Jami for Android, …) in the open conversation come
 by themselves, also ones sent before this device joined, and have **play** even before
-they are here (it fetches, then plays). New ones (arrived since Joma started) are
+they are here (it fetches, then plays). New ones (arrived since Copper started) are
 **transcribed by themselves** (a video's sound too), one at a time: the words appear
 under them (a long transcript is folded to a line: click for all of it) and stay in
-Joma's cache (`~/.cache/joma/transcripts`). Older ones are not: **cc** under a voice
+Copper's cache (`~/.cache/copper/transcripts`). Older ones are not: **cc** under a voice
 message, or on a video's corner, transcribes it now. A video's subtitles show only with
-**cc** on. `joma transcribe <to> [n]` does the newest (or nth newest) one.
+**cc** on. `copper transcribe <to> [n]` does the newest (or nth newest) one.
 - **Your voice messages carry their transcript** (Settings → audio → my voice messages,
   on by default): once made, it is sent as a reply to the message that starts with 📝.
-  Any Jami app shows it as a reply; Joma shows it under the voice message instead.
+  Any Jami app shows it as a reply; Copper shows it under the voice message instead.
 - **This device** (Settings → audio): transcribes **for itself** (default), **for all
   my devices** (an always-on machine: every conversation's new voice and video
   messages, also without opening them; the words reach your other devices that are on,
   and your own voice messages get their transcript attached even when sent from the
-  phone), or **does not transcribe**. The page lists your devices that run Joma and what
+  phone), or **does not transcribe**. The page lists your devices that run Copper and what
   each does (they tell each other every half hour); while one of them transcribes for
-  all, the others give it three minutes before doing a new message themselves. `joma
+  all, the others give it three minutes before doing a new message themselves. `copper
   transcription [self|all|off|send|nosend] [--json]`.
 - **Settings → audio → voice messages**: Superwhisper is the engine (whisper.cpp was
   removed, user 2026-11-28): **superwhisper offline** (default: used only when
@@ -336,8 +336,8 @@ message, or on a video's corner, transcribes it now. A video's subtitles show on
 
 ## Watching together
 Type `@youtube epic fails` (the YouTube button beside the message box writes `@youtube `
-for you) and Enter: Joma searches and sends the first five results to the conversation
-(as text with links, readable in any Jami app); Joma shows them as cards. Each has **for
+for you) and Enter: Copper searches and sends the first five results to the conversation
+(as text with links, readable in any Jami app); Copper shows them as cards. Each has **for
 me** (plays in your own mpv) and **together** (invites the conversation); when a session
 runs, **queue** and **switch** instead. A single YouTube link's card has the same.
 
@@ -350,13 +350,13 @@ that passes when at least half of the participants agree, the proposer included:
 people both command at once; in a group the others see it with **yes**/**no** and the
 count. Doing it in mpv counts as proposing it (in a group your player stays with the
 others until it passes). Adding to the queue needs no vote; at a video's end the queue
-goes on. `joma watch-together <to> <url>` starts one from the command line.
+goes on. `copper watch-together <to> <url>` starts one from the command line.
 
-## Feed and @joma
-A second tab, under Chats (Ctrl+2): channels run by **@joma**, an agent on this computer.
-Set it up once (the Feed tab or Settings › @joma): it gets a Jami account of its own (no
-username; others see it as "joma · <your name>"). Channels are made in the Feed tab: **new
-channel**, a channel's **change**, or **@joma** in the header open its chat in the right
+## Feed and @copper
+A second tab, under Chats (Ctrl+2): channels run by **@copper**, an agent on this computer.
+Set it up once (the Feed tab or Settings › @copper): it gets a Jami account of its own (no
+username; others see it as "copper · <your name>"). Channels are made in the Feed tab: **new
+channel**, a channel's **change**, or **@copper** in the header open its chat in the right
 panel. Tell it what to follow: it answers with a draft (what it looks for, what it skips, the sources,
 the times) and three buttons: **create**, **change it**, **try once, don't post**.
 
@@ -365,122 +365,122 @@ releases and web searches at its times, keeps what fits and posts cards: the sou
 coloured tag, a picture, the title, a short summary and **why** it is for you; a story card
 brings several sources together, with Wikipedia links for terms. 👍 and 👎 teach it
 (after a few, it adds "learned" lines to its recipe); **comment** opens the thread on the
-right; write **@joma** there to ask why, to find more, or to say what to show less of:
+right; write **@copper** there to ask why, to find more, or to say what to show less of:
 recipe changes show as a line with **undo**. **send to…** puts a card in a chat.
 
-**joma**, pinned on top of Chats, is @joma's live chat: ask about anything and it answers
+**copper**, pinned on top of Chats, is @copper's live chat: ask about anything and it answers
 with its sources, or with a story card (links, Wikipedia terms) when there is one. Comment
-on a card there (its or yours) and it answers in the card's comments. `joma feed ask
+on a card there (its or yours) and it answers in the card's comments. `copper feed ask
 [--in <card>]` does the same from the command line.
 
 **Cards in any chat**: the card button beside the attachment one writes a card (title, a
 link or several, which make a story, and text; the picture comes from the link). It is
-posted like @joma's cards: everyone in the chat reacts (👍 👎) and comments, and its
+posted like @copper's cards: everyone in the chat reacts (👍 👎) and comments, and its
 comments open on the right of the chat, so a card works as a thread (comments do not fill
-the chat). `joma card <to> --title … --link … --text …`.
+the chat). `copper card <to> --title … --link … --text …`.
 
 The Feed tab lists All channels, yours (a switch turns one off: it stops running) and
 those you follow. A channel's page shows its posts and its recipe (**recipe** shows or hides it); the
-header's **edit** opens the chat with @joma about it, the recipe's **edit** a form: name,
+header's **edit** opens the chat with @copper about it, the recipe's **edit** a form: name,
 what it is about, what it looks for and skips, sources (pick the kind, type the target),
-the times, posts a run, old posts, who may call @joma, the models; **save** keeps it.
+the times, posts a run, old posts, who may call @copper, the models; **save** keeps it.
 **invite** lets a contact follow it. The panel's buttons:
-new channel, run all, usage, the model. Settings › @joma: the model
+new channel, run all, usage, the model. Settings › @copper: the model
 for each role (scout, writer, chat: haiku, sonnet, opus) and the usage per channel and
-model. @joma thinks with Claude Code, installed and signed in here: runs count against that
-account. `joma feed` drives all of it.
+model. @copper thinks with Claude Code, installed and signed in here: runs count against that
+account. `copper feed` drives all of it.
 
 **Dates, news and stories** (discussion 2026-12-08-timeline). Every source keeps the date
-it was published; when a feed or a web search gives none, @joma reads it from the page. A
+it was published; when a feed or a web search gives none, @copper reads it from the page. A
 card says when it happened and when its sources came out ("Dec 7 · 3 sources, Dec 5–7")
 and when it was posted. Items older than the channel's window (**news is at most N days
 old**, a week by default) are never posted as news: they go to the channel's archive and
 into stories. A card whose sources have no date at all says **no date found** with **mark
-as outdated** (🕰): `joma feed undated` counts how many come and how many were old, before
+as outdated** (🕰): `copper feed undated` counts how many come and how many were old, before
 deciding to drop them.
 
 There are two sizes. **News**: one thing, or a few sources telling the same thing.
-**Stories**: an event with a dated timeline that grows. A run gives @joma the open
+**Stories**: an event with a dated timeline that grows. A run gives @copper the open
 stories: what fits one becomes an entry of it, placed at its own date, and the story comes
 back to the top as updated instead of a second card. An entry dated before what the story
 already told is a late find, ◷ in blue for good; new entries are ★ in amber until you read
 them; corrections ✎. Each update says what it changed, and a story opens with what changed
 since you read it. Stories also come from **ask for research** (a question; the research
-model, opus by default, with its cost said first) and **follow a topic** (a story @joma
+model, opus by default, with its cost said first) and **follow a topic** (a story @copper
 looks at again every week or month), from every channel's runs, and from a channel's week
 (its **digest**: week, month or off). Stories can be archived (they stop updating),
-deleted, or merged; @joma suggests a merge when two look alike, never on its own.
+deleted, or merged; @copper suggests a merge when two look alike, never on its own.
 
 The Feed tab has **now** (the timeline, newest first, a separator per day) and
 **stories** (followed topics and research, stories, weeks). On each card **not for me**
 puts it away (👎, which teaches the channel; **undo** above the list) and **dive in** opens
 a story on the right, or a news card's comments. **catch up** shows one card at a time:
 ← not for me, → dive in, ↓ later. A story on the right: what changed, its summary, the
-timeline with each source's date, who follows it, how often @joma looks again, **look
+timeline with each source's date, who follows it, how often @copper looks again, **look
 now**, archive, merge into…, delete, then its room: comments on any of its versions, and
-**expand**, **what came before?**, **other side**, **correct this**, which ask @joma; what it
-adds or corrects goes into the timeline. In @joma's chat: `research <question>`, `follow
+**expand**, **what came before?**, **other side**, **correct this**, which ask @copper; what it
+adds or corrects goes into the timeline. In @copper's chat: `research <question>`, `follow
 <topic>` (then `go`), `stories`, `archive|unarchive <story>`, `merge <a> into <b>`, `delete
-story <s>`, `undated`. `joma feed stories|story|research|follow|merge|every|not-for-me|
-outdated|undo|undated|deck`, `joma feed archive|unarchive|delete|refresh story <s>`, `joma
+story <s>`, `undated`. `copper feed stories|story|research|follow|merge|every|not-for-me|
+outdated|undo|undated|deck`, `copper feed archive|unarchive|delete|refresh story <s>`, `copper
 ui feed-now|feed-stories|feed-catchup|feed-channel:<name>|feed-recipe|story:<id>`.
 
 A channel's recipe opens only from **edit channel** in its header (picking a channel or a
-chip shows its posts); the recipe has **edit** (the form), **@joma** (change it by
+chip shows its posts); the recipe has **edit** (the form), **@copper** (change it by
 talking) and **hide**. Every panel on the right has **hide**, and the window's ✕ above a
 panel closes that panel, not the window. Every card says its dates: news **published**
-(its sources) and **found** (when @joma posted it), stories **updated** (the last update),
+(its sources) and **found** (when @copper posted it), stories **updated** (the last update),
 with the day always written, here and on the phone.
 
 ## Files
 Paste a picture (Ctrl+V), paste files copied in the file manager, or drop files on the
 conversation: they wait above the composer (✕ removes one) and Enter sends them, after
 the text if any. Pictures (png, jpg, gif, webp, bmp) show in the conversation once here;
-a click shows one large inside Joma, with before / after through the conversation's
-pictures, **open outside** (the system's viewer) and Esc to close. Pasted pictures are kept in `~/.cache/joma/pasted` (Jami sends files
+a click shows one large inside Copper, with before / after through the conversation's
+pictures, **open outside** (the system's viewer) and Esc to close. Pasted pictures are kept in `~/.cache/copper/pasted` (Jami sends files
 from where they are).
-Send with the clip button in a conversation or `joma send-file`. Received files up to 50 MB download by
-themselves into `~/Downloads/joma/` (a desktop notification says when); larger ones show
+Send with the clip button in a conversation or `copper send-file`. Received files up to 50 MB download by
+themselves into `~/Downloads/copper/` (a desktop notification says when); larger ones show
 their size in the chat: click to download. Click a received file to open it. Files you
 send from your phone or another computer come by themselves too, or with a click when
 larger (they could not be downloaded at all before).
 
 ## In the bar
-Joma lives in the system tray, which the Omarchy bar shows: the j in the theme's
+Copper lives in the system tray, which the Omarchy bar shows: the j in the theme's
 colour, its dot lavender online, green with unread messages, red offline, grey invisible.
-- **Click the icon, or Super+Alt+M (`joma toggle`):** the compact panel drops down under
+- **Click the icon, or Super+Alt+M (`copper toggle`):** the compact panel drops down under
   the bar at the right: the list, then one conversation at a time (Esc goes back).
   Again: it hides.
 - **Right click:** open, invisible, start at login, quit.
-- **Opening Joma** (the launcher, `joma`): a floating window, 980×680, centred, like a
+- **Opening Copper** (the launcher, `copper`): a floating window, 980×680, centred, like a
   messenger app. the **expand** icon in the panel's rail pops out to it; the **tray** icon pops
   back in.
 - **Closing the window** (the **✕** at its top right, red under the mouse, or Super+W)
-  hides it to the tray; Joma keeps receiving messages and
-  calls. `joma`, the launcher, `joma open` or an incoming call bring it back. Ctrl+Q,
-  `joma quit` or Quit in the tray's menu quits. **Settings → about → window ✕**: "quits
-  Joma" makes the ✕ (and Super+W) quit instead. `joma close` does what the ✕ does,
-  `joma close-quits on|off` sets it.
-- **`joma --hidden`** starts in the tray, as the login start does.
+  hides it to the tray; Copper keeps receiving messages and
+  calls. `copper`, the launcher, `copper open` or an incoming call bring it back. Ctrl+Q,
+  `copper quit` or Quit in the tray's menu quits. **Settings → about → window ✕**: "quits
+  Copper" makes the ✕ (and Super+W) quit instead. `copper close` does what the ✕ does,
+  `copper close-quits on|off` sets it.
+- **`copper --hidden`** starts in the tray, as the login start does.
 
 ## Setting up
-At every start Joma writes its launcher entry and icons (`~/.local/share/applications`,
+At every start Copper writes its launcher entry and icons (`~/.local/share/applications`,
 `~/.local/share/icons`). A banner offers the rest, each with one click, and goes away
 when done or closed:
 - **pin the icon in the bar:** new tray icons wait in the tray's drawer; this adds
-  `joma` to the tray's `pinned` in `~/.config/omarchy/shell.json`;
+  `copper` to the tray's `pinned` in `~/.config/omarchy/shell.json`;
 - **Super+Alt+M:** a block in `~/.config/hypr/bindings.lua`, offered only when the keys
   are free;
-- **start at login:** the systemd user unit `joma.service` (`joma --hidden`); also in
+- **start at login:** the systemd user unit `copper.service` (`copper --hidden`); also in
   the tray's menu.
 
-Each piece names the `joma` that wrote it (the mise shim when installed with mise), and
-is rewritten at start if Joma moved. Backups: `shell.json.joma-backup`,
-`bindings.lua.joma-backup`.
+Each piece names the `copper` that wrote it (the mise shim when installed with mise), and
+is rewritten at start if Copper moved. Backups: `shell.json.copper-backup`,
+`bindings.lua.copper-backup`.
 
 ## Beside the Jami app
-Joma and the Jami app share accounts and history, and only one may run at a time. When
-the Jami app opens while Joma runs, Joma pauses (a notification says so) and comes back
+Copper and the Jami app share accounts and history, and only one may run at a time. When
+the Jami app opens while Copper runs, Copper pauses (a notification says so) and comes back
 by itself when the Jami app quits.
 
 ## Calls
@@ -491,17 +491,17 @@ picture when there is one. Remote video in the call panel; Ctrl+Shift+Enter give
 window, F11 the whole screen (as for a shared desktop, below).
 
 ## Desktop share
-Without a call: the screen button in a conversation's header or `joma share <to>`. The other Joma asks its user ("… wants to show you their
-screen": watch or decline, or `joma watch <to>`); no call starts and nothing goes into
+Without a call: the screen button in a conversation's header or `copper share <to>`. The other Copper asks its user ("… wants to show you their
+screen": watch or decline, or `copper watch <to>`); no call starts and nothing goes into
 the history. Either side stops it; the sharer's share ends when the viewer leaves. If the
-peer has no Joma, Joma calls them with the microphone off and shares through Jami.
-In a call: Ctrl+Shift+S. With a Joma peer: gliff's pipeline, sharp text, the pointer
+peer has no Copper, Copper calls them with the microphone off and shares through Jami.
+In a call: Ctrl+Shift+S. With a Copper peer: gliff's pipeline, sharp text, the pointer
 drawn on the viewer. Otherwise: Jami's screen share through the portal.
 
-**What to share.** With a Joma peer, Joma first shows every screen and window with a
+**What to share.** With a Copper peer, Copper first shows every screen and window with a
 thumbnail; pick one, or **area…** to draw a rectangle on a screen. A window is sent
 alone, even when other windows cover it or it is on another workspace. In a call, "Jami's share" goes through the portal instead.
-`joma share <to> --source screen:<output>|window:<address>|area:<output>@x,y,wxh|focused`
+`copper share <to> --source screen:<output>|window:<address>|area:<output>@x,y,wxh|focused`
 skips the question
 (addresses as `hyprctl clients` prints them).
 
@@ -509,7 +509,7 @@ skips the question
 what goes out, as a live picture refreshed about once a second, with its name; "change"
 picks another screen or window without interrupting the viewer.
 
-**Pointing and drawing.** While watching a Joma share, the bar under it has **laser**
+**Pointing and drawing.** While watching a Copper share, the bar under it has **laser**
 (your pointer shows on their screen as a red dot) and **pen** (drag to draw, four
 colours); **clear** wipes the drawing on both sides. The sharer sees it on their own
 screen, over every window and without catching clicks, and has **clear drawings** in
@@ -519,7 +519,7 @@ their share strip; drawings go when the viewer leaves or the source changes.
 with one on, your pointer draws on the shared screen instead of clicking, and viewers
 see it; a right click on that screen gives the pointer back. **screenshot** (in the
 strip, and under the stage for viewers) saves the shared screen with the drawings in
-`~/Pictures/joma` and sends it to the conversation. `joma draw laser|pen|off|clear|shot`
+`~/Pictures/copper` and sends it to the conversation. `copper draw laser|pen|off|clear|shot`
 does the same from a key binding.
 
 **Watching.** The bar under the stage drags to share the height between the stage and
@@ -533,72 +533,72 @@ the touchpad zooms where the pointer is; the touchpad, Shift+wheel or dragging p
 back. Ctrl+= / Ctrl+- / Ctrl+0 zoom in, out and back to fit.
 
 ## Quick Messages
-Ctrl+. and Alt+1…9 in the window or the panel; `joma send` and `joma send-quick`.
+Ctrl+. and Alt+1…9 in the window or the panel; `copper send` and `copper send-quick`.
 
 ## Command line
-`joma chat <to> [n]` (JSON), `joma call <to> [--video]`, `joma share <to> [--source …]`, `joma watch <to>`,
-`joma send-file <to> [path]`, `joma open <to>`, `joma block <to>`, `joma unblock <to>`, `joma link`, `joma link-device <code>`, `joma accounts`, `joma account <name>`, `joma devices [keep <dev>]`, `joma ui settings|profile|keys|menu|chat-menu|emoji|quick|close`, `joma connections [<to>] [--json]`, `joma sync status|on|off|add|remove`, `joma backup [list]`, `joma restore`, `joma github status|publish|unpublish|find|add`, `joma quit`, `joma probe [--bench]` (the
+`copper chat <to> [n]` (JSON), `copper call <to> [--video]`, `copper share <to> [--source …]`, `copper watch <to>`,
+`copper send-file <to> [path]`, `copper open <to>`, `copper block <to>`, `copper unblock <to>`, `copper link`, `copper link-device <code>`, `copper accounts`, `copper account <name>`, `copper devices [keep <dev>]`, `copper ui settings|profile|keys|menu|chat-menu|emoji|quick|close`, `copper connections [<to>] [--json]`, `copper sync status|on|off|add|remove`, `copper backup [list]`, `copper restore`, `copper github status|publish|unpublish|find|add`, `copper quit`, `copper probe [--bench]` (the
 GPUs the desktop share can use).
 
 ## Install
-`curl -LsSf https://raw.githubusercontent.com/zengarden-labs/joma-messenger/main/install.sh | sh`
+`curl -LsSf https://raw.githubusercontent.com/zengarden-labs/copper-messenger/main/install.sh | sh`
 installs `jami-daemon`, `syncthing` and `mise` with pacman, then the latest release with mise
-(`JOMA_VERSION=<v>` picks one). By hand: `mise use -g github:zengarden-labs/joma-messenger@<v>` (needs the `jami-daemon`
-package). Joma points its launcher and login unit at mise's shim, so a new version is
+(`COPPER_VERSION=<v>` picks one). By hand: `mise use -g github:zengarden-labs/copper-messenger@<v>` (needs the `jami-daemon`
+package). Copper points its launcher and login unit at mise's shim, so a new version is
 what starts next. `scripts/install.sh [host]` builds a release and installs
-`~/.local/bin/joma` instead (for development or another machine over SSH); it refuses
-when mise has Joma here, since the two would compete and the launcher would start
+`~/.local/bin/copper` instead (for development or another machine over SSH); it refuses
+when mise has Copper here, since the two would compete and the launcher would start
 whichever ran last.
 
 ## Updates
-Joma asks GitHub for its releases shortly after it starts and every six hours. When a
+Copper asks GitHub for its releases shortly after it starts and every six hours. When a
 newer one exists, an orange download icon shows in the rail (and a desktop notification
 says so once): it opens **settings → about**, where **update and restart** installs it
-with mise and starts the new version. A Joma not installed with mise shows the command
+with mise and starts the new version. A Copper not installed with mise shows the command
 instead. **Channel**: stable releases only (the default), or pre-releases too
 (`prereleases` in `quick.toml`). Versions between stable releases are numbered
 `0.5.2.dev0`, `.dev1`, … (`0.5.2-dev.1` for Cargo and in the release tag); publish one
 with `scripts/release.sh "notes" --pre`.
 
 ## On the phone (Android, first build)
-Cards (the feed's posts and stories, @joma's drafts, cards posted in chats) show like X
+Cards (the feed's posts and stories, @copper's drafts, cards posted in chats) show like X
 posts: the author, the source, a picture, the text, 💬 👍 👎; 💬 opens the comments under
 the card and "Write a comment…" answers it (0.1.0.dev11).
 
-**Feed** (the second icon in the bar, 0.1.0.dev12): @joma's channels and live chat as on
+**Feed** (the second icon in the bar, 0.1.0.dev12): @copper's channels and live chat as on
 the desktop. **now** lists news and stories by day, channel chips on top (tap shows one,
 long press hides one); swipe a card left for not for me (👎 after a few seconds, **undo**
 in the bar below), right to dive in. **stories** groups followed topics and research,
 stories and weeks, with **+ ask for research** and **+ follow a topic** (they write to
-@joma's live chat, which says the cost first: answer "go" there) and the archived ones.
+@copper's live chat, which says the cost first: answer "go" there) and the archived ones.
 **catch up** shows one card at a time (not for me, later, dive in). A story shows what is
 new since you read it, the timeline (★ new, ◷ found late, ✎ corrected) with its sources'
 dates, the comments of all its versions and expand / what came before? / other side /
-correct this, which ask @joma. A card says when it happened; "no date found · mark as
+correct this, which ask @copper. A card says when it happened; "no date found · mark as
 outdated" marks an undated one. Cards and buttons are square, rounded when the desktop's
 **corners** setting says so.
 
-`android/build.sh` builds **joma for Android**: an APK (arm64) at
-`~/builds/joma-android/joma-<version>.apk` (for example `joma-0.1.0.dev2.apk`), installed by hand (open it on the phone and allow
+`android/build.sh` builds **copper for Android**: an APK (arm64) at
+`~/builds/copper-android/copper-<version>.apk` (for example `copper-0.1.0.dev2.apk`), installed by hand (open it on the phone and allow
 installing from that app; Play Protect warns about an unknown developer). It is the
-Jami Android app with joma's name, icon, palette, font, icons and words, and its own id
-(`io.github.dzanaga.joma`), so it installs beside the Jami app. What Jami Android does,
+Jami Android app with copper's name, icon, palette, font, icons and words, and its own id
+(`io.github.zengardenlabs.copper`), so it installs beside the Jami app. What Jami Android does,
 it does: an account created on the phone or linked from the desktop (desktop: Devices →
 paste the code the phone shows), chats with people and groups, requests, adding by
 Jami username or ID, voice and video messages, files and pictures, notifications, calls.
 Square and flat like the desktop, in the colours of the desktop's Omarchy theme, dark by default; it stays running in the background (a permanent notification) since it
-has no Google push. joma's own extras (desktop share, presence, watching together) are
+has no Google push. copper's own extras (desktop share, presence, watching together) are
 not there yet. Verified in an emulator (account, a chat between two local accounts,
 notifications); calls, voice messages and files not yet tried. Design:
 `docs/design/07-android.md`.
 - **Themes** (0.1.0.dev3): Settings → appearance → **Theme** lists Omarchy's 23 themes
   (catppuccin, nord, tokyo-night, the light ones…), **As built** (the build machine's
-  theme), and **Same as my Omarchy desktop**: your desktop Joma tells your devices its
+  theme), and **Same as my Omarchy desktop**: your desktop Copper tells your devices its
   theme (at start, when you change it, and every half hour), and the phone follows. Light
   themes switch the app to light. The dark-mode switch is gone: the theme decides.
 - **Restore from your GitHub backup** (0.1.0.dev3, first screen of a new install, under
-  import from backup): sign in with Joma's GitHub App (a code to type on GitHub), pick
-  an account from your private `joma-backup`, type the backup's password; the account
+  import from backup): sign in with Copper's GitHub App (a code to type on GitHub), pick
+  an account from your private `copper-backup`, type the backup's password; the account
   comes back with the same Jami ID, contacts and username (the phone joins it as a new
   device; your desktop shows it under new devices).
 - **The compact panel's look** (0.1.0.dev4, 0.1.0.dev5): a bar at the bottom like the
@@ -612,13 +612,13 @@ notifications); calls, voice messages and files not yet tried. Design:
   online / reachable / offline under the name, the send arrow instead of 👍.
 
 ## On the iPhone (started)
-`ios/` builds **joma for iOS** on Linux, without a Mac: `ios/build.sh` (or
+`ios/` builds **copper for iOS** on Linux, without a Mac: `ios/build.sh` (or
 `scripts/remote-build.sh ios` on another machine) builds libjami for the iPhone, then
 `xtool dev` in `ios/app` builds the app, signs it with your Apple ID and installs it over
-USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanaga.joma`.
+USB. It is Copper's own SwiftUI app (not Jami iOS reskinned), id `io.github.zengardenlabs.copper`.
 - **Restore from your GitHub backup** (the first screen while there is no account): sign
-  in with Joma's GitHub App (a code to type on GitHub), pick an account in your private
-  `joma-backup`, type the backup's password; it is decrypted on the phone and the iPhone
+  in with Copper's GitHub App (a code to type on GitHub), pick an account in your private
+  `copper-backup`, type the backup's password; it is decrypted on the phone and the iPhone
   joins the account as a new device (your desktop shows it under new devices).
 - **Chats:** one line per conversation, newest first (name, last message, 24-hour time),
   your account's state at the top; a conversation shows its text messages (yours on the
@@ -629,43 +629,43 @@ USB. It is Joma's own SwiftUI app (not Jami iOS reskinned), id `io.github.dzanag
   then by name; online / offline / request sent; a tap opens your chat) and
   **settings**: your account (name, username, Jami ID, state), your devices (this one
   first) and **Theme**: Omarchy's 23 themes, or **Same as my Omarchy desktop** (the
-  default: your desktop Joma sends its theme when it starts, when it changes and every
-  half hour; the phone takes it while joma is open). Light themes make the app light.
+  default: your desktop Copper sends its theme when it starts, when it changes and every
+  half hour; the phone takes it while copper is open). Light themes make the app light.
 - **Pictures and files** in a conversation: pictures show in the chat (they come by
   themselves up to 50 MB, as on the desktop), other files show name and size and come
   on a tap; a tap on one that is here opens it (Quick Look: share, save, open in another
   app). **+** beside the message box sends photos and videos (up to 10 at once) or any
-  file. Received and sent files are in the Files app under On My iPhone → joma → Joma.
+  file. Received and sent files are in the Files app under On My iPhone → copper → Copper.
   Photos go upright (as JPEG), so the desktop shows them the right way up.
 - **Voice messages** play in the chat: a round play button, the level bars (tap, or drag
   along them, to move), the length, and the desktop's transcript under it ("more" for long ones). They
   come by themselves; one plays at a time, also with the phone on silent. With the message
-  box empty, the **microphone** records one (joma asks for the microphone the first
+  box empty, the **microphone** records one (copper asks for the microphone the first
   time): the time and level show, the arrow sends it, the bin drops it. It goes as .m4a,
   like Jami for Android's, so the desktop plays and transcribes it.
 - **Audio calls**: the phone button at the top of a conversation calls (a group: everyone
   in it); a call fills the screen with the name, the time, **mute**, **speaker** and
-  **hang up** (sound on your headset when one is connected, else the earpiece), and goes on with the screen locked. A call coming in while joma is open
+  **hang up** (sound on your headset when one is connected, else the earpiece), and goes on with the screen locked. A call coming in while copper is open
   shows **answer** and **decline**; one call at a time (a second is declined).
 - **Video calls**: the camera button beside the phone button calls with video. The other
   side's video fills the screen, yours sits in a corner (the arrows switch front and
   back camera); **camera** turns yours on or off, and turns an audio call into a video
   one. A video call coming in offers **answer** (camera off) and **with video**. Video
-  calls go to the loudspeaker unless a headset is on. joma asks for the camera the
+  calls go to the loudspeaker unless a headset is on. copper asks for the camera the
   first time. With a free Apple account the app opens for 7 days
 after installing, and messages arrive only while it is open (no Apple push). Design:
 `docs/design/08-ios.md`.
 
 ## The Flutter app (D-29, started)
-`mobile/` is one app for both phones, Flutter screens on Joma's Rust crates with
-libjami, id `io.github.dzanaga.joma.flutter` (it sits beside the apps above). It
+`mobile/` is one app for both phones, Flutter screens on Copper's Rust crates with
+libjami, id `io.github.zengardenlabs.copper.flutter` (it sits beside the apps above). It
 restores your account from your GitHub backup, lists your chats (names from the
 contacts' profiles and the name server) and sends and receives messages. **Requests**
 (someone adding you, an invitation to a group) show at the top of Chats with **Accept**
 and **Decline**; an accepted one becomes a chat.
-- **Joma's look**: Omarchy's 23 themes, JetBrains Mono, square corners (rounded when
+- **Copper's look**: Omarchy's 23 themes, JetBrains Mono, square corners (rounded when
   your desktop says so), **Same as my desktop** by default; the sliders in Chats open
-  Settings with the theme list and the corners. Joma's icon.
+  Settings with the theme list and the corners. Copper's icon.
 - **Photos and files**: pictures show in the chat (they come by themselves up to 50 MB),
   tap one for the whole picture (pinch to zoom, share or save); other files show name and
   size, come on a tap, and a second tap opens them in another app or saves them. **+**
@@ -677,15 +677,15 @@ and **Decline**; an accepted one becomes a chat.
   With the message box empty the **microphone** records one (the time and level show;
   the arrow sends it, the bin drops it); it goes as .m4a, which the desktop plays and
   transcribes.
-- **Notifications** (Android): a message or a request while Joma is closed or in another
+- **Notifications** (Android): a message or a request while Copper is closed or in another
   conversation, one notification per chat with its unread messages and **Reply**; a tap
-  opens the chat. Joma stays connected in the background (the quiet "Joma is connected"
+  opens the chat. Copper stays connected in the background (the quiet "Copper is connected"
   notification, which you can hide in Android's settings) and starts with the phone. The
-  first start asks to notify and to always run in the background: allow both, Joma has no
+  first start asks to notify and to always run in the background: allow both, Copper has no
   push. On some phones (Xiaomi, Huawei…) also allow it to start by itself in the phone's
   own battery or autostart settings.
-- **Notifications on the iPhone**: the same, while Joma is open and for half a minute
-  after you leave it. After that iOS wakes Joma now and then (every 15 minutes at best,
+- **Notifications on the iPhone**: the same, while Copper is open and for half a minute
+  after you leave it. After that iOS wakes Copper now and then (every 15 minutes at best,
   often less: iOS decides) to fetch what came and notify, so messages can come late. A
   free Apple account gives no push.
 - **Calls** (Android, audio): the phone button in a conversation calls it; a call rings
@@ -696,40 +696,48 @@ and **Decline**; an accepted one becomes a chat.
   iPhone come later.
 
 ## Log
+- 0.6.0.dev10 (2026-12-11): **Joma is now Copper** (D-33): the app, the `copper`
+  command, the window, the launcher, the tray icon and @copper. The first start moves what
+  Joma left: `~/.config/joma`, `~/.cache/joma` and `~/.local/share/joma` become `copper`,
+  the old launcher entry, login unit, Super+Alt+M block and tray pin are replaced. Still
+  read from devices and files of before: `application/x-joma-…` messages, cards marked
+  `⟦joma⟧`, `.jomabk` backups and the `joma-backup` repo, `X-JOMA-GITHUB` profile lines,
+  `joma.json` gists (renamed when Copper writes yours), @joma in comments. Phone apps:
+  `io.github.zengardenlabs.copper` (a new app: restore from the GitHub backup).
 - 0.6.0.dev9 (2026-12-10): a picture in a chat shows as a picture: a box saying
   "downloading…" until it is here, then only the picture (the file line no longer stays
   over it); a click opens the viewer.
 - 0.6.0.dev8 (2026-12-08): a channel's recipe opens only from **edit channel** (with
-  edit, @joma, hide); the window's ✕ over a Feed panel closes the panel; every card says
+  edit, @copper, hide); the window's ✕ over a Feed panel closes the panel; every card says
   its dates (news published and found, stories updated, always with the day), on the
-  phone too (Android 0.1.0.dev13); `joma ui feed-channel:<name>|feed-recipe`.
+  phone too (Android 0.1.0.dev13); `copper ui feed-channel:<name>|feed-recipe`.
 - 0.6.0.dev7 (2026-12-08): the Feed's cards keep their height again (news in Now were
   squeezed and cut, unreadable, in 0.6.0.dev6).
 - 0.6.0.dev6 (2026-12-08): dates on every source (read from the page when missing),
   old items never posted as news, undated ones marked with "mark as outdated"; news and
   stories: timelines that grow, late finds (◷) at their date, corrections, research,
   followed topics, weekly digests, archive, merge; the Feed tab's now, stories and catch
-  up, not for me with undo, dive in; corners square or rounded (`joma corners`).
+  up, not for me with undo, dive in; corners square or rounded (`copper corners`).
 - 0.6.0.dev5 (2026-12-03): cards in any chat (the card button beside attachments): reacted
   to and commented on, their comments a thread on the right; the live chat is a plain chat
-  again (no thread list), @joma answering in it and in its cards' comments; `joma card`;
-  `joma chat` gives message ids.
+  again (no thread list), @copper answering in it and in its cards' comments; `copper card`;
+  `copper chat` gives message ids.
 - 0.6.0.dev4 (2026-12-03): a channel's recipe opens and closes, and is edited in a form
-  (no more JSON file); the header's edit talks to @joma; notifications show the sender's
-  picture with Joma's logo, @joma's show the logo; channel posts count as unread and do not
+  (no more JSON file); the header's edit talks to @copper; notifications show the sender's
+  picture with Copper's logo, @copper's show the logo; channel posts count as unread and do not
   notify.
-- 0.6.0.dev3 (2026-12-03): @joma's channel chat moved into the Feed tab's right panel
-  (new channel, change, @joma); Chats has its live chat instead, with threads: ask about
-  a topic, get an answer with sources or a story card; `joma feed ask`, `joma feed threads`.
-- 0.6.0.dev2 (2026-12-03): @joma is named after its owner ("joma · Dario"), so two people's
-  @joma differ; comments still call it with @joma.
-- 0.6.0.dev1 (2026-12-03): the Feed tab and @joma (discussion 2026-12-03-feed): channels
-  made by talking to @joma, run on a schedule over HN, Reddit, YouTube, blogs, GitHub and
+- 0.6.0.dev3 (2026-12-03): @copper's channel chat moved into the Feed tab's right panel
+  (new channel, change, @copper); Chats has its live chat instead, with threads: ask about
+  a topic, get an answer with sources or a story card; `copper feed ask`, `copper feed threads`.
+- 0.6.0.dev2 (2026-12-03): @copper is named after its owner ("copper · Dario"), so two people's
+  @copper differ; comments still call it with @copper.
+- 0.6.0.dev1 (2026-12-03): the Feed tab and @copper (discussion 2026-12-03-feed): channels
+  made by talking to @copper, run on a schedule over HN, Reddit, YouTube, blogs, GitHub and
   web searches with Claude Code (a model per role), cards with pictures and stories, 👍 👎,
-  comments and @joma in them, recipes with learned lines and undo, invite to follow,
-  usage per channel; `joma feed`.
+  comments and @copper in them, recipes with learned lines and undo, invite to follow,
+  usage per channel; `copper feed`.
 - 0.5.5.dev1 (2026-12-02): read receipts: ✓ sent, ✓✓ delivered, ✓✓ in the accent once
-  read, after the time of your messages (`ticks` in `joma chat`); coming back to the window
+  read, after the time of your messages (`ticks` in `copper chat`); coming back to the window
   with a chat open marks it read.
 - 0.5.4 (2026-12-02): video messages record: the camera starts first with a square preview
   above the message box ("starting the camera…"), the recording begins on its first
@@ -750,38 +758,38 @@ and **Decline**; an accepted one becomes a chat.
   the icons, the tray and the Android drawables.
 - 0.5.4.dev9 (2026-12-01): the chat tells what was added to the conversation's folders: a
   coloured line per folder made or files dropped (several files: one line that opens into
-  the list); a click opens the folder at the file. `joma files put`.
+  the list); a click opens the folder at the file. `copper files put`.
 - 0.5.4.dev8 (2026-12-01): the logo as drawn: white shapes on transparent, centred (an
   empty column each side), the dot in the status colour in the tray (lavender in the
   app icon); the icons, the tray and the Android drawables.
 - 0.5.4.dev7 (2026-12-01): selecting text in the message box (and every input): drag with
   the mouse, Shift+click, double click for a word, triple click for a line, Ctrl+Shift+←/→
   by words; Ctrl+←/→ moves and Ctrl+Backspace/Delete deletes a word.
-- 0.5.4.dev6 (2026-12-01): the new logo (drawn in Joma's Draw, `assets/joma-logo-v3.png`):
+- 0.5.4.dev6 (2026-12-01): the new logo (drawn in Copper's Draw, `assets/copper-logo-v3.png`):
   the app icon, the launcher, the tray and the Android drawables.
 - 0.5.4.dev5 (2026-12-01): a conversation's files, one view from the chat and in the files
   tab: **Chat** (every file sent, sortable by name, owner, kind, size and date, download
   icon for those not here) and folders added next to it with **new folder** (shared with
   the members: Only I edit by default, or Everyone edits), sub-folders, **open in file
   browser**; files dropped on Chat are sent in the chat; "received" left the files tab;
-  received files download by themselves up to 50 MB (was 200). `joma files folder`.
+  received files download by themselves up to 50 MB (was 200). `copper files folder`.
 - 0.5.4.dev4 (2026-12-01): **Draw**: the pen's width (1 to 8 cells, also for the eraser and
-  the shapes); **save image** asks where and under which name; `joma drawing pen|save`.
-  `joma close` now really closes the window (`joma ui close` closes overlays again).
+  the shapes); **save image** asks where and under which name; `copper drawing pen|save`.
+  `copper close` now really closes the window (`copper ui close` closes overlays again).
 - 0.5.4.dev3 (2026-12-01): a **✕** at the window's top right hides it to the bar, or quits
-  Joma when settings → about → window ✕ says so; settings' own ✕ became back.
+  Copper when settings → about → window ✕ says so; settings' own ✕ became back.
 - 0.5.4.dev2 (2026-12-01): Turtle!: an **end repeat** / **end if** block steps out of
   the loop (one level per click), and a ▸ line shows where the next block goes.
 - 0.5.4.dev1 (2026-12-01): a conversation's files from its header (and from Contacts):
   its kinds as folders, the newest files, the members' synced folders; drop files to add
-  them to your synced folder without a message; `joma files chat`, `joma files add`.
+  them to your synced folder without a message; `copper files chat`, `copper files add`.
 - 0.5.3 (2026-12-01): stable release of 0.5.3.dev1-19: the four-entry rail (chats,
   contacts, files, settings), accounts, devices and agents in settings, Draw and Turtle!,
   folder sync with contacts and conversations, the files view, GitHub identity, backup and
-  restore (gh or Joma's GitHub App), Superwhisper transcription, the compact panel's phone
-  layout; first release from zengarden-labs/joma-messenger.
-- 2026-12-01: the repository moved to github.com/zengarden-labs/joma-messenger and is
-  documented for others (README with screenshots, THIRD_PARTY.md, `install.sh`); `joma
+  restore (gh or Copper's GitHub App), Superwhisper transcription, the compact panel's phone
+  layout; first release from zengarden-labs/copper-messenger.
+- 2026-12-01: the repository moved to github.com/zengarden-labs/copper-messenger and is
+  documented for others (README with screenshots, THIRD_PARTY.md, `install.sh`); `copper
   accept` also takes the sender's Jami ID.
 - 0.5.3.dev19 (2026-12-01): your picture opens your account in settings, with change
   avatar, **rename**, choose a username and become invisible as buttons; chosen things show
@@ -790,7 +798,7 @@ and **Decline**; an accepted one becomes a chat.
   settings, a hairline between the list and the details.
 - 0.5.3.dev17 (2026-12-01): **Draw** (was draw pixels): grid size slider (8-128), line, box
   and circle, undo and redo, save image; **Turtle!**: blocks with repeat and if, expressions,
-  an animated turtle, ten examples; `joma turtle`; "change avatar" in the menu.
+  an animated turtle, ten examples; `copper turtle`; "change avatar" in the menu.
 - 0.5.3.dev16 (2026-12-01): contacts before files in the rail (Ctrl+2 contacts, Ctrl+3
   files); a dock icon for "back to the panel"; accounts, devices and agents are settings
   sections in two columns; keys work again after opening files or settings.
@@ -808,36 +816,36 @@ and **Decline**; an accepted one becomes a chat.
 - 0.5.3.dev13 (2026-11-28): a test profile never calls the real Superwhisper.
 - 0.5.3.dev12 (2026-11-28): keys in the files view (not tried on screen yet).
 - 0.5.3.dev11 (2026-11-28): backups keep the synced folders; after a restore, set them up
-  again from files (`joma sync restored`).
+  again from files (`copper sync restored`).
 - 0.5.3.dev10 (2026-11-28): whisper.cpp removed: Superwhisper is the only engine.
 - 0.5.3.dev9 (2026-11-28): your devices tell each other what they transcribe; settings
-  and `joma transcription` list them; a device that transcribes for all is waited for.
+  and `copper transcription` list them; a device that transcribes for all is waited for.
 - 0.5.3.dev8 (2026-11-28): files view: conflicts (keep this / keep the other), delete to
-  the trash; folder admins and "everybody writes" (`joma sync admin`, `joma sync write
+  the trash; folder admins and "everybody writes" (`copper sync admin`, `copper sync write
   <folder> all on`).
 - 0.5.3.dev7 (2026-11-28): the compact panel takes the phone's layout: the tabs along the
   bottom, hidden inside a conversation (not seen on screen yet: the host's screen was off).
-- 0.5.3.dev6 (2026-11-28): the desktop tells your devices its Omarchy theme (joma for
+- 0.5.3.dev6 (2026-11-28): the desktop tells your devices its Omarchy theme (copper for
   Android 0.1.0.dev3 follows it); Android 0.1.0.dev3: Omarchy's themes on the phone,
   restore from the GitHub backup.
 - 0.5.3.dev5 (2026-11-28): transcription as agreed: new messages by themselves, older ones
   with cc, video subtitles behind cc, long transcripts folded; your voice messages carry
-  their transcript (a 📝 reply); a device can transcribe for all your devices; `joma
-  transcribe`, `joma transcription`.
+  their transcript (a 📝 reply); a device can transcribe for all your devices; `copper
+  transcribe`, `copper transcription`.
 - 0.5.3.dev4 (2026-11-28): folders shared with contacts and conversations (offers, join,
   readers and writers, a conversation's files sorted into sub-folders); the files view
-  (Ctrl+7); `joma files`, `joma sync share|offers|join|write|device|leave`, `joma add|
+  (Ctrl+7); `copper files`, `copper sync share|offers|join|write|device|leave`, `copper add|
   requests|accept`.
-- 0.5.3.dev3 (2026-11-28): sign in with Joma's GitHub App when there is no gh (a code
+- 0.5.3.dev3 (2026-11-28): sign in with Copper's GitHub App when there is no gh (a code
   to type on GitHub); back up now from Accounts; optional automatic daily backups with
-  the password in the system keyring; `joma github signin`, `joma backup auto`.
+  the password in the system keyring; `copper github signin`, `copper backup auto`.
 - 0.5.3.dev2 (2026-11-27): the ✓ GitHub badge: show yours from Accounts (a public gist
   lists only the accounts you choose), see your contacts' in the conversation header, add
   people with `gh:<name>`, and an offer to add the new account when someone you added by
-  GitHub name moves; `joma github publish|unpublish|find|add`.
+  GitHub name moves; `copper github publish|unpublish|find|add`.
 - 0.5.3.dev1 (2026-11-27): restore from your GitHub backup on the welcome screen (pick
   the accounts, one password); devices that join your account from a backup or another
-  device are shown as new, to keep or revoke; `joma devices`, `joma devices keep`; the
+  device are shown as new, to keep or revoke; `copper devices`, `copper devices keep`; the
   welcome card flat like the rest.
 - 0.5.2 (2026-11-27): a quieter look, like Flux: an icon rail on the left in place of the
   tab strip (names and keys in tooltips), square everywhere (Hyprland rounds the
@@ -851,19 +859,19 @@ and **Decline**; an accepted one becomes a chat.
 - 0.5.2.dev13 (2026-11-27): voice messages come, play and are transcribed by
   themselves (an `.m4a` from Jami for Android sent before this device joined showed only
   *download*); automatic transcription uses superwhisper when it works offline.
-- 0.5.2.dev12 (2026-11-27): `joma backup` / `joma restore` (encrypted, one password asked
+- 0.5.2.dev12 (2026-11-27): `copper backup` / `copper restore` (encrypted, one password asked
   in the window; to your private GitHub repo through gh, or to a file; tested with files
   between two test profiles, not yet against GitHub); password fields show stars; a
-  Syncthing left by a killed Joma is stopped at the next start.
+  Syncthing left by a killed Copper is stopped at the next start.
 - Android 0.1.0.dev2 (2026-11-27): the desktop's 0.5.2 look on the phone: square
   everywhere, the Omarchy theme of the desktop it was built on, flat bubbles (yours
   with a little accent), white icons, a chosen filter as a lighter fill.
-- Android 0.1.0.dev1 (2026-11-27): the first APK, Jami Android with joma's skin (see
+- Android 0.1.0.dev1 (2026-11-27): the first APK, Jami Android with copper's skin (see
   "On the phone").
-- 0.5.2.dev11 (2026-11-27): folder sync between your own devices (Joma's own Syncthing
+- 0.5.2.dev11 (2026-11-27): folder sync between your own devices (Copper's own Syncthing
   over Jami tunnels; tested between two linked test profiles: a folder with a 3 MB
   file arrived on the other device in 5 s, an edit came back in 12 s, local network);
-  connection info on contacts and devices and `joma
+  connection info on contacts and devices and `copper
   connections` (path: relayed, Tailscale, local, direct; tested between two throwaway
   accounts, which connected over the local network); received files up to 200 MB
   download by themselves (was 20 MB).
@@ -876,7 +884,7 @@ and **Decline**; an accepted one becomes a chat.
 - 0.5.2.dev7 (2026-11-17): an incoming call is asked about over the window; the call's
   buttons are one bar (floating over the picture when there is one: that part is not
   yet seen with a real video).
-- 0.5.2.dev6 (2026-11-17): a picture viewer inside Joma.
+- 0.5.2.dev6 (2026-11-17): a picture viewer inside Copper.
 - 0.5.2.dev5 (2026-11-17): reply to a message, react to it, edit and delete your own.
   Fixed: an edited message showed its old text (also messages edited in the Jami app).
 - 0.5.2.dev4 (2026-11-17): update notice in the tab strip, update and restart from
@@ -889,14 +897,14 @@ and **Decline**; an accepted one becomes a chat.
   sharing can use the laser and the pen too (**laser**, **pen** and colours in the
   share strip; the pointer then draws on the shared screen, a right click there gives it
   back); **screenshot** on both sides saves the shared screen with the drawings in
-  `~/Pictures/joma` and sends it to the conversation; `joma draw
+  `~/Pictures/copper` and sends it to the conversation; `copper draw
   laser|pen|off|clear|shot`.
 - 0.5.2.dev1 (2026-11-17): the new look, first part: tabs in a strip on top, the list
   and the conversation as tiles, bubbles, one message field with its tools inside, a
   menu on your picture and one on the conversation (⋯), no top bar or status line, F1
   for the keys; settings: rounded or square corners, version shown or hidden.
-  `joma ui <part>` opens a part of the interface from a script.
-- 0.5.2.dev0 (2026-11-17): Joma draws its own icons (thin lines, one grid) instead of
+  `copper ui <part>` opens a part of the interface from a script.
+- 0.5.2.dev0 (2026-11-17): Copper draws its own icons (thin lines, one grid) instead of
   the terminal font's glyphs, so they look the same with any font and sit centred;
   borders are hairlines on every theme. First step of the restyle
   (`docs/discussions/2026-11-16-interface.qmd`).
@@ -930,44 +938,44 @@ and **Decline**; an accepted one becomes a chat.
   double click). F11 is now full screen; the stage alone in the window moved to
   Ctrl+Shift+Enter.
 - 0.4.0-rc.5 (2026-10-30): several accounts on one machine: switch (Contacts → other
-  accounts, `joma account <name>`), create or link another, remove one.
+  accounts, `copper account <name>`), create or link another, remove one.
 - 0.4.0-rc.4 (2026-10-30): your devices (Contacts → you): link a new device with a code
-  or QR (`joma link`, `joma link-device`), rename, revoke; your devices see each other's
-  presence. Joma runs in `~/.cache/joma` (Jami leaves link files in the working
-  directory); `joma send-file` takes relative paths.
+  or QR (`copper link`, `copper link-device`), rename, revoke; your devices see each other's
+  presence. Copper runs in `~/.cache/copper` (Jami leaves link files in the working
+  directory); `copper send-file` takes relative paths.
 - 0.4.0-rc.3 (2026-10-29): the contacts tab (quick buttons, star, drag to reorder,
   block and unblock, remove); starred chats stay on top in the order you drag them to;
-  deleting a chat's history no longer deletes the contact; `joma block`, `joma unblock`.
-- 0.4.0-rc.2 (2026-10-29): Joma opens as a floating, centred window instead of a tiled
+  deleting a chat's history no longer deletes the contact; `copper block`, `copper unblock`.
+- 0.4.0-rc.2 (2026-10-29): Copper opens as a floating, centred window instead of a tiled
   one; started over SSH it says how to start it instead of crashing.
-- 0.4.0-rc.1 (2026-10-29): Joma lives in the tray (status dot, menu) instead of a bar
-  plugin; the compact panel under the bar, pop-out to the full window and back; `joma
-  toggle`, `joma --hidden`; the setup banner (pin in the bar, Super+Alt+M, start at
-  login); launcher and icons written by Joma itself; installable with mise.
+- 0.4.0-rc.1 (2026-10-29): Copper lives in the tray (status dot, menu) instead of a bar
+  plugin; the compact panel under the bar, pop-out to the full window and back; `copper
+  toggle`, `copper --hidden`; the setup banner (pin in the bar, Super+Alt+M, start at
+  login); launcher and icons written by Copper itself; installable with mise.
 - unreleased: the v2 logo (app icon: the j with its lavender dot on black); the bar
   icon's dot shows the status (online, unread, offline, invisible).
-- 0.3.0 (2026-10-28): presence between Joma users (active, away, seen) and invisible mode;
+- 0.3.0 (2026-10-28): presence between Copper users (active, away, seen) and invisible mode;
   removing contacts (a removed list to restore from or delete for good);
   usernames (at account creation, or "choose a username"); contacts see your
   name instead of your ID (the missing profile is written; received profiles are read
   from the file the daemon names).
-- 0.2.0 (2026-10-25): remote video in calls works (it crashed Joma); the version next to
-  "joma" in the top bar; a green dot on online contacts in the list; a paused Joma also
+- 0.2.0 (2026-10-25): remote video in calls works (it crashed Copper); the version next to
+  "copper" in the top bar; a green dot on online contacts in the list; a paused Copper also
   stops a desktop share in progress.
 - 2026-10-25 night: desktop share without a call (falls back to a call with the
-  microphone off for peers without Joma), `joma watch`; the pixel-art icon (app and bar,
-  configurable unread colour on the j's dot); the `joma quick` window and the quick
+  microphone off for peers without Copper), `copper watch`; the pixel-art icon (app and bar,
+  configurable unread colour on the j's dot); the `copper quick` window and the quick
   messages under the bar chat are gone.
-- 2026-10-25 night: Joma pauses while the Jami app runs, also when it opens after Joma
+- 2026-10-25 night: Copper pauses while the Jami app runs, also when it opens after Copper
   (before, both ran on the same data); a message the daemon drops says "not sent" and
   its text returns to the draft.
-- 2026-10-25 evening: receiving files (`~/Downloads/joma/`, automatic up to 20 MB);
-  closing the window keeps Joma running; `joma quit`; the bar icon is the Joma hexagon
+- 2026-10-25 evening: receiving files (`~/Downloads/copper/`, automatic up to 20 MB);
+  closing the window keeps Copper running; `copper quit`; the bar icon is the Copper hexagon
   in the theme's accent colour.
 - 2026-10-25: presence (online dots), quick chat in the bar widget, calls, desktop share
   and files from the bar and the CLI; file transfers (send); the neon hexagon icon and
   launcher; `scripts/install.sh`; GPU tiers for the share (the Intel GPU encodes when
-  the display GPU cannot), `joma probe`.
+  the display GPU cannot), `copper probe`.
 - 2026-10-25: first build. libjami bridge, Omarchy-styled GPUI interface, messages,
-  requests, calls, Joma desktop share over a Jami tunnel (verified between two test
+  requests, calls, Copper desktop share over a Jami tunnel (verified between two test
   profiles), portal fallback, Quick Messages (window, popup, CLI, bar plugin).

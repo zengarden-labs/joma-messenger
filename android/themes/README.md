@@ -1,4 +1,4 @@
-# Omarchy's themes, for joma for Android
+# Omarchy's themes, for copper for Android
 
 The `colors.toml` of each theme Omarchy ships (`/usr/share/omarchy/themes/<name>/`,
 from github.com/basecamp/omarchy, MIT licence), copied as `<name>.toml`.

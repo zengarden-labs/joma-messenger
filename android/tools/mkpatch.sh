@@ -4,7 +4,7 @@
 # Usage: mkpatch.sh <name> <path relative to jami-android>...
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT="${JOMA_ANDROID_BUILD:-$HOME/builds/joma-android}"
+OUT="${COPPER_ANDROID_BUILD:-$HOME/builds/copper-android}"
 UP="$OUT/src/jami-client-android/jami-android"
 WORK="$OUT/work/jami-android"
 name="$1"; shift

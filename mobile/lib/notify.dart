@@ -37,7 +37,7 @@ class Notifier {
     });
   }
 
-  static const _ch = MethodChannel('joma/notify');
+  static const _ch = MethodChannel('copper/notify');
   static bool get supported => Platform.isAndroid || Platform.isIOS;
 
   final void Function(String chat) onOpen;

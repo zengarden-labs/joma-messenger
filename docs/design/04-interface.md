@@ -19,13 +19,13 @@ initial on their colour, with the presence dot in the corner (list rows 32 px, h
 file's header, so the list never jumps while they load.
 
 Pictures: `avatar.rs` reads `PHOTO` from the vCards the daemon keeps (folded lines
-too) and caches it under `~/.cache/joma/avatars` (the name changes with the picture:
+too) and caches it under `~/.cache/copper/avatars` (the name changes with the picture:
 GPUI caches by path). Our own is set with `updateProfile(…, path, "PNG", "", 0)`
 (flag 2 removes it): a chosen picture is cropped square to 256 px; a drawing is 16×16
 cells exported at 8 px per cell, kept as `avatar-<account>.json` to edit again.
 
 Sidebar order lives in `quick.toml`: `favorites` (starred chats, in order), `starred`
-and `contact_order` (contacts). A drop runs `joma_quick::drop_on`: on a starred row the
+and `contact_order` (contacts). A drop runs `copper_quick::drop_on`: on a starred row the
 item joins the stars there, elsewhere it leaves them; contacts also keep a free order,
 chats below the stars follow the latest message. Jami can hold two one-to-one
 conversations with one peer (unblocking starts a new one while the old one keeps
@@ -46,7 +46,7 @@ conversation as tiles with 6 px gaps and 1 px borders, the focused tile in the a
 keeps call, video, share and a menu; one composer field with attach, emoji and record
 inside; no top bar, no status line; compact rows (32 px). Tokens: spacing 4 / 8 / 12 /
 16, text 11 / 12 / 13 / 15, one radius, border = background mixed 12 % toward
-foreground. Icons: Joma's own SVGs in `assets/icons`, 24-unit grid, 1.5 stroke, square
+foreground. Icons: Copper's own SVGs in `assets/icons`, 24-unit grid, 1.5 stroke, square
 ends, drawn at 16 px and tinted by the theme.
 
 Built so far (0.5.2.dev0): `ui.rs` holds the icons (`Icon`, embedded with `Assets`,
@@ -57,15 +57,15 @@ colours reach them) and `button`; the border token.
 
 0.5.2.dev1: the shell and the conversation are restyled. `ui.rs` adds `radius()` (the
 `rounded` setting, a process-wide switch), `tile`, `badge`, `caption`, `menu_box` /
-`menu_item`; icon-only buttons have no frame. Menus are `Joma::menu` (`Menu::Me`,
+`menu_item`; icon-only buttons have no frame. Menus are `Copper::menu` (`Menu::Me`,
 `Menu::Chat`), drawn by `menu_overlay` over a backdrop that closes them. Bubbles: GPUI
 measures text before a max width applies and does not wrap under a percentage, so a
 bubble gets a pixel limit (`bubble_max`, from the window) and a text that will wrap (an
 estimate, the font is monospace) gets that width outright. `scripts/shots.sh` screenshots
-every tab of a test profile in the nest, with the user's theme; `joma ui <part>` opens
+every tab of a test profile in the nest, with the user's theme; `copper ui <part>` opens
 overlays for it.
 
-0.5.2 (pass 2, after the user's review, mockups in the "Joma Interface Plan" artifact):
+0.5.2 (pass 2, after the user's review, mockups in the "Copper Interface Plan" artifact):
 Flux's manner. An icon rail (`render/shell.rs::rail`; since 0.5.3.dev14 54 px, 22 px icons
 in `bright`, the open section in the accent) replaces the tab strip; the
 names and keys are tooltips (`ui::tip`). No corners anywhere (`radius()` is 0; Hyprland

@@ -1,5 +1,5 @@
 [package]
-# Vendored from gliff (github.com/omacom/gliff, rev 58c74245, MIT); Joma adds window
+# Vendored from gliff (github.com/omacom/gliff, rev 58c74245, MIT); Copper adds window
 # capture (`CaptureConfig::toplevel`). See README.md.
 name = "hypr-capture"
 version = "0.4.1"

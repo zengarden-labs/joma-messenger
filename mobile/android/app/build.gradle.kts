@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.dzanaga.joma"
+    namespace = "io.github.zengardenlabs.copper"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,9 +15,9 @@ android {
     }
 
     defaultConfig {
-        // Joma's id (D-29, question 6). While the Flutter app grows, its builds carry
+        // Copper's id (D-29, question 6). While the Flutter app grows, its builds carry
         // ".flutter" so they install next to Android 0.1.x, the phone app in daily use.
-        applicationId = "io.github.dzanaga.joma"
+        applicationId = "io.github.zengardenlabs.copper"
         applicationIdSuffix = ".flutter"
         // libjami is built for arm64 only (android/build.sh libs).
         ndk { abiFilters += listOf("arm64-v8a") }
@@ -27,11 +27,11 @@ android {
         versionName = flutter.versionName
     }
 
-    // libjoma_mobile.so (crates/joma-mobile with libjami in it), built by
-    // mobile/tools/build.sh outside the repository: -PjomaJniLibs=<dir>/jniLibs.
+    // libcopper_mobile.so (crates/copper-mobile with libjami in it), built by
+    // mobile/tools/build.sh outside the repository: -PcopperJniLibs=<dir>/jniLibs.
     sourceSets {
         getByName("main") {
-            (project.findProperty("jomaJniLibs") as String?)?.let { jniLibs.srcDir(it) }
+            (project.findProperty("copperJniLibs") as String?)?.let { jniLibs.srcDir(it) }
         }
     }
 

@@ -1,0 +1,34 @@
+[package]
+name = "copper"
+description = "Copper: a Jami client for Omarchy, in Rust and GPUI"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[[bin]]
+name = "copper"
+path = "src/main.rs"
+
+[dependencies]
+gpui = "0.2.2"
+copper-jami = { path = "../copper-jami" }
+copper-theme = { path = "../copper-theme" }
+copper-desk = { path = "../copper-desk" }
+copper-quick = { path = "../copper-quick" }
+copper-sync = { path = "../copper-sync" }
+copper-backup = { path = "../copper-backup" }
+toml = "0.8"
+anyhow.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+futures = "0.3"
+image = "0.25"
+smallvec = { version = "1", features = ["union"] }
+libc = "0.2"
+serde.workspace = true
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+ksni = { version = "0.3.7", features = ["blocking"] }
+qrcode = { version = "0.14", default-features = false }
+roxmltree = "0.20"

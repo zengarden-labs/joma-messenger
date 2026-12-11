@@ -1,16 +1,16 @@
 // Restore an account from the GitHub backup (D-24): sign in with GitHub (device flow),
 // pick the account in index.json, type the backup's password. Android's and iOS's
-// restore, on the shared crates (joma-backup decrypts, libjami imports).
+// restore, on the shared crates (copper-backup decrypts, libjami imports).
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../github.dart' as gh;
 import '../model.dart';
-import '../src/rust/api/joma.dart' as joma;
+import '../src/rust/api/copper.dart' as copper;
 
 class RestoreScreen extends StatefulWidget {
   const RestoreScreen({super.key, required this.model});
-  final JomaModel model;
+  final CopperModel model;
 
   @override
   State<RestoreScreen> createState() => _RestoreScreenState();
@@ -32,8 +32,8 @@ class _RestoreScreenState extends State<RestoreScreen> {
     try {
       await f();
     } on gh.NoRepo catch (e) {
-      error = 'Joma cannot see github.com/${e.login}/${gh.backupRepo}: '
-          'give Joma\'s GitHub App access to it.';
+      error = 'Copper cannot see github.com/${e.login}/${gh.backupRepo}: '
+          'give Copper\'s GitHub App access to it.';
     } catch (e) {
       error = '$e';
     }
@@ -58,7 +58,7 @@ class _RestoreScreenState extends State<RestoreScreen> {
   Future<void> _restore() => _run(() async {
         final e = picked!;
         final data = await gh.backupFile(login!, e.file, token!);
-        await joma.restore(data: data, password: password.text, scratch: await widget.model.scratch());
+        await copper.restore(data: data, password: password.text, scratch: await widget.model.scratch());
         password.clear();
         await widget.model.refresh();
       });
@@ -72,7 +72,7 @@ class _RestoreScreenState extends State<RestoreScreen> {
         padding: const EdgeInsets.all(24),
         children: [
           if (entries == null && code == null) ...[
-            Text('Joma keeps your accounts in a private GitHub repository. '
+            Text('Copper keeps your accounts in a private GitHub repository. '
                 'Sign in with GitHub to bring one to this phone.', style: t.bodyLarge),
             const SizedBox(height: 24),
             FilledButton(onPressed: busy ? null : _signIn, child: const Text('Sign in with GitHub')),

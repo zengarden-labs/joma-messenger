@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Copper
+GenericName=Messenger
+Comment=Jami messenger for Omarchy
+Exec=@BIN@
+Icon=copper
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+Keywords=jami;chat;call;screen;share;
+StartupWMClass=copper

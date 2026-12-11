@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- copper: a message row hidden because it is a transcript shown under its voice message. -->
+    <item name="copper_hidden" type="id" />
+    <item name="copper_transcript" type="id" />
+    <!-- copper: an event row showing a folder notice keeps its text colour here. -->
+    <item name="copper_notice" type="id" />
+    <!-- copper: a video message playing in its row (CopperVideo). -->
+    <item name="copper_video" type="id" />
+    <!-- copper: a comment row hidden because it shows under its card (CopperCards). -->
+    <item name="copper_card_hidden" type="id" />
+</resources>

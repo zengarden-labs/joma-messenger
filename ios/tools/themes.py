@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Omarchy's themes for joma on iOS: android/themes/*.toml (the same files Android cooks
-in) become ios/app/Sources/Joma/Themes.swift, a table of each theme's colours by role.
+"""Omarchy's themes for copper on iOS: android/themes/*.toml (the same files Android cooks
+in) become ios/app/Sources/Copper/Themes.swift, a table of each theme's colours by role.
 Run it again when a theme is added there.
 
 Usage: ios/tools/themes.py
@@ -28,7 +28,7 @@ def main() -> None:
         dark = values.get("mode", "dark") != "light"
         colours = ", ".join(f"{swift_name(r)}: 0x{values[r][1:7]}" for r in ROLES)
         rows.append(f'        Palette(name: "{f.stem}", dark: {str(dark).lower()}, {colours}),')
-    out = ROOT / "ios/app/Sources/Joma/Themes.swift"
+    out = ROOT / "ios/app/Sources/Copper/Themes.swift"
     out.write_text(
         "// Made by ios/tools/themes.py from android/themes/*.toml: do not edit.\n\n"
         "extension Palette {\n"

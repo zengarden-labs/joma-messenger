@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Make Joma's icons from the v3 logo (drawn in Joma's Draw, user 2026-12-01).
+"""Make Copper's icons from the v3 logo (drawn in Copper's Draw, user 2026-12-01).
 
 The drawing is 10 by 10 cells: a white square cut by a dark spiral, with a 4 by 4 dot in
 it. The white stays white, the dark goes (transparent), the dot takes the status colour
 (the icons here: lavender, online; the tray changes it). The square's four outer corners
 are rounded, and the canvas is a cell wider on each side: 12 by 12.
 
-Writes assets/joma-logo-v3.png, assets/icon/joma.svg and joma-<size>.png, and the
-Android drawables that show the logo (android/overlay/joma/res/drawable*/) and the
+Writes assets/copper-logo-v3.png, assets/icon/copper.svg and copper-<size>.png, and the
+Android drawables that show the logo (android/overlay/copper/res/drawable*/) and the
 launcher PNGs Android falls back to (mipmap-*dpi/, replacing Jami's). The tray draws
 the same shapes (tray.rs).
 
@@ -19,7 +19,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 OUT = REPO / "assets" / "icon"
-DRAWABLE = REPO / "android" / "overlay" / "joma" / "res"
+DRAWABLE = REPO / "android" / "overlay" / "copper" / "res"
 MARK = "#ffffff"
 DOT = "#b193f7"
 SIZES = [32, 48, 64, 128, 256, 512]
@@ -59,7 +59,7 @@ def svg(size):
     d = dot_rect(u)
     pieces = "\n  ".join(f'<path d="{outline_d(p, u)}" fill="{MARK}"/>' for p in PIECES)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" width="{size}" height="{size}">
-  <!-- Joma: the logo drawn in Joma (white, the dot in the status colour), on transparent. Made by scripts/icon.py. -->
+  <!-- Copper: the logo drawn in Copper (white, the dot in the status colour), on transparent. Made by scripts/icon.py. -->
   {pieces}
   <rect x="{d[0]:.2f}" y="{d[1]:.2f}" width="{d[2]:.2f}" height="{d[3]:.2f}" fill="{DOT}"/>
 </svg>
@@ -108,7 +108,7 @@ def android():
         out.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(out)], input=legacy_svg(size).encode(), check=True)
     logo = f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- joma: the logo (scripts/icon.py), white shapes and the lavender dot. -->
+<!-- copper: the logo (scripts/icon.py), white shapes and the lavender dot. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="100dp" android:height="100dp"
     android:viewportWidth="512" android:viewportHeight="512">
@@ -117,7 +117,7 @@ def android():
     for f in ["drawable/jami_full_logo.xml", "drawable/ic_jami_full_logo.xml", "drawable-night/jami_full_logo.xml"]:
         (DRAWABLE / f).write_text(logo)
     (DRAWABLE / "drawable/ic_launcher_foreground.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- joma: the logo (assets/icon/joma.svg), the 512 grid mapped onto the 72 dp an adaptive
+<!-- copper: the logo (assets/icon/copper.svg), the 512 grid mapped onto the 72 dp an adaptive
      icon shows of its 108. Made by scripts/icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
@@ -128,15 +128,15 @@ def android():
 </vector>
 """)
     (DRAWABLE / "drawable/ic_ring_logo_white.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- joma: the notification icon, the logo in white (android/build.sh removes Jami's PNGs
+<!-- copper: the notification icon, the logo in white (android/build.sh removes Jami's PNGs
      of it, which phones took over a drawable-anydpi vector). Made by scripts/icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="512" android:viewportHeight="512">
 {mono(4)}</vector>
 """)
-    (DRAWABLE / "drawable/joma_mark_mono.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- joma: the logo in one colour, for themed launcher icons (same placement as the
+    (DRAWABLE / "drawable/copper_mark_mono.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
+<!-- copper: the logo in one colour, for themed launcher icons (same placement as the
      launcher foreground). Made by scripts/icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
@@ -147,7 +147,7 @@ def android():
 </vector>
 """)
     (DRAWABLE / "drawable/ic_jami.xml").write_text(f"""<?xml version="1.0" encoding="utf-8"?>
-<!-- joma: Jami's logo slot shows joma's icon (assets/icon/joma.svg). Made by scripts/icon.py. -->
+<!-- copper: Jami's logo slot shows copper's icon (assets/icon/copper.svg). Made by scripts/icon.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="116dp" android:height="116dp"
     android:viewportWidth="512" android:viewportHeight="512">
@@ -157,12 +157,12 @@ def android():
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "joma.svg").write_text(svg(512))
+    (OUT / "copper.svg").write_text(svg(512))
     for size in SIZES:
-        out = OUT / f"joma-{size}.png"
+        out = OUT / f"copper-{size}.png"
         subprocess.run(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(out)], input=svg(size).encode(), check=True)
     android()
-    subprocess.run(["rsvg-convert", "-w", "1024", "-h", "1024", "-o", str(REPO / "assets" / "joma-logo-v3.png")], input=svg(1024).encode(), check=True)
+    subprocess.run(["rsvg-convert", "-w", "1024", "-h", "1024", "-o", str(REPO / "assets" / "copper-logo-v3.png")], input=svg(1024).encode(), check=True)
 
 
 if __name__ == "__main__":

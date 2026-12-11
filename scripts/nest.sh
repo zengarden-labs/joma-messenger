@@ -3,11 +3,11 @@
 # (never focused), with a headless output inside. Prints the env to use it:
 #   eval "$(scripts/nest.sh start)"   …   scripts/nest.sh stop
 set -euo pipefail
-dir=${NEST_DIR:-/tmp/claude-1000/joma-nest}
+dir=${NEST_DIR:-/tmp/claude-1000/copper-nest}
 case "${1:-start}" in
 start)
   mkdir -p "$dir"
-  hyprctl eval 'hl.window_rule({ match = { class = "^(hyprland|Hyprland|aquamarine)$" }, workspace = "special:jomanest silent", no_initial_focus = true })' >/dev/null
+  hyprctl eval 'hl.window_rule({ match = { class = "^(hyprland|Hyprland|aquamarine)$" }, workspace = "special:coppernest silent", no_initial_focus = true })' >/dev/null
   cat >"$dir/hypr.lua" <<'LUA'
 hl.monitor({ output = "", mode = "1280x800", position = "auto", scale = 1 })
 hl.config({ misc = { force_default_wallpaper = 0, disable_hyprland_logo = true }, animations = { enabled = false } })

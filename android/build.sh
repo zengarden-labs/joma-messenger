@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Build joma for Android: Jami Android (pinned in jami.env) with Joma's overlay and
-# patches, into $JOMA_ANDROID_BUILD (default ~/builds/joma-android), never inside the
+# Build copper for Android: Jami Android (pinned in jami.env) with Copper's overlay and
+# patches, into $COPPER_ANDROID_BUILD (default ~/builds/copper-android), never inside the
 # repository. Steps:
 #   1. fetch the pinned client and daemon into $OUT/src (once);
 #   2. copy the client's gradle project into $OUT/work (the daemon is linked, so its
 #      contrib build in daemon/contrib/ is kept between builds);
 #   3. lay android/overlay over it, generate the icons, apply android/patches;
 #   4. gradle assembleNoPushDebug for $ABIS (default arm64-v8a), copy the APK to
-#      $OUT/joma-<version>.apk.
+#      $OUT/copper-<version>.apk.
 # Usage: android/build.sh [prepare|daemon|libs|apk] (default apk).
 set -euo pipefail
 
@@ -15,7 +15,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(dirname "$HERE")"
 # shellcheck source=jami.env
 source "$HERE/jami.env"
-OUT="${JOMA_ANDROID_BUILD:-$HOME/builds/joma-android}"
+OUT="${COPPER_ANDROID_BUILD:-$HOME/builds/copper-android}"
 SRC="$OUT/src/jami-client-android"
 WORK="$OUT/work"
 ABIS="${ABIS:-arm64-v8a}"
@@ -79,23 +79,23 @@ prepare() {
         --exclude '/app/.cxx/' --exclude '/.gradle/' --exclude '/.kotlin/' \
         --exclude '/libjamiclient/src/main/java/net/jami/daemon/' \
         --exclude '/app/src/collabeditor/node_modules/' \
-        --exclude '/local.properties' --exclude '/joma/' \
+        --exclude '/local.properties' --exclude '/copper/' \
         "$SRC/jami-android/" "$WORK/jami-android/"
-    rm -rf "$WORK/jami-android/joma"
+    rm -rf "$WORK/jami-android/copper"
     rsync -a "$HERE/overlay/" "$WORK/jami-android/"
-    # Jami's notification icon is a PNG per density, and a phone takes those over joma's
+    # Jami's notification icon is a PNG per density, and a phone takes those over copper's
     # vector (drawable/ic_ring_logo_white.xml): the notifications showed Jami's logo.
     rm -f "$WORK"/jami-android/app/src/main/res/drawable-*dpi/ic_ring_logo_white.png
-    python3 -I "$HERE/tools/svg2vd.py" "$REPO/assets/icons" "$WORK/jami-android/joma/res/drawable" >/dev/null
-    # The phone takes the desktop's current Omarchy theme (JOMA_ANDROID_THEME=<colors.toml>
-    # picks another, JOMA_ANDROID_THEME=default the fallback).
-    local theme="${JOMA_ANDROID_THEME:-$HOME/.local/state/omarchy/current/theme/colors.toml}"
-    python3 -I "$HERE/tools/brand.py" "$REPO/crates/joma-theme/src/lib.rs" "$WORK/jami-android/joma/res" "$theme"
-    python3 -I "$HERE/tools/square.py" "$WORK/jami-android/app/src/main/res" "$WORK/jami-android/joma/res"
+    python3 -I "$HERE/tools/svg2vd.py" "$REPO/assets/icons" "$WORK/jami-android/copper/res/drawable" >/dev/null
+    # The phone takes the desktop's current Omarchy theme (COPPER_ANDROID_THEME=<colors.toml>
+    # picks another, COPPER_ANDROID_THEME=default the fallback).
+    local theme="${COPPER_ANDROID_THEME:-$HOME/.local/state/omarchy/current/theme/colors.toml}"
+    python3 -I "$HERE/tools/brand.py" "$REPO/crates/copper-theme/src/lib.rs" "$WORK/jami-android/copper/res" "$theme"
+    python3 -I "$HERE/tools/square.py" "$WORK/jami-android/app/src/main/res" "$WORK/jami-android/copper/res"
     local theme_name
     theme_name="$(cat "$(dirname "$(dirname "$theme")")/theme.name" 2>/dev/null || true)"
     python3 -I "$HERE/tools/themes.py" "$WORK/jami-android" "$HERE/themes" "$HERE/tools/brand.py" "$theme" "$theme_name"
-    python3 -I "$HERE/tools/restore.py" "$WORK/jami-android" "$REPO/crates/joma/github-app.json"
+    python3 -I "$HERE/tools/restore.py" "$WORK/jami-android" "$REPO/crates/copper/github-app.json"
     python3 -I "$HERE/tools/look.py" "$WORK/jami-android"
     python3 -I "$HERE/tools/wake.py" "$WORK/jami-android"
     python3 -I "$HERE/tools/cards.py" "$WORK/jami-android"
@@ -115,8 +115,8 @@ gradle() {
 
 # libjami as static libraries for the Flutter app (mobile/, D-29), like ios/build.sh's
 # libs step: libjami-core.a from the gradle CMake build, the contribs, and the headers
-# the shim (crates/joma-jami/shim) needs, into $OUT/jami/{lib,include}. joma-jami links
-# them when JOMA_JAMI_STATIC points there.
+# the shim (crates/copper-jami/shim) needs, into $OUT/jami/{lib,include}. copper-jami links
+# them when COPPER_JAMI_STATIC points there.
 libs() {
     gradle buildCMakeRelWithDebInfo
     local core contrib="$WORK/daemon/contrib/aarch64-linux-android"
@@ -130,7 +130,7 @@ libs() {
         "$strip" -S -o "$OUT/jami/lib/$(basename "$f")" "$f" 2>/dev/null || cp "$f" "$OUT/jami/lib/"
     done
     cp "$WORK"/daemon/src/jami/*.h "$OUT/jami/include/jami/"
-    # FFmpeg's headers too: joma-jami's audio.cpp decodes voice messages with them.
+    # FFmpeg's headers too: copper-jami's audio.cpp decodes voice messages with them.
     for h in json libavutil libavcodec libavformat libswresample; do
         cp -r "$contrib/include/$h" "$OUT/jami/include/"
     done
@@ -147,10 +147,10 @@ case "$STEP" in
     apk)
         gradle assembleNoPushDebug
         apk="$(ls -t "$WORK"/jami-android/app/build/outputs/apk/noPush/debug/*.apk | head -1)"
-        # Named by its version (versionName from patches/0001), e.g. joma-0.1.0.dev2.apk.
-        ver="$(sed -n 's/^+ *versionName = "\(.*\)"$/\1/p' "$HERE/patches/0001-joma-identity.patch")"
-        cp "$apk" "$OUT/joma-${ver:-debug}.apk"
-        echo "$OUT/joma-${ver:-debug}.apk"
+        # Named by its version (versionName from patches/0001), e.g. copper-0.1.0.dev2.apk.
+        ver="$(sed -n 's/^+ *versionName = "\(.*\)"$/\1/p' "$HERE/patches/0001-copper-identity.patch")"
+        cp "$apk" "$OUT/copper-${ver:-debug}.apk"
+        echo "$OUT/copper-${ver:-debug}.apk"
         ;;
     *) echo "unknown step: $STEP" >&2; exit 2 ;;
 esac

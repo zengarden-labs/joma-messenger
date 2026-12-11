@@ -1,11 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["crates/hypr-capture", "crates/joma-jami", "crates/joma-theme", "crates/joma-desk", "crates/joma-quick", "crates/joma-sync", "crates/joma-backup", "crates/joma", "crates/joma-mobile"]
+members = ["crates/hypr-capture", "crates/copper-jami", "crates/copper-theme", "crates/copper-desk", "crates/copper-quick", "crates/copper-sync", "crates/copper-backup", "crates/copper", "crates/copper-mobile"]
 
 [workspace.package]
 edition = "2021"
 license = "GPL-3.0-or-later"
-version = "0.6.0-dev.9"
+version = "0.6.0-dev.10"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
@@ -39,7 +39,7 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.hypr-capture]
 opt-level = 3
-[profile.dev.package.joma-desk]
+[profile.dev.package.copper-desk]
 opt-level = 3
 # The backup's key derivation (Argon2id, 64 MiB) takes seconds unoptimised.
 [profile.dev.package.argon2]

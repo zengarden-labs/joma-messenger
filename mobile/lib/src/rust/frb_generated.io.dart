@@ -3,7 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
-import 'api/joma.dart';
+import 'api/copper.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -28,7 +28,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Map<String, String> dco_decode_Map_String_String_None(dynamic raw);
 
   @protected
-  RustStreamSink<JomaEvent> dco_decode_StreamSink_joma_event_Sse(dynamic raw);
+  RustStreamSink<CopperEvent> dco_decode_StreamSink_copper_event_Sse(dynamic raw);
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -70,7 +70,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
-  JomaEvent dco_decode_joma_event(dynamic raw);
+  CopperEvent dco_decode_copper_event(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
@@ -144,7 +144,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  RustStreamSink<JomaEvent> sse_decode_StreamSink_joma_event_Sse(
+  RustStreamSink<CopperEvent> sse_decode_StreamSink_copper_event_Sse(
     SseDeserializer deserializer,
   );
 
@@ -188,7 +188,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
-  JomaEvent sse_decode_joma_event(SseDeserializer deserializer);
+  CopperEvent sse_decode_copper_event(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
@@ -270,8 +270,8 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
-  void sse_encode_StreamSink_joma_event_Sse(
-    RustStreamSink<JomaEvent> self,
+  void sse_encode_StreamSink_copper_event_Sse(
+    RustStreamSink<CopperEvent> self,
     SseSerializer serializer,
   );
 
@@ -318,7 +318,7 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
-  void sse_encode_joma_event(JomaEvent self, SseSerializer serializer);
+  void sse_encode_copper_event(CopperEvent self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);

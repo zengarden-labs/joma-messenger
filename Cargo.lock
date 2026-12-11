@@ -1148,6 +1148,120 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6245d59a3e82a7fc217c5828a6692dbc6dfb63a0c8c90495621f7b9d79704a0e"
 
 [[package]]
+name = "copper"
+version = "0.6.0-dev.10"
+dependencies = [
+ "anyhow",
+ "copper-backup",
+ "copper-desk",
+ "copper-jami",
+ "copper-quick",
+ "copper-sync",
+ "copper-theme",
+ "futures",
+ "gpui",
+ "image",
+ "ksni",
+ "libc",
+ "qrcode",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "smallvec",
+ "toml 0.8.23",
+ "tracing",
+ "tracing-subscriber",
+ "wayland-client",
+ "wayland-protocols 0.32.13",
+]
+
+[[package]]
+name = "copper-backup"
+version = "0.6.0-dev.10"
+dependencies = [
+ "anyhow",
+ "argon2",
+ "base64",
+ "chacha20poly1305",
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "copper-desk"
+version = "0.6.0-dev.10"
+dependencies = [
+ "anyhow",
+ "ashpd 0.11.1",
+ "calloop 0.14.5",
+ "drm-fourcc",
+ "futures",
+ "gliff-proto",
+ "gliff-sw",
+ "gliff-transport",
+ "gliff-va",
+ "gliff-vk",
+ "hypr-capture",
+ "hypr-ipc",
+ "hypr-wl",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "wayland-client",
+ "wayland-protocols-wlr",
+]
+
+[[package]]
+name = "copper-jami"
+version = "0.6.0-dev.10"
+dependencies = [
+ "anyhow",
+ "cc",
+ "serde",
+ "serde_json",
+ "tracing",
+]
+
+[[package]]
+name = "copper-mobile"
+version = "0.6.0-dev.10"
+dependencies = [
+ "anyhow",
+ "base64",
+ "copper-backup",
+ "copper-jami",
+ "flutter_rust_bridge",
+ "image",
+ "serde_json",
+]
+
+[[package]]
+name = "copper-quick"
+version = "0.6.0-dev.10"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "toml 0.8.23",
+]
+
+[[package]]
+name = "copper-sync"
+version = "0.6.0-dev.10"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "copper-theme"
+version = "0.6.0-dev.10"
+
+[[package]]
 name = "core-foundation"
 version = "0.9.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3241,120 +3355,6 @@ dependencies = [
  "getrandom 0.4.3",
  "libc",
 ]
-
-[[package]]
-name = "joma"
-version = "0.6.0-dev.9"
-dependencies = [
- "anyhow",
- "futures",
- "gpui",
- "image",
- "joma-backup",
- "joma-desk",
- "joma-jami",
- "joma-quick",
- "joma-sync",
- "joma-theme",
- "ksni",
- "libc",
- "qrcode",
- "roxmltree",
- "serde",
- "serde_json",
- "smallvec",
- "toml 0.8.23",
- "tracing",
- "tracing-subscriber",
- "wayland-client",
- "wayland-protocols 0.32.13",
-]
-
-[[package]]
-name = "joma-backup"
-version = "0.6.0-dev.9"
-dependencies = [
- "anyhow",
- "argon2",
- "base64",
- "chacha20poly1305",
- "getrandom 0.3.4",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "joma-desk"
-version = "0.6.0-dev.9"
-dependencies = [
- "anyhow",
- "ashpd 0.11.1",
- "calloop 0.14.5",
- "drm-fourcc",
- "futures",
- "gliff-proto",
- "gliff-sw",
- "gliff-transport",
- "gliff-va",
- "gliff-vk",
- "hypr-capture",
- "hypr-ipc",
- "hypr-wl",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "wayland-client",
- "wayland-protocols-wlr",
-]
-
-[[package]]
-name = "joma-jami"
-version = "0.6.0-dev.9"
-dependencies = [
- "anyhow",
- "cc",
- "serde",
- "serde_json",
- "tracing",
-]
-
-[[package]]
-name = "joma-mobile"
-version = "0.6.0-dev.9"
-dependencies = [
- "anyhow",
- "base64",
- "flutter_rust_bridge",
- "image",
- "joma-backup",
- "joma-jami",
- "serde_json",
-]
-
-[[package]]
-name = "joma-quick"
-version = "0.6.0-dev.9"
-dependencies = [
- "anyhow",
- "serde",
- "serde_json",
- "toml 0.8.23",
-]
-
-[[package]]
-name = "joma-sync"
-version = "0.6.0-dev.9"
-dependencies = [
- "anyhow",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "joma-theme"
-version = "0.6.0-dev.9"
 
 [[package]]
 name = "js-sys"

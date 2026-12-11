@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # xcrun for building libjami on Linux: LLVM with xtool's iPhoneOS SDK (devices, arm64).
-# ios/build.sh puts it first on PATH and sets JOMA_IOS_ROOT; Jami's contrib recipes call
+# ios/build.sh puts it first on PATH and sets COPPER_IOS_ROOT; Jami's contrib recipes call
 # `xcrun clang`, `xcrun ar`, `xcrun --show-sdk-path`, … as on a Mac.
-R="${JOMA_IOS_ROOT:?JOMA_IOS_ROOT not set (run through ios/build.sh)}"
+R="${COPPER_IOS_ROOT:?COPPER_IOS_ROOT not set (run through ios/build.sh)}"
 SDK="$R/xcode/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk"
 LD="$R/bin/ld64.lld"
 MIN="${MIN_IOS_VERSION:-15.0}"
@@ -33,7 +33,7 @@ case "$tool" in
     otool) t=(llvm-otool) ;;
     libtool) t=(llvm-libtool-darwin) ;;
     ld) t=("$LD") ;;
-    *) echo "xcrun (joma): unknown tool '$tool'" >&2; exit 72 ;;
+    *) echo "xcrun (copper): unknown tool '$tool'" >&2; exit 72 ;;
 esac
 if [ -n "$find" ]; then
     # --find prints one executable: compilers get a wrapper that adds the iOS flags.

@@ -202,7 +202,7 @@ struct State {
     source_mgr: ExtOutputImageCaptureSourceManagerV1,
     copy_mgr: ExtImageCopyCaptureManagerV1,
     cmd_tx: Sender<Cmd>,
-    /// Window capture (Joma): the list's handles and the source manager.
+    /// Window capture (Copper): the list's handles and the source manager.
     toplevels: Toplevels,
     toplevel_mgr: Option<ExtForeignToplevelImageCaptureSourceManagerV1>,
 
@@ -501,7 +501,7 @@ fn run_loop(
     Ok(hypr_wl::run_loop(conn, queue, rx, state)?)
 }
 
-/// The windows of an `ext-foreign-toplevel-list-v1` (Joma).
+/// The windows of an `ext-foreign-toplevel-list-v1` (Copper).
 #[derive(Default)]
 struct Toplevels {
     list: Option<ExtForeignToplevelListV1>,

@@ -53,7 +53,7 @@ struct Decoder {
 
 } // namespace
 
-extern "C" int joma_audio_to_wav(const char *in, const char *out) {
+extern "C" int copper_audio_to_wav(const char *in, const char *out) {
     Decoder d;
     if (!d.pkt || !d.frame) return -1;
     if (avformat_open_input(&d.fmt, in, nullptr, nullptr) < 0) return -2;

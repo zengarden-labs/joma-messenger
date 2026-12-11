@@ -3,7 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
-import 'api/joma.dart';
+import 'api/copper.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -71,114 +71,114 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
-        stem: 'joma_mobile',
-        ioDirectory: '../crates/joma-mobile/target/release/',
+        stem: 'copper_mobile',
+        ioDirectory: '../crates/copper-mobile/target/release/',
         webPrefix: 'pkg/',
         wasmBindgenName: 'wasm_bindgen',
       );
 }
 
 abstract class RustLibApi extends BaseApi {
-  Future<void> crateApiJomaAccept({
+  Future<void> crateApiCopperAccept({
     required String account,
     required String conversation,
   });
 
-  Future<void> crateApiJomaAcceptCall({
+  Future<void> crateApiCopperAcceptCall({
     required String account,
     required String call,
   });
 
-  Future<List<Account>> crateApiJomaAccounts();
+  Future<List<Account>> crateApiCopperAccounts();
 
-  Future<BackupInfo> crateApiJomaBackupInfo({required List<int> data});
+  Future<BackupInfo> crateApiCopperBackupInfo({required List<int> data});
 
-  Future<List<Conversation>> crateApiJomaConversations({
+  Future<List<Conversation>> crateApiCopperConversations({
     required String account,
   });
 
-  Future<void> crateApiJomaDecline({
+  Future<void> crateApiCopperDecline({
     required String account,
     required String conversation,
   });
 
-  Future<String> crateApiJomaDownload({
+  Future<String> crateApiCopperDownload({
     required String account,
     required String conversation,
     required String interaction,
     required String fileId,
   });
 
-  Stream<JomaEvent> crateApiJomaEvents();
+  Stream<CopperEvent> crateApiCopperEvents();
 
-  Future<void> crateApiJomaHangUp({
+  Future<void> crateApiCopperHangUp({
     required String account,
     required String call,
   });
 
-  Future<int> crateApiJomaLoad({
+  Future<int> crateApiCopperLoad({
     required String account,
     required String conversation,
     required int n,
   });
 
-  Future<void> crateApiJomaLookup({
+  Future<void> crateApiCopperLookup({
     required String account,
     required String uri,
   });
 
-  Future<void> crateApiJomaMute({
+  Future<void> crateApiCopperMute({
     required String account,
     required String call,
     required bool mute,
   });
 
-  Future<List<PeerName>> crateApiJomaNames({required String account});
+  Future<List<PeerName>> crateApiCopperNames({required String account});
 
-  Future<String> crateApiJomaPlaceCall({
+  Future<String> crateApiCopperPlaceCall({
     required String account,
     required String to,
   });
 
-  Future<void> crateApiJomaRefuseCall({
+  Future<void> crateApiCopperRefuseCall({
     required String account,
     required String call,
   });
 
-  Future<List<Request>> crateApiJomaRequests({required String account});
+  Future<List<Request>> crateApiCopperRequests({required String account});
 
-  Future<String> crateApiJomaRestore({
+  Future<String> crateApiCopperRestore({
     required List<int> data,
     required String password,
     required String scratch,
   });
 
-  Future<void> crateApiJomaSend({
+  Future<void> crateApiCopperSend({
     required String account,
     required String conversation,
     required String text,
   });
 
-  Future<void> crateApiJomaSendFile({
+  Future<void> crateApiCopperSendFile({
     required String account,
     required String conversation,
     required String path,
   });
 
-  Future<void> crateApiJomaStart({required AppPaths paths});
+  Future<void> crateApiCopperStart({required AppPaths paths});
 
-  Future<void> crateApiJomaUprightPhoto({
+  Future<void> crateApiCopperUprightPhoto({
     required String src,
     required String dst,
     required int maxSide,
   });
 
-  Future<Sound> crateApiJomaVoice({
+  Future<Sound> crateApiCopperVoice({
     required String path,
     required String fileId,
   });
 
-  Future<void> crateApiJomaWake();
+  Future<void> crateApiCopperWake();
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -190,7 +190,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   });
 
   @override
-  Future<void> crateApiJomaAccept({
+  Future<void> crateApiCopperAccept({
     required String account,
     required String conversation,
   }) {
@@ -211,20 +211,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaAcceptConstMeta,
+        constMeta: kCrateApiCopperAcceptConstMeta,
         argValues: [account, conversation],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaAcceptConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperAcceptConstMeta => const TaskConstMeta(
     debugName: "accept",
     argNames: ["account", "conversation"],
   );
 
   @override
-  Future<void> crateApiJomaAcceptCall({
+  Future<void> crateApiCopperAcceptCall({
     required String account,
     required String call,
   }) {
@@ -245,20 +245,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaAcceptCallConstMeta,
+        constMeta: kCrateApiCopperAcceptCallConstMeta,
         argValues: [account, call],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaAcceptCallConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperAcceptCallConstMeta => const TaskConstMeta(
     debugName: "accept_call",
     argNames: ["account", "call"],
   );
 
   @override
-  Future<List<Account>> crateApiJomaAccounts() {
+  Future<List<Account>> crateApiCopperAccounts() {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -274,18 +274,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_list_account,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaAccountsConstMeta,
+        constMeta: kCrateApiCopperAccountsConstMeta,
         argValues: [],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaAccountsConstMeta =>
+  TaskConstMeta get kCrateApiCopperAccountsConstMeta =>
       const TaskConstMeta(debugName: "accounts", argNames: []);
 
   @override
-  Future<BackupInfo> crateApiJomaBackupInfo({required List<int> data}) {
+  Future<BackupInfo> crateApiCopperBackupInfo({required List<int> data}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -302,18 +302,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_backup_info,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaBackupInfoConstMeta,
+        constMeta: kCrateApiCopperBackupInfoConstMeta,
         argValues: [data],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaBackupInfoConstMeta =>
+  TaskConstMeta get kCrateApiCopperBackupInfoConstMeta =>
       const TaskConstMeta(debugName: "backup_info", argNames: ["data"]);
 
   @override
-  Future<List<Conversation>> crateApiJomaConversations({
+  Future<List<Conversation>> crateApiCopperConversations({
     required String account,
   }) {
     return handler.executeNormal(
@@ -332,18 +332,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_list_conversation,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaConversationsConstMeta,
+        constMeta: kCrateApiCopperConversationsConstMeta,
         argValues: [account],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaConversationsConstMeta =>
+  TaskConstMeta get kCrateApiCopperConversationsConstMeta =>
       const TaskConstMeta(debugName: "conversations", argNames: ["account"]);
 
   @override
-  Future<void> crateApiJomaDecline({
+  Future<void> crateApiCopperDecline({
     required String account,
     required String conversation,
   }) {
@@ -364,20 +364,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaDeclineConstMeta,
+        constMeta: kCrateApiCopperDeclineConstMeta,
         argValues: [account, conversation],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaDeclineConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperDeclineConstMeta => const TaskConstMeta(
     debugName: "decline",
     argNames: ["account", "conversation"],
   );
 
   @override
-  Future<String> crateApiJomaDownload({
+  Future<String> crateApiCopperDownload({
     required String account,
     required String conversation,
     required String interaction,
@@ -402,27 +402,27 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_String,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaDownloadConstMeta,
+        constMeta: kCrateApiCopperDownloadConstMeta,
         argValues: [account, conversation, interaction, fileId],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaDownloadConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperDownloadConstMeta => const TaskConstMeta(
     debugName: "download",
     argNames: ["account", "conversation", "interaction", "fileId"],
   );
 
   @override
-  Stream<JomaEvent> crateApiJomaEvents() {
-    final sink = RustStreamSink<JomaEvent>();
+  Stream<CopperEvent> crateApiCopperEvents() {
+    final sink = RustStreamSink<CopperEvent>();
     unawaited(
       handler.executeNormal(
         NormalTask(
           callFfi: (port_) {
             final serializer = SseSerializer(generalizedFrbRustBinding);
-            sse_encode_StreamSink_joma_event_Sse(sink, serializer);
+            sse_encode_StreamSink_copper_event_Sse(sink, serializer);
             pdeCallFfi(
               generalizedFrbRustBinding,
               serializer,
@@ -434,7 +434,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
             decodeSuccessData: sse_decode_unit,
             decodeErrorData: null,
           ),
-          constMeta: kCrateApiJomaEventsConstMeta,
+          constMeta: kCrateApiCopperEventsConstMeta,
           argValues: [sink],
           apiImpl: this,
         ),
@@ -443,11 +443,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return sink.stream;
   }
 
-  TaskConstMeta get kCrateApiJomaEventsConstMeta =>
+  TaskConstMeta get kCrateApiCopperEventsConstMeta =>
       const TaskConstMeta(debugName: "events", argNames: ["sink"]);
 
   @override
-  Future<void> crateApiJomaHangUp({
+  Future<void> crateApiCopperHangUp({
     required String account,
     required String call,
   }) {
@@ -468,18 +468,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaHangUpConstMeta,
+        constMeta: kCrateApiCopperHangUpConstMeta,
         argValues: [account, call],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaHangUpConstMeta =>
+  TaskConstMeta get kCrateApiCopperHangUpConstMeta =>
       const TaskConstMeta(debugName: "hang_up", argNames: ["account", "call"]);
 
   @override
-  Future<int> crateApiJomaLoad({
+  Future<int> crateApiCopperLoad({
     required String account,
     required String conversation,
     required int n,
@@ -502,20 +502,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_u_32,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaLoadConstMeta,
+        constMeta: kCrateApiCopperLoadConstMeta,
         argValues: [account, conversation, n],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaLoadConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperLoadConstMeta => const TaskConstMeta(
     debugName: "load",
     argNames: ["account", "conversation", "n"],
   );
 
   @override
-  Future<void> crateApiJomaLookup({
+  Future<void> crateApiCopperLookup({
     required String account,
     required String uri,
   }) {
@@ -536,18 +536,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaLookupConstMeta,
+        constMeta: kCrateApiCopperLookupConstMeta,
         argValues: [account, uri],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaLookupConstMeta =>
+  TaskConstMeta get kCrateApiCopperLookupConstMeta =>
       const TaskConstMeta(debugName: "lookup", argNames: ["account", "uri"]);
 
   @override
-  Future<void> crateApiJomaMute({
+  Future<void> crateApiCopperMute({
     required String account,
     required String call,
     required bool mute,
@@ -570,20 +570,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaMuteConstMeta,
+        constMeta: kCrateApiCopperMuteConstMeta,
         argValues: [account, call, mute],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaMuteConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperMuteConstMeta => const TaskConstMeta(
     debugName: "mute",
     argNames: ["account", "call", "mute"],
   );
 
   @override
-  Future<List<PeerName>> crateApiJomaNames({required String account}) {
+  Future<List<PeerName>> crateApiCopperNames({required String account}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -600,18 +600,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_list_peer_name,
           decodeErrorData: null,
         ),
-        constMeta: kCrateApiJomaNamesConstMeta,
+        constMeta: kCrateApiCopperNamesConstMeta,
         argValues: [account],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaNamesConstMeta =>
+  TaskConstMeta get kCrateApiCopperNamesConstMeta =>
       const TaskConstMeta(debugName: "names", argNames: ["account"]);
 
   @override
-  Future<String> crateApiJomaPlaceCall({
+  Future<String> crateApiCopperPlaceCall({
     required String account,
     required String to,
   }) {
@@ -632,18 +632,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_String,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaPlaceCallConstMeta,
+        constMeta: kCrateApiCopperPlaceCallConstMeta,
         argValues: [account, to],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaPlaceCallConstMeta =>
+  TaskConstMeta get kCrateApiCopperPlaceCallConstMeta =>
       const TaskConstMeta(debugName: "place_call", argNames: ["account", "to"]);
 
   @override
-  Future<void> crateApiJomaRefuseCall({
+  Future<void> crateApiCopperRefuseCall({
     required String account,
     required String call,
   }) {
@@ -664,20 +664,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaRefuseCallConstMeta,
+        constMeta: kCrateApiCopperRefuseCallConstMeta,
         argValues: [account, call],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaRefuseCallConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperRefuseCallConstMeta => const TaskConstMeta(
     debugName: "refuse_call",
     argNames: ["account", "call"],
   );
 
   @override
-  Future<List<Request>> crateApiJomaRequests({required String account}) {
+  Future<List<Request>> crateApiCopperRequests({required String account}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -694,18 +694,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_list_request,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaRequestsConstMeta,
+        constMeta: kCrateApiCopperRequestsConstMeta,
         argValues: [account],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaRequestsConstMeta =>
+  TaskConstMeta get kCrateApiCopperRequestsConstMeta =>
       const TaskConstMeta(debugName: "requests", argNames: ["account"]);
 
   @override
-  Future<String> crateApiJomaRestore({
+  Future<String> crateApiCopperRestore({
     required List<int> data,
     required String password,
     required String scratch,
@@ -728,20 +728,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_String,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaRestoreConstMeta,
+        constMeta: kCrateApiCopperRestoreConstMeta,
         argValues: [data, password, scratch],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaRestoreConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperRestoreConstMeta => const TaskConstMeta(
     debugName: "restore",
     argNames: ["data", "password", "scratch"],
   );
 
   @override
-  Future<void> crateApiJomaSend({
+  Future<void> crateApiCopperSend({
     required String account,
     required String conversation,
     required String text,
@@ -764,20 +764,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaSendConstMeta,
+        constMeta: kCrateApiCopperSendConstMeta,
         argValues: [account, conversation, text],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaSendConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperSendConstMeta => const TaskConstMeta(
     debugName: "send",
     argNames: ["account", "conversation", "text"],
   );
 
   @override
-  Future<void> crateApiJomaSendFile({
+  Future<void> crateApiCopperSendFile({
     required String account,
     required String conversation,
     required String path,
@@ -800,20 +800,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaSendFileConstMeta,
+        constMeta: kCrateApiCopperSendFileConstMeta,
         argValues: [account, conversation, path],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaSendFileConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperSendFileConstMeta => const TaskConstMeta(
     debugName: "send_file",
     argNames: ["account", "conversation", "path"],
   );
 
   @override
-  Future<void> crateApiJomaStart({required AppPaths paths}) {
+  Future<void> crateApiCopperStart({required AppPaths paths}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -830,18 +830,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaStartConstMeta,
+        constMeta: kCrateApiCopperStartConstMeta,
         argValues: [paths],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaStartConstMeta =>
+  TaskConstMeta get kCrateApiCopperStartConstMeta =>
       const TaskConstMeta(debugName: "start", argNames: ["paths"]);
 
   @override
-  Future<void> crateApiJomaUprightPhoto({
+  Future<void> crateApiCopperUprightPhoto({
     required String src,
     required String dst,
     required int maxSide,
@@ -864,20 +864,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaUprightPhotoConstMeta,
+        constMeta: kCrateApiCopperUprightPhotoConstMeta,
         argValues: [src, dst, maxSide],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaUprightPhotoConstMeta => const TaskConstMeta(
+  TaskConstMeta get kCrateApiCopperUprightPhotoConstMeta => const TaskConstMeta(
     debugName: "upright_photo",
     argNames: ["src", "dst", "maxSide"],
   );
 
   @override
-  Future<Sound> crateApiJomaVoice({
+  Future<Sound> crateApiCopperVoice({
     required String path,
     required String fileId,
   }) {
@@ -898,18 +898,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_sound,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaVoiceConstMeta,
+        constMeta: kCrateApiCopperVoiceConstMeta,
         argValues: [path, fileId],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaVoiceConstMeta =>
+  TaskConstMeta get kCrateApiCopperVoiceConstMeta =>
       const TaskConstMeta(debugName: "voice", argNames: ["path", "fileId"]);
 
   @override
-  Future<void> crateApiJomaWake() {
+  Future<void> crateApiCopperWake() {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -925,14 +925,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_AnyhowException,
         ),
-        constMeta: kCrateApiJomaWakeConstMeta,
+        constMeta: kCrateApiCopperWakeConstMeta,
         argValues: [],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiJomaWakeConstMeta =>
+  TaskConstMeta get kCrateApiCopperWakeConstMeta =>
       const TaskConstMeta(debugName: "wake", argNames: []);
 
   @protected
@@ -951,7 +951,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  RustStreamSink<JomaEvent> dco_decode_StreamSink_joma_event_Sse(dynamic raw) {
+  RustStreamSink<CopperEvent> dco_decode_StreamSink_copper_event_Sse(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     throw UnimplementedError();
   }
@@ -1072,52 +1072,52 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  JomaEvent dco_decode_joma_event(dynamic raw) {
+  CopperEvent dco_decode_copper_event(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     switch (raw[0]) {
       case 0:
-        return JomaEvent_AccountsChanged();
+        return CopperEvent_AccountsChanged();
       case 1:
-        return JomaEvent_Registration(
+        return CopperEvent_Registration(
           account: dco_decode_String(raw[1]),
           state: dco_decode_String(raw[2]),
         );
       case 2:
-        return JomaEvent_ConversationReady(
+        return CopperEvent_ConversationReady(
           account: dco_decode_String(raw[1]),
           conversation: dco_decode_String(raw[2]),
         );
       case 3:
-        return JomaEvent_ConversationRequest(
+        return CopperEvent_ConversationRequest(
           account: dco_decode_String(raw[1]),
           conversation: dco_decode_String(raw[2]),
           from: dco_decode_String(raw[3]),
         );
       case 4:
-        return JomaEvent_ConversationRemoved(
+        return CopperEvent_ConversationRemoved(
           account: dco_decode_String(raw[1]),
           conversation: dco_decode_String(raw[2]),
         );
       case 5:
-        return JomaEvent_Loaded(
+        return CopperEvent_Loaded(
           account: dco_decode_String(raw[1]),
           conversation: dco_decode_String(raw[2]),
           messages: dco_decode_list_message(raw[3]),
         );
       case 6:
-        return JomaEvent_Message(
+        return CopperEvent_Message(
           account: dco_decode_String(raw[1]),
           conversation: dco_decode_String(raw[2]),
           message: dco_decode_box_autoadd_message(raw[3]),
         );
       case 7:
-        return JomaEvent_Updated(
+        return CopperEvent_Updated(
           account: dco_decode_String(raw[1]),
           conversation: dco_decode_String(raw[2]),
           message: dco_decode_box_autoadd_message(raw[3]),
         );
       case 8:
-        return JomaEvent_Transfer(
+        return CopperEvent_Transfer(
           account: dco_decode_String(raw[1]),
           conversation: dco_decode_String(raw[2]),
           interaction: dco_decode_String(raw[3]),
@@ -1126,7 +1126,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           path: dco_decode_String(raw[6]),
         );
       case 9:
-        return JomaEvent_NameFound(
+        return CopperEvent_NameFound(
           account: dco_decode_String(raw[1]),
           query: dco_decode_String(raw[2]),
           state: dco_decode_i_32(raw[3]),
@@ -1134,26 +1134,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           name: dco_decode_String(raw[5]),
         );
       case 10:
-        return JomaEvent_Profile(
+        return CopperEvent_Profile(
           account: dco_decode_String(raw[1]),
           uri: dco_decode_String(raw[2]),
           name: dco_decode_String(raw[3]),
         );
       case 11:
-        return JomaEvent_AccountMessage(
+        return CopperEvent_AccountMessage(
           account: dco_decode_String(raw[1]),
           from: dco_decode_String(raw[2]),
           payloads: dco_decode_Map_String_String_None(raw[3]),
         );
       case 12:
-        return JomaEvent_IncomingCall(
+        return CopperEvent_IncomingCall(
           account: dco_decode_String(raw[1]),
           call: dco_decode_String(raw[2]),
           from: dco_decode_String(raw[3]),
           video: dco_decode_bool(raw[4]),
         );
       case 13:
-        return JomaEvent_CallState(
+        return CopperEvent_CallState(
           account: dco_decode_String(raw[1]),
           call: dco_decode_String(raw[2]),
           state: dco_decode_String(raw[3]),
@@ -1343,7 +1343,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  RustStreamSink<JomaEvent> sse_decode_StreamSink_joma_event_Sse(
+  RustStreamSink<CopperEvent> sse_decode_StreamSink_copper_event_Sse(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -1457,21 +1457,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  JomaEvent sse_decode_joma_event(SseDeserializer deserializer) {
+  CopperEvent sse_decode_copper_event(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
     var tag_ = sse_decode_i_32(deserializer);
     switch (tag_) {
       case 0:
-        return JomaEvent_AccountsChanged();
+        return CopperEvent_AccountsChanged();
       case 1:
         var var_account = sse_decode_String(deserializer);
         var var_state = sse_decode_String(deserializer);
-        return JomaEvent_Registration(account: var_account, state: var_state);
+        return CopperEvent_Registration(account: var_account, state: var_state);
       case 2:
         var var_account = sse_decode_String(deserializer);
         var var_conversation = sse_decode_String(deserializer);
-        return JomaEvent_ConversationReady(
+        return CopperEvent_ConversationReady(
           account: var_account,
           conversation: var_conversation,
         );
@@ -1479,7 +1479,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_account = sse_decode_String(deserializer);
         var var_conversation = sse_decode_String(deserializer);
         var var_from = sse_decode_String(deserializer);
-        return JomaEvent_ConversationRequest(
+        return CopperEvent_ConversationRequest(
           account: var_account,
           conversation: var_conversation,
           from: var_from,
@@ -1487,7 +1487,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       case 4:
         var var_account = sse_decode_String(deserializer);
         var var_conversation = sse_decode_String(deserializer);
-        return JomaEvent_ConversationRemoved(
+        return CopperEvent_ConversationRemoved(
           account: var_account,
           conversation: var_conversation,
         );
@@ -1495,7 +1495,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_account = sse_decode_String(deserializer);
         var var_conversation = sse_decode_String(deserializer);
         var var_messages = sse_decode_list_message(deserializer);
-        return JomaEvent_Loaded(
+        return CopperEvent_Loaded(
           account: var_account,
           conversation: var_conversation,
           messages: var_messages,
@@ -1504,7 +1504,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_account = sse_decode_String(deserializer);
         var var_conversation = sse_decode_String(deserializer);
         var var_message = sse_decode_box_autoadd_message(deserializer);
-        return JomaEvent_Message(
+        return CopperEvent_Message(
           account: var_account,
           conversation: var_conversation,
           message: var_message,
@@ -1513,7 +1513,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_account = sse_decode_String(deserializer);
         var var_conversation = sse_decode_String(deserializer);
         var var_message = sse_decode_box_autoadd_message(deserializer);
-        return JomaEvent_Updated(
+        return CopperEvent_Updated(
           account: var_account,
           conversation: var_conversation,
           message: var_message,
@@ -1525,7 +1525,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_file = sse_decode_String(deserializer);
         var var_state = sse_decode_transfer_state(deserializer);
         var var_path = sse_decode_String(deserializer);
-        return JomaEvent_Transfer(
+        return CopperEvent_Transfer(
           account: var_account,
           conversation: var_conversation,
           interaction: var_interaction,
@@ -1539,7 +1539,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_state = sse_decode_i_32(deserializer);
         var var_address = sse_decode_String(deserializer);
         var var_name = sse_decode_String(deserializer);
-        return JomaEvent_NameFound(
+        return CopperEvent_NameFound(
           account: var_account,
           query: var_query,
           state: var_state,
@@ -1550,7 +1550,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_account = sse_decode_String(deserializer);
         var var_uri = sse_decode_String(deserializer);
         var var_name = sse_decode_String(deserializer);
-        return JomaEvent_Profile(
+        return CopperEvent_Profile(
           account: var_account,
           uri: var_uri,
           name: var_name,
@@ -1559,7 +1559,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_account = sse_decode_String(deserializer);
         var var_from = sse_decode_String(deserializer);
         var var_payloads = sse_decode_Map_String_String_None(deserializer);
-        return JomaEvent_AccountMessage(
+        return CopperEvent_AccountMessage(
           account: var_account,
           from: var_from,
           payloads: var_payloads,
@@ -1569,7 +1569,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_call = sse_decode_String(deserializer);
         var var_from = sse_decode_String(deserializer);
         var var_video = sse_decode_bool(deserializer);
-        return JomaEvent_IncomingCall(
+        return CopperEvent_IncomingCall(
           account: var_account,
           call: var_call,
           from: var_from,
@@ -1579,7 +1579,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         var var_account = sse_decode_String(deserializer);
         var var_call = sse_decode_String(deserializer);
         var var_state = sse_decode_String(deserializer);
-        return JomaEvent_CallState(
+        return CopperEvent_CallState(
           account: var_account,
           call: var_call,
           state: var_state,
@@ -1826,15 +1826,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_StreamSink_joma_event_Sse(
-    RustStreamSink<JomaEvent> self,
+  void sse_encode_StreamSink_copper_event_Sse(
+    RustStreamSink<CopperEvent> self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(
       self.setupAndSerialize(
         codec: SseCodec(
-          decodeSuccessData: sse_decode_joma_event,
+          decodeSuccessData: sse_decode_copper_event,
           decodeErrorData: sse_decode_AnyhowException,
         ),
       ),
@@ -1936,23 +1936,23 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_joma_event(JomaEvent self, SseSerializer serializer) {
+  void sse_encode_copper_event(CopperEvent self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     switch (self) {
-      case JomaEvent_AccountsChanged():
+      case CopperEvent_AccountsChanged():
         sse_encode_i_32(0, serializer);
-      case JomaEvent_Registration(account: final account, state: final state):
+      case CopperEvent_Registration(account: final account, state: final state):
         sse_encode_i_32(1, serializer);
         sse_encode_String(account, serializer);
         sse_encode_String(state, serializer);
-      case JomaEvent_ConversationReady(
+      case CopperEvent_ConversationReady(
         account: final account,
         conversation: final conversation,
       ):
         sse_encode_i_32(2, serializer);
         sse_encode_String(account, serializer);
         sse_encode_String(conversation, serializer);
-      case JomaEvent_ConversationRequest(
+      case CopperEvent_ConversationRequest(
         account: final account,
         conversation: final conversation,
         from: final from,
@@ -1961,14 +1961,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(account, serializer);
         sse_encode_String(conversation, serializer);
         sse_encode_String(from, serializer);
-      case JomaEvent_ConversationRemoved(
+      case CopperEvent_ConversationRemoved(
         account: final account,
         conversation: final conversation,
       ):
         sse_encode_i_32(4, serializer);
         sse_encode_String(account, serializer);
         sse_encode_String(conversation, serializer);
-      case JomaEvent_Loaded(
+      case CopperEvent_Loaded(
         account: final account,
         conversation: final conversation,
         messages: final messages,
@@ -1977,7 +1977,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(account, serializer);
         sse_encode_String(conversation, serializer);
         sse_encode_list_message(messages, serializer);
-      case JomaEvent_Message(
+      case CopperEvent_Message(
         account: final account,
         conversation: final conversation,
         message: final message,
@@ -1986,7 +1986,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(account, serializer);
         sse_encode_String(conversation, serializer);
         sse_encode_box_autoadd_message(message, serializer);
-      case JomaEvent_Updated(
+      case CopperEvent_Updated(
         account: final account,
         conversation: final conversation,
         message: final message,
@@ -1995,7 +1995,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(account, serializer);
         sse_encode_String(conversation, serializer);
         sse_encode_box_autoadd_message(message, serializer);
-      case JomaEvent_Transfer(
+      case CopperEvent_Transfer(
         account: final account,
         conversation: final conversation,
         interaction: final interaction,
@@ -2010,7 +2010,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(file, serializer);
         sse_encode_transfer_state(state, serializer);
         sse_encode_String(path, serializer);
-      case JomaEvent_NameFound(
+      case CopperEvent_NameFound(
         account: final account,
         query: final query,
         state: final state,
@@ -2023,7 +2023,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_i_32(state, serializer);
         sse_encode_String(address, serializer);
         sse_encode_String(name, serializer);
-      case JomaEvent_Profile(
+      case CopperEvent_Profile(
         account: final account,
         uri: final uri,
         name: final name,
@@ -2032,7 +2032,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(account, serializer);
         sse_encode_String(uri, serializer);
         sse_encode_String(name, serializer);
-      case JomaEvent_AccountMessage(
+      case CopperEvent_AccountMessage(
         account: final account,
         from: final from,
         payloads: final payloads,
@@ -2041,7 +2041,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(account, serializer);
         sse_encode_String(from, serializer);
         sse_encode_Map_String_String_None(payloads, serializer);
-      case JomaEvent_IncomingCall(
+      case CopperEvent_IncomingCall(
         account: final account,
         call: final call,
         from: final from,
@@ -2052,7 +2052,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         sse_encode_String(call, serializer);
         sse_encode_String(from, serializer);
         sse_encode_bool(video, serializer);
-      case JomaEvent_CallState(
+      case CopperEvent_CallState(
         account: final account,
         call: final call,
         state: final state,

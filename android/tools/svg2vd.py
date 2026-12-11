@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Turn Joma's line icons (assets/icons/*.svg: 24-unit grid, 1.5 stroke, square ends)
-into Android vector drawables named `joma_ic_<name>.xml`. Handles the elements the
+"""Turn Copper's line icons (assets/icons/*.svg: 24-unit grid, 1.5 stroke, square ends)
+into Android vector drawables named `copper_ic_<name>.xml`. Handles the elements the
 icons use: path, circle, rect (with rx). Strokes and fills are white and the drawable is
 tinted with ?attr/colorControlNormal, so the theme colours them like the desktop does.
 
@@ -56,7 +56,7 @@ def convert(svg: Path) -> str:
             '    android:tint="?attr/colorControlNormal">\n' + "\n".join(out) + "\n</vector>\n")
 
 
-# Jami Android's drawables that show joma's icon instead (same name, so every screen
+# Jami Android's drawables that show copper's icon instead (same name, so every screen
 # that uses them follows). Only line icons with a clear match; the rest stay Jami's.
 ALIASES = {
     "outline_call_24": "phone",
@@ -88,7 +88,7 @@ def main():
     src, dst = Path(sys.argv[1]), Path(sys.argv[2])
     dst.mkdir(parents=True, exist_ok=True)
     for svg in sorted(src.glob("*.svg")):
-        name = "joma_ic_" + svg.stem.replace("-", "_")
+        name = "copper_ic_" + svg.stem.replace("-", "_")
         (dst / f"{name}.xml").write_text(convert(svg))
         print(name)
     for jami, icon in ALIASES.items():

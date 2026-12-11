@@ -11,7 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'calls.dart';
 import 'notify.dart';
-import 'src/rust/api/joma.dart' as joma;
+import 'src/rust/api/copper.dart' as copper;
 import 'theme/palette.dart';
 import 'voice.dart';
 
@@ -20,10 +20,10 @@ class Chat {
   final String id;
   String title;
   List<String> peers;
-  final List<joma.Message> messages = [];
+  final List<copper.Message> messages = [];
   bool loaded = false;
 
-  joma.Message? get last {
+  copper.Message? get last {
     for (final m in messages.reversed) {
       if (shown(m) && !isTranscript(m)) return m;
     }
@@ -32,16 +32,16 @@ class Chat {
 
   /// What the conversation shows: texts and files, without the transcripts (shown under
   /// their voice message).
-  List<joma.Message> get visible => messages.where((m) => shown(m) && !isTranscript(m)).toList();
+  List<copper.Message> get visible => messages.where((m) => shown(m) && !isTranscript(m)).toList();
 
   /// The desktop's transcript of a voice or video message: a reply starting with "📝 "
-  /// (crates/joma: media::MARK) to a message with a file.
-  bool isTranscript(joma.Message m) {
+  /// (crates/copper: media::MARK) to a message with a file.
+  bool isTranscript(copper.Message m) {
     if (m.kind != 'text/plain' || !m.text.startsWith(transcriptMark) || m.replyTo.isEmpty) return false;
     return messages.any((x) => x.id == m.replyTo && x.file != null);
   }
 
-  String? transcriptOf(joma.Message m) {
+  String? transcriptOf(copper.Message m) {
     for (final x in messages.reversed) {
       if (x.replyTo == m.id && x.kind == 'text/plain' && x.text.startsWith(transcriptMark)) {
         return x.text.substring(transcriptMark.length);
@@ -54,10 +54,10 @@ class Chat {
 const transcriptMark = '📝 ';
 
 /// The messages the screens show: texts and files.
-bool shown(joma.Message m) => m.kind == 'text/plain' || m.file != null;
+bool shown(copper.Message m) => m.kind == 'text/plain' || m.file != null;
 
 /// A message in one line (the chat list).
-String preview(joma.Message m) {
+String preview(copper.Message m) {
   final f = m.file;
   if (f == null) return m.text;
   if (isVoice(f.name)) return 'voice message';
@@ -76,11 +76,11 @@ const autoDownload = 50 * 1024 * 1024;
 /// A file's state on this phone.
 enum FileState { remote, going, done, failed }
 
-class JomaModel extends ChangeNotifier {
-  JomaModel() {
+class CopperModel extends ChangeNotifier {
+  CopperModel() {
     recording.stopPlayback = voice.stop;
     notifier = Notifier(onOpen: _openChat, onReply: _reply, onWake: () {
-      if (started) joma.wake().catchError((_) {});
+      if (started) copper.wake().catchError((_) {});
     });
     calls = CallBridge(_callAction);
   }
@@ -131,11 +131,11 @@ class JomaModel extends ChangeNotifier {
   Future<String?> placeCall(Chat c) async {
     final a = account;
     if (a == null || call != null || c.peers.isEmpty) return null;
-    if (!await _microphone()) return 'Joma may not use the microphone: allow it in the phone\'s settings';
+    if (!await _microphone()) return 'Copper may not use the microphone: allow it in the phone\'s settings';
     voice.stop();
     final to = c.peers.length == 1 ? c.peers.first : 'swarm:${c.id}';
     try {
-      final id = await joma.placeCall(account: a.id, to: to);
+      final id = await copper.placeCall(account: a.id, to: to);
       call = Call(id, c.peers.first, incoming: false, state: 'CONNECTING');
       // States that came before placeCall returned.
       final early = _early.remove(id);
@@ -160,20 +160,20 @@ class JomaModel extends ChangeNotifier {
     voice.stop();
     c.state = 'CONNECTING';
     notifyListeners();
-    await joma.acceptCall(account: a.id, call: c.id).catchError((_) {});
+    await copper.acceptCall(account: a.id, call: c.id).catchError((_) {});
   }
 
   Future<void> declineCall() async {
     final a = account, c = call;
     if (a == null || c == null) return;
-    await joma.refuseCall(account: a.id, call: c.id).catchError((_) {});
+    await copper.refuseCall(account: a.id, call: c.id).catchError((_) {});
     _callOver();
   }
 
   Future<void> hangUp() async {
     final a = account, c = call;
     if (a == null || c == null) return;
-    await joma.hangUp(account: a.id, call: c.id).catchError((_) {});
+    await copper.hangUp(account: a.id, call: c.id).catchError((_) {});
     _callOver();
   }
 
@@ -182,7 +182,7 @@ class JomaModel extends ChangeNotifier {
     if (a == null || c == null) return;
     c.muted = !c.muted;
     notifyListeners();
-    await joma.mute(account: a.id, call: c.id, mute: c.muted).catchError((_) {});
+    await copper.mute(account: a.id, call: c.id, mute: c.muted).catchError((_) {});
   }
 
   void toggleSpeaker() {
@@ -207,7 +207,7 @@ class JomaModel extends ChangeNotifier {
     if (a == null) return;
     if (call != null) {
       // Busy: one call at a time.
-      joma.refuseCall(account: a.id, call: id).catchError((_) {});
+      copper.refuseCall(account: a.id, call: id).catchError((_) {});
       return;
     }
     call = Call(id, from, incoming: true, state: 'INCOMING');
@@ -254,7 +254,7 @@ class JomaModel extends ChangeNotifier {
   Future<void> _reply(String id, String text) async {
     final c = chats[id], a = account;
     if (c == null || a == null) return;
-    await joma.send(account: a.id, conversation: c.id, text: text);
+    await copper.send(account: a.id, conversation: c.id, text: text);
     await notifier.add(c.id, title(c), c.peers.length > 1, name(a.uri),
         Line(name(a.uri), text, DateTime.now().millisecondsSinceEpoch, mine: true));
   }
@@ -267,7 +267,7 @@ class JomaModel extends ChangeNotifier {
 
   /// A message from someone else, not on screen and not older than three days (a long
   /// sync's history): a notification.
-  void _notify(Chat c, joma.Message m) {
+  void _notify(Chat c, copper.Message m) {
     final a = account;
     if (a == null || m.author == a.uri || !shown(m) || c.isTranscript(m) || notifier.seen(c.id)) return;
     final at = m.timestamp * 1000;
@@ -275,15 +275,15 @@ class JomaModel extends ChangeNotifier {
     notifier.add(c.id, title(c), c.peers.length > 1, name(a.uri), Line(name(m.author), preview(m), at));
   }
 
-  List<joma.Account> accounts = [];
+  List<copper.Account> accounts = [];
   final Map<String, Chat> chats = {};
   final Map<String, String> names = {};
 
   /// People waiting for an answer, newest first.
-  List<joma.Request> requests = [];
+  List<copper.Request> requests = [];
   String? error;
   bool started = false;
-  StreamSubscription<joma.JomaEvent>? _events;
+  StreamSubscription<copper.CopperEvent>? _events;
   final _asked = <String>{};
 
   /// Files fetched or sent during this run (file id → path) and the ones moving.
@@ -291,9 +291,9 @@ class JomaModel extends ChangeNotifier {
   final Map<String, FileState> _transfers = {};
   Directory? _support;
 
-  joma.Account? get account => accounts.isEmpty ? null : accounts.first;
+  copper.Account? get account => accounts.isEmpty ? null : accounts.first;
 
-  /// The theme: "desktop" (the one your desktop Joma sends, the default) or a theme's name.
+  /// The theme: "desktop" (the one your desktop Copper sends, the default) or a theme's name.
   String themeChoice = 'desktop';
   String desktopTheme = '';
 
@@ -306,11 +306,11 @@ class JomaModel extends ChangeNotifier {
     return Look(Palette.named(wanted) ?? Palette.standard, rounded: corners == 'rounded');
   }
 
-  /// The account message your desktop Joma sends its devices (crates/joma: THEME_MIME).
-  static const themeMime = 'application/x-joma-theme+json';
+  /// The account message your desktop Copper sends its devices (crates/copper: THEME_MIME).
+  static const themeMime = 'application/x-copper-theme+json';
 
   Future<void> _loadSettings(Directory support) async {
-    _settings = File('${support.path}/joma-settings.json');
+    _settings = File('${support.path}/copper-settings.json');
     try {
       final v = jsonDecode(await _settings!.readAsString()) as Map<String, dynamic>;
       themeChoice = v['theme'] as String? ?? themeChoice;
@@ -343,15 +343,15 @@ class JomaModel extends ChangeNotifier {
     _support = support;
     await _loadSettings(support);
     notifyListeners();
-    final paths = joma.AppPaths(
+    final paths = copper.AppPaths(
       files: '${support.path}/jami',
       config: '${support.path}/jami/config',
       cache: '${cache.path}/jami',
-      device: Platform.localHostname == 'localhost' ? 'Joma phone' : Platform.localHostname,
+      device: Platform.localHostname == 'localhost' ? 'Copper phone' : Platform.localHostname,
     );
-    _events = joma.events().listen(_on);
+    _events = copper.events().listen(_on);
     try {
-      await joma.start(paths: paths);
+      await copper.start(paths: paths);
     } catch (e) {
       error = '$e';
       notifyListeners();
@@ -364,7 +364,7 @@ class JomaModel extends ChangeNotifier {
   Future<String> scratch() async => '${(await getApplicationCacheDirectory()).path}/restore';
 
   Future<void> refresh() async {
-    accounts = await joma.accounts();
+    accounts = await copper.accounts();
     final a = account;
     if (a != null && !_notifying) {
       _notifying = true;
@@ -375,23 +375,23 @@ class JomaModel extends ChangeNotifier {
       }).catchError((_) {});
     }
     if (a != null) {
-      for (final n in await joma.names(account: a.id)) {
+      for (final n in await copper.names(account: a.id)) {
         names[n.uri] = n.name;
       }
-      requests = (await joma.requests(account: a.id))..sort((x, y) => y.received.compareTo(x.received));
+      requests = (await copper.requests(account: a.id))..sort((x, y) => y.received.compareTo(x.received));
       for (final r in requests) {
         // A contact request's title is the name in the sender's profile.
         if (!r.group && r.title.isNotEmpty) names.putIfAbsent(r.from, () => r.title);
         _askName(a.id, r.from);
       }
-      for (final c in await joma.conversations(account: a.id)) {
+      for (final c in await copper.conversations(account: a.id)) {
         final chat = chats[c.id] ??= Chat(c.id, c.title, c.peers);
         chat
           ..title = c.title
           ..peers = c.peers;
         if (!chat.loaded) {
           chat.loaded = true;
-          await joma.load(account: a.id, conversation: c.id, n: 30);
+          await copper.load(account: a.id, conversation: c.id, n: 30);
         }
         for (final p in c.peers) {
           _askName(a.id, p);
@@ -455,24 +455,24 @@ class JomaModel extends ChangeNotifier {
     return l;
   }
 
-  void _on(joma.JomaEvent e) {
+  void _on(copper.CopperEvent e) {
     switch (e) {
-      case joma.JomaEvent_AccountsChanged():
+      case copper.CopperEvent_AccountsChanged():
         refresh();
         return;
-      case joma.JomaEvent_ConversationReady(:final conversation):
+      case copper.CopperEvent_ConversationReady(:final conversation):
         // Its history arrived (a restored account clones it from the other devices).
         chats[conversation]?.loaded = false;
         refresh();
         return;
-      case joma.JomaEvent_ConversationRemoved(:final conversation):
+      case copper.CopperEvent_ConversationRemoved(:final conversation):
         chats.remove(conversation);
         refresh();
         return;
-      case joma.JomaEvent_Registration():
+      case copper.CopperEvent_Registration():
         refresh();
         return;
-      case joma.JomaEvent_ConversationRequest(:final conversation):
+      case copper.CopperEvent_ConversationRequest(:final conversation):
         refresh().then((_) {
           for (final r in requests.where((r) => r.conversation == conversation)) {
             final who = name(r.from);
@@ -481,13 +481,13 @@ class JomaModel extends ChangeNotifier {
           }
         });
         return;
-      case joma.JomaEvent_Loaded(:final conversation, :final messages):
+      case copper.CopperEvent_Loaded(:final conversation, :final messages):
         final c = chats[conversation];
         if (c == null) return;
         final known = c.messages.map((m) => m.id).toSet();
         // libjami gives the newest first.
         c.messages.insertAll(0, messages.reversed.where((m) => !known.contains(m.id)));
-      case joma.JomaEvent_Message(:final conversation, :final message):
+      case copper.CopperEvent_Message(:final conversation, :final message):
         final c = chats[conversation];
         if (c == null) {
           refresh();
@@ -497,31 +497,31 @@ class JomaModel extends ChangeNotifier {
           c.messages.add(message);
           _notify(c, message);
         }
-      case joma.JomaEvent_Updated(:final conversation, :final message):
+      case copper.CopperEvent_Updated(:final conversation, :final message):
         final c = chats[conversation];
         final i = c?.messages.indexWhere((m) => m.id == message.id) ?? -1;
         if (i < 0) return;
         c!.messages[i] = message;
-      case joma.JomaEvent_Transfer(:final file, :final state, :final path):
+      case copper.CopperEvent_Transfer(:final file, :final state, :final path):
         switch (state) {
-          case joma.TransferState.done:
+          case copper.TransferState.done:
             _transfers[file] = FileState.done;
             if (path.isNotEmpty) _paths[file] = path;
-          case joma.TransferState.failed:
+          case copper.TransferState.failed:
             _transfers[file] = FileState.failed;
-          case joma.TransferState.going:
+          case copper.TransferState.going:
             if (_transfers[file] != FileState.done) _transfers[file] = FileState.going;
         }
-      case joma.JomaEvent_NameFound(:final query, :final state, :final address, :final name):
+      case copper.CopperEvent_NameFound(:final query, :final state, :final address, :final name):
         if (state != 0) return;
         names.putIfAbsent(address.isNotEmpty ? address : query, () => name);
-      case joma.JomaEvent_Profile(:final uri, :final name):
+      case copper.CopperEvent_Profile(:final uri, :final name):
         names[uri] = name;
-      case joma.JomaEvent_IncomingCall(:final call, :final from):
+      case copper.CopperEvent_IncomingCall(:final call, :final from):
         _incomingCall(call, from);
-      case joma.JomaEvent_CallState(:final call, :final state):
+      case copper.CopperEvent_CallState(:final call, :final state):
         _callState(call, state);
-      case joma.JomaEvent_AccountMessage(:final from, :final payloads):
+      case copper.CopperEvent_AccountMessage(:final from, :final payloads):
         final json = payloads[themeMime];
         if (from != account?.uri || json == null) return;
         try {
@@ -541,11 +541,11 @@ class JomaModel extends ChangeNotifier {
   Future<void> send(Chat c, String text) async {
     final a = account;
     if (a == null) return;
-    await joma.send(account: a.id, conversation: c.id, text: text);
+    await copper.send(account: a.id, conversation: c.id, text: text);
   }
 
   /// Accept or decline a request; an accepted one becomes a chat once libjami has it.
-  Future<void> answer(joma.Request r, bool accept) async {
+  Future<void> answer(copper.Request r, bool accept) async {
     final a = account;
     if (a == null) return;
     requests.removeWhere((x) => x.conversation == r.conversation);
@@ -553,9 +553,9 @@ class JomaModel extends ChangeNotifier {
     notifyListeners();
     try {
       if (accept) {
-        await joma.accept(account: a.id, conversation: r.conversation);
+        await copper.accept(account: a.id, conversation: r.conversation);
       } else {
-        await joma.decline(account: a.id, conversation: r.conversation);
+        await copper.decline(account: a.id, conversation: r.conversation);
       }
     } finally {
       await refresh();
@@ -563,25 +563,25 @@ class JomaModel extends ChangeNotifier {
   }
 
   /// Where a message's file is on this phone, null when not (yet).
-  String? pathOf(joma.FileRef f) {
+  String? pathOf(copper.FileRef f) {
     final p = _paths[f.id] ?? (f.path.isNotEmpty ? f.path : null);
     return p != null && File(p).existsSync() ? p : null;
   }
 
-  FileState stateOf(joma.FileRef f) {
+  FileState stateOf(copper.FileRef f) {
     if (pathOf(f) != null) return FileState.done;
     final s = _transfers[f.id];
     return s == null || s == FileState.done ? FileState.remote : s;
   }
 
   /// Fetch a received file; [Chat] screens follow its state.
-  Future<void> download(Chat c, joma.Message m) async {
+  Future<void> download(Chat c, copper.Message m) async {
     final a = account, f = m.file;
     if (a == null || f == null || stateOf(f) == FileState.going || stateOf(f) == FileState.done) return;
     _transfers[f.id] = FileState.going;
     notifyListeners();
     try {
-      final path = await joma.download(account: a.id, conversation: c.id, interaction: m.id, fileId: f.id);
+      final path = await copper.download(account: a.id, conversation: c.id, interaction: m.id, fileId: f.id);
       if (File(path).existsSync()) {
         _paths[f.id] = path;
         _transfers[f.id] = FileState.done;
@@ -597,7 +597,7 @@ class JomaModel extends ChangeNotifier {
   final recording = Recording();
 
   /// A picture or a voice message small enough is fetched as soon as it is shown.
-  void showing(Chat c, joma.Message m) {
+  void showing(Chat c, copper.Message m) {
     final f = m.file;
     if (f == null || !(isImage(f.name) || isVoice(f.name)) || f.size.toInt() > autoDownload) return;
     if (stateOf(f) != FileState.remote) return;
@@ -617,11 +617,11 @@ class JomaModel extends ChangeNotifier {
     final safe = name.replaceAll(RegExp(r'[/\\:]'), '_');
     final path = '${dir.path}/${safe.isEmpty ? 'file' : safe}';
     if (photo) {
-      await joma.uprightPhoto(src: source, dst: path, maxSide: 2560);
+      await copper.uprightPhoto(src: source, dst: path, maxSide: 2560);
     } else {
       await File(source).copy(path);
     }
-    await joma.sendFile(account: a.id, conversation: c.id, path: path);
+    await copper.sendFile(account: a.id, conversation: c.id, path: path);
   }
 
   @override

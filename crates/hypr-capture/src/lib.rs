@@ -104,7 +104,7 @@ pub struct CaptureConfig {
     pub target: Target,
     /// Output name, e.g. `HDMI-A-1` or `HEADLESS-2`.
     pub output: String,
-    /// Capture this window instead of the output (Joma). `output` then only
+    /// Capture this window instead of the output (Copper). `output` then only
     /// names the monitor reported in [`CaptureEvent::Ready`].
     pub toplevel: Option<Toplevel>,
     /// What the ring is made of; see [`CaptureMode`].
@@ -127,7 +127,7 @@ pub struct CaptureConfig {
 }
 
 /// A window to capture, found among the compositor's
-/// `ext-foreign-toplevel-list-v1` handles (Joma).
+/// `ext-foreign-toplevel-list-v1` handles (Copper).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Toplevel {
     /// The handle's identifier (Hyprland's `stableId` in `hyprctl clients`).

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Prepare a silent JOMA_PROFILE for tests: Jami's audio goes to an ALSA sink that drops
+# Prepare a silent COPPER_PROFILE for tests: Jami's audio goes to an ALSA sink that drops
 # everything (muted both ways), so test calls never touch the real microphone or
 # speakers. Run it after the profile's first start (the daemon writes dring.yml), with
-# Joma stopped, then start Joma with HOME=<profile>/home so ALSA reads that .asoundrc:
+# Copper stopped, then start Copper with HOME=<profile>/home so ALSA reads that .asoundrc:
 #   scripts/test-profile.sh /tmp/claude-1000/jt/a
-#   HOME=/tmp/claude-1000/jt/a/home JOMA_PROFILE=/tmp/claude-1000/jt/a joma
+#   HOME=/tmp/claude-1000/jt/a/home COPPER_PROFILE=/tmp/claude-1000/jt/a copper
 # (libjami cannot run calls without local audio: NO_LOCAL_AUDIO/VIDEO crash it.)
 set -euo pipefail
 dir="${1:?profile dir}"

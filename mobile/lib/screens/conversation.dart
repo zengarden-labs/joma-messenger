@@ -8,14 +8,14 @@ import 'package:share_plus/share_plus.dart';
 
 import '../calls.dart' show CallBridge;
 import '../model.dart';
-import '../src/rust/api/joma.dart' as joma;
+import '../src/rust/api/copper.dart' as copper;
 import '../theme/palette.dart';
 import '../voice.dart';
 import 'chats.dart' show when;
 
 class ConversationScreen extends StatefulWidget {
   const ConversationScreen({super.key, required this.model, required this.chat});
-  final JomaModel model;
+  final CopperModel model;
   final Chat chat;
 
   @override
@@ -44,7 +44,7 @@ class _ConversationScreenState extends State<ConversationScreen> {
 
   Future<void> _record() async {
     if (!await widget.model.recording.start()) {
-      _say('Joma may not use the microphone: allow it in Settings › Joma');
+      _say('Copper may not use the microphone: allow it in Settings › Copper');
     }
   }
 
@@ -265,9 +265,9 @@ Future<void> share(BuildContext context, String path) async {
 /// A photo in the conversation: shown once here, tap for the whole of it.
 class _Photo extends StatelessWidget {
   const _Photo({required this.model, required this.chat, required this.message});
-  final JomaModel model;
+  final CopperModel model;
   final Chat chat;
-  final joma.Message message;
+  final copper.Message message;
 
   @override
   Widget build(BuildContext context) {
@@ -318,9 +318,9 @@ class _Photo extends StatelessWidget {
 /// Any other file: its name and size; tap to fetch it, then to open or save it.
 class _File extends StatelessWidget {
   const _File({required this.model, required this.chat, required this.message});
-  final JomaModel model;
+  final CopperModel model;
   final Chat chat;
-  final joma.Message message;
+  final copper.Message message;
 
   @override
   Widget build(BuildContext context) {
@@ -393,7 +393,7 @@ class PhotoScreen extends StatelessWidget {
 /// While recording: a red dot, the time, the level; the bin drops it, the arrow sends it.
 class _RecordingBar extends StatelessWidget {
   const _RecordingBar({required this.model, required this.onSend});
-  final JomaModel model;
+  final CopperModel model;
   final Future<void> Function() onSend;
 
   @override
@@ -425,9 +425,9 @@ class _RecordingBar extends StatelessWidget {
 /// the time, and the desktop's transcript under it.
 class VoiceBubble extends StatefulWidget {
   const VoiceBubble({super.key, required this.model, required this.chat, required this.message});
-  final JomaModel model;
+  final CopperModel model;
   final Chat chat;
-  final joma.Message message;
+  final copper.Message message;
 
   @override
   State<VoiceBubble> createState() => _VoiceBubbleState();

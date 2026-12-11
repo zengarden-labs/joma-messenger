@@ -1,4 +1,4 @@
-# joma for the phones in Flutter (D-29)
+# copper for the phones in Flutter (D-29)
 
 One app for Android and iOS: Flutter screens on the Rust crates the desktop uses. It
 replaces Android 0.1.x (Jami Android reskinned) and the SwiftUI app once it reaches the
@@ -7,28 +7,28 @@ daily bar; until then both stay as they are.
 ## Architecture
 
 ```
-crates/joma-mobile/        the Rust side: src/api/joma.rs is what Dart calls
+crates/copper-mobile/        the Rust side: src/api/copper.rs is what Dart calls
                            (flutter_rust_bridge 2.13.0; frb_generated.rs is generated)
-crates/joma-jami/          libjami through the desktop's shim; on a phone it links the
-                           static libjami of JOMA_JAMI_STATIC, and shim/mobile.cpp
+crates/copper-jami/          libjami through the desktop's shim; on a phone it links the
+                           static libjami of COPPER_JAMI_STATIC, and shim/mobile.cpp
                            answers libjami's GetAppDataPath and GetDeviceName
 mobile/                    the Flutter app (Flutter 3.47.6, pinned in tools/build.sh)
   lib/src/rust/            the Dart side of the bridge (generated, committed)
   lib/model.dart           state fed by libjami's signals
   lib/github.dart          GitHub's device flow and the backup repository (as on iOS)
   lib/screens/             restore, chats, conversation
-  plugins/joma_native/     iOS only: its Swift package links libjoma_mobile.a and
+  plugins/copper_native/     iOS only: its Swift package links libcopper_mobile.a and
                            libjami into the app (as ios/app/Package.swift does)
   tools/build.sh           bridge | rust | apk | ios-rust | ios-app, in a copy under
-                           ~/builds/joma-mobile
+                           ~/builds/copper-mobile
 ```
 
 **libjami on Android** comes from `android/build.sh libs`: the gradle CMake build's
 `libjami-core.a` (LTO bitcode: the NDK's lld links it, strip cannot touch it), the
-contribs' archives and the headers, in `~/builds/joma-android/jami`. `joma-jami`'s
-build script links them statically into `libjoma_mobile.so` (with the NDK's static
+contribs' archives and the headers, in `~/builds/copper-android/jami`. `copper-jami`'s
+build script links them statically into `libcopper_mobile.so` (with the NDK's static
 libc++), which Flutter loads; no Java is involved. The phones' daemon is newer than
-Arch's, so the shim is built with `JOMA_JAMI_SHARED_SERVICES`. libjami starts with no
+Arch's, so the shim is built with `COPPER_JAMI_SHARED_SERVICES`. libjami starts with no
 local media (calls come with the native plugins, D-29 question 3).
 
 **Look** (`lib/theme/`): Omarchy's themes from `android/themes/*.toml` (the files
@@ -36,22 +36,22 @@ Android and iOS use; `tools/themes.py` writes `palettes.g.dart`), the roles of i
 `Theme.swift` (panel, bar, raised, hair, mine, …), JetBrains Mono (`fonts/` links to
 Android's copies), square corners unless your desktop's option says rounded. The theme
 is "Same as my desktop" by default: the desktop sends its theme and corners to its
-devices (`application/x-joma-theme+json` account message); Settings picks another. The
-choice is kept in `joma-settings.json` in the app's folder. Icon: the mark on black
-(`assets/icon/joma.svg`), adaptive on Android, one 1024 px image on iOS.
+devices (`application/x-copper-theme+json` account message); Settings picks another. The
+choice is kept in `copper-settings.json` in the app's folder. Icon: the mark on black
+(`assets/icon/copper.svg`), adaptive on Android, one 1024 px image on iOS.
 
-**Notifications**: Joma has no push, so it notifies only while libjami runs.
-`JomaApplication` starts one Flutter engine for the process and the activity attaches to
-it without destroying it, so Dart and libjami go on with no screen; `JomaService`, a
+**Notifications**: Copper has no push, so it notifies only while libjami runs.
+`CopperApplication` starts one Flutter engine for the process and the activity attaches to
+it without destroying it, so Dart and libjami go on with no screen; `CopperService`, a
 foreground service (`specialUse`) with a quiet "Running" notification, keeps the process
 alive, also from boot. Dart decides (`lib/notify.dart`: a message from someone else, not
 on screen, at most three days old; requests) and `Notify.kt` posts one notification per
-conversation in Android's messaging style with Reply, on the channel `joma/notify`. The
+conversation in Android's messaging style with Reply, on the channel `copper/notify`. The
 first start asks for the permission, then once to be left out of battery optimisation.
 On iOS (no push without a paid developer account, user's choice 2026-12-10: "check now
 and then") `AppDelegate.swift` posts the same notifications locally, grouped by
 conversation, with Reply, while the app runs and in the half minute iOS gives after
-leaving it; a background refresh (`joma.refresh`, `UIBackgroundModes: fetch`, 15 minutes
+leaving it; a background refresh (`copper.refresh`, `UIBackgroundModes: fetch`, 15 minutes
 at the earliest, iOS picks the time) wakes the app, `wake()` tells libjami the network
 changed (`connectivityChanged`) and it has about 25 s to fetch. Only a suspended app has
 its engine: one iOS ended is not woken into Dart.
@@ -59,7 +59,7 @@ its engine: one iOS ended is not woken into Dart.
 **Calls (Android, audio)**: libjami plays and records the call itself (AAudio, usage
 voice communication), so on Android it starts without `NO_LOCAL_AUDIO`; video stays off
 until the camera comes. `lib/calls.dart` holds the one call (a second caller is refused,
-busy) and the call screen; `Calls.kt` (channel `joma/call`) rings with the phone's
+busy) and the call screen; `Calls.kt` (channel `copper/call`) rings with the phone's
 ringtone through an insistent notification on the "Incoming calls" channel (Android's
 silent and do-not-disturb modes apply), in Android's call style with Answer and Decline
 and a full-screen intent that shows the call over the lock screen; while talking it sets
@@ -71,39 +71,39 @@ ConnectionService (D-29 question 3), iOS.
 the SwiftUI app does it.
 
 **Restore**: Dart signs in with GitHub (device flow) and downloads the chosen
-`<jami id>.jomabk`; Rust decrypts it (`joma-backup`) and adds the account
-(`joma_jami::import_archive`).
+`<jami id>.copperbk`; Rust decrypts it (`copper-backup`) and adds the account
+(`copper_jami::import_archive`).
 
-**Ids**: Joma's id, `io.github.dzanaga.joma`, with `.flutter` added while the app grows,
+**Ids**: Copper's id, `io.github.zengardenlabs.copper`, with `.flutter` added while the app grows,
 so it installs next to Android 0.1.x.
 
-**libjami on iOS** is `ios/build.sh`'s (`~/builds/joma-ios/jami`). `ios-rust` builds
-`libjoma_mobile.a` (`aarch64-apple-ios`, with `ios/build.sh`'s clang wrappers and
-`xcrun` stand-in; no LTO) holding Joma's crates, std and the shim, not libjami. The app
+**libjami on iOS** is `ios/build.sh`'s (`~/builds/copper-ios/jami`). `ios-rust` builds
+`libcopper_mobile.a` (`aarch64-apple-ios`, with `ios/build.sh`'s clang wrappers and
+`xcrun` stand-in; no LTO) holding Copper's crates, std and the shim, not libjami. The app
 links with `-all_load`, so two Rust libraries clash: libjami's `libyrs.a` (yffi) is one.
 The step writes a copy of `libyrs.a` next to ours without the objects ours holds
 already (the same crates from the same rustc) and without its allocator shim, and drops
 compiler-rt's C objects from ours, as `ios/build.sh libs` does from `libyrs.a`.
-`plugins/joma_native/keep.c` refers to the bridge's entry points, which Dart looks up in
+`plugins/copper_native/keep.c` refers to the bridge's entry points, which Dart looks up in
 the app (`ExternalLibrary.process`), so the linker keeps them.
 
 `ios-app` runs omarchy-apple-dev's `flutter/build.sh` (Flutter's iOS assembly on Linux,
 release only) on the copy; it needs the Linux-hosted `gen_snapshot` its `setup.sh`
 builds (a Dart SDK build, done on the build machine and copied into the laptop's Flutter
-at `bin/cache/artifacts/engine/ios-release/gen_snapshot_arm64`). `JOMA_IOS_INSTALL=1`
+at `bin/cache/artifacts/engine/ios-release/gen_snapshot_arm64`). `COPPER_IOS_INSTALL=1`
 installs with xtool.
 
 ## Building
 
 `scripts/remote-build.sh mobile [bridge|rust|apk]` on the build machine, or
 `mobile/tools/build.sh` there: `bridge` after changing `src/api` (brings back the
-generated Dart and Rust), `apk` for `~/builds/joma-mobile/joma-flutter.apk`. The
+generated Dart and Rust), `apk` for `~/builds/copper-mobile/copper-flutter.apk`. The
 headless emulator (`android/tools/emulator.sh`) runs the arm64 APK through its ARM
 translation (the APK carries arm64 libraries only: with an x86_64 one Android
 runs the app natively and finds no Flutter engine). `scrcpy --force-adb-forward` over an
 SSH tunnel (ports 5037 and 27183) shows it on another machine.
 
-**Files** (`send_file`, `download`, `Message.file`, `JomaEvent::Transfer`): pictures
+**Files** (`send_file`, `download`, `Message.file`, `CopperEvent::Transfer`): pictures
 show in the chat and come by themselves up to 50 MB as they scroll into view; other
 files come on a tap and open in the share sheet (open in another app, save to Files).
 Downloads go to `<files>/downloads/<conversation>/<file id>`, a place under the app's
@@ -117,7 +117,7 @@ read it and iOS's picker keeps it.
 
 **Voice messages** (`lib/voice.dart`, `voice()` in Rust): a file named like audio
 (`ogg opus oga m4a mp3 wav flac aac`) plays in the chat. Rust decodes it once with
-libjami's FFmpeg (`crates/joma-jami/shim/audio.cpp`, from the SwiftUI app; iOS plays no
+libjami's FFmpeg (`crates/copper-jami/shim/audio.cpp`, from the SwiftUI app; iOS plays no
 Ogg Opus) into `<cache>/voice/<id>.wav` and gives its length and 36 level bars;
 `audioplayers` plays the .wav, one at a time, with the iOS session in `playback` (sound
 with the ringer on silent). `record` records AAC .m4a, mono, 64 kbit/s, named

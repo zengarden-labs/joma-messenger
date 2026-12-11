@@ -1,0 +1,8 @@
+[package]
+name = "copper-theme"
+description = "The current Omarchy theme as Copper's palette"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]

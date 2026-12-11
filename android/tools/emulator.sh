@@ -4,12 +4,12 @@
 # Software rendering (swiftshader), no audio, no window; its AVD lives under
 # $OUT/avd, away from ~/.android. Usage: emulator.sh start|stop|shot <file.png>
 set -euo pipefail
-OUT="${JOMA_ANDROID_BUILD:-$HOME/builds/joma-android}"
+OUT="${COPPER_ANDROID_BUILD:-$HOME/builds/copper-android}"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export ANDROID_AVD_HOME="$OUT/avd"
 ADB="$ANDROID_HOME/platform-tools/adb"
 IMAGE="system-images;android-34;google_apis;x86_64"
-NAME=joma-smoke
+NAME=copper-smoke
 
 case "${1:-start}" in
     start)

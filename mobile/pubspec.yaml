@@ -1,5 +1,5 @@
-name: joma
-description: "Joma on the phones (D-29): Flutter screens on Joma's Rust crates."
+name: copper
+description: "Copper on the phones (D-29): Flutter screens on Copper's Rust crates."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -14,10 +14,10 @@ dependencies:
   flutter_rust_bridge: 2.13.0
   freezed_annotation: ^3.0.0
   http: ^1.2.0
-  # iOS: links the Rust library and libjami into the app (Android loads libjoma_mobile.so).
+  # iOS: links the Rust library and libjami into the app (Android loads libcopper_mobile.so).
   image_picker: ^1.2.4
-  joma_native:
-    path: plugins/joma_native
+  copper_native:
+    path: plugins/copper_native
   path_provider: ^2.1.0
   record: ^7.2.0
   share_plus: ^13.3.1

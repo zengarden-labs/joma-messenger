@@ -1,6 +1,6 @@
 // Voice messages: playing (one at a time, also with the phone on silent) and recording
 // (AAC in .m4a, mono, named as Jami for Android names them: the desktop plays and
-// transcribes those), as the SwiftUI app does (ios/app/Sources/Joma/Voice.swift).
+// transcribes those), as the SwiftUI app does (ios/app/Sources/Copper/Voice.swift).
 import 'dart:async';
 import 'dart:io';
 
@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
-import 'src/rust/api/joma.dart' as joma;
+import 'src/rust/api/copper.dart' as copper;
 
 const _voiceTypes = {'ogg', 'opus', 'oga', 'm4a', 'mp3', 'wav', 'flac', 'aac'};
 
@@ -20,7 +20,7 @@ class Voice extends ChangeNotifier {
   final _player = AudioPlayer();
 
   /// Decoded voice messages (file id → sound), and the ones being decoded or broken.
-  final Map<String, joma.Sound> _sounds = {};
+  final Map<String, copper.Sound> _sounds = {};
   final Set<String> _loading = {};
   final Set<String> _broken = {};
 
@@ -42,13 +42,13 @@ class Voice extends ChangeNotifier {
     });
   }
 
-  joma.Sound? sound(String fileId) => _sounds[fileId];
+  copper.Sound? sound(String fileId) => _sounds[fileId];
   bool broken(String fileId) => _broken.contains(fileId);
 
   /// Decode a voice message that is on the phone (once; Rust keeps the .wav).
   void prepare(String fileId, String path) {
     if (_sounds.containsKey(fileId) || _broken.contains(fileId) || !_loading.add(fileId)) return;
-    joma.voice(path: path, fileId: fileId).then((s) {
+    copper.voice(path: path, fileId: fileId).then((s) {
       _sounds[fileId] = s;
     }, onError: (_) {
       _broken.add(fileId);

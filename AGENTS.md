@@ -1,14 +1,14 @@
-# Working on Joma
+# Working on Copper
 
 - Read [docs/PLAN.md](docs/PLAN.md) and the short notes in [docs/design/](docs/design/).
   Keep them short and update them in the same change as the code.
 - [docs/FEATURES.md](docs/FEATURES.md) is the manual and the log: a change a user can see
   updates it in the same commit. Decisions go in [docs/DECISIONS.md](docs/DECISIONS.md),
   one line each; only the user moves an item to **Decided**.
-- Agents can drive Joma (user, 2026-11-26): a feature a user can trigger also gets its
-  `joma` command in the same change (through the socket like `joma send`, with `--json`
+- Agents can drive Copper (user, 2026-11-26): a feature a user can trigger also gets its
+  `copper` command in the same change (through the socket like `copper send`, with `--json`
   and a non-zero exit on failure), with a test. Passwords and approvals are never taken on
-  the command line, from the environment or through a pipe: Joma asks in its own window.
+  the command line, from the environment or through a pipe: Copper asks in its own window.
 - Discussions with the user live on the dev board (below), since 2026-11-24: an item of
   kind `discussion` with `intro` and `outro` (markdown), `date`, `file`, and `questions`
   (`n`, `title`, `group`, `text` in markdown, `answer`, `done` = ticked, i.e. agreed,
@@ -29,8 +29,8 @@
   to-test feature to done), platforms (`milestones`: the P steps, `status`
   done/now/next; `platforms`: one row per feature with `desktop`, `compact`,
   `android`, `ios` = done/test/building/planned/no; update the row when a feature
-  lands on a platform, add one when a feature's discussion starts), links (`links`: the other Joma artifacts, `title`, `href`,
-  `text`, `order`; add new Joma pages there). Collections: `items` (features, todos,
+  lands on a platform, add one when a feature's discussion starts), links (`links`: the other Copper artifacts, `title`, `href`,
+  `text`, `order`; add new Copper pages there). Collections: `items` (features, todos,
   ideas, designs, discussions with their `questions`; optional `order` sorts the plan),
   `decisions`, `scratch` (the user's quick ideas), `notes` (per item, `by: "you" |
   "claude"`), `links`, `meta/state` (`lastReview`).
@@ -45,16 +45,16 @@
   and in `docs/discussions/` in the same step.
 - `upstream/` holds read-only clones of jami-daemon, jami-client-qt and gliff for
   reference (ignored by git). gliff's crates are used as git dependencies pinned to a
-  reviewed revision; `crates/joma-desk/src/rate.rs` is vendored from gliff (MIT), and so
+  reviewed revision; `crates/copper-desk/src/rate.rs` is vendored from gliff (MIT), and so
   is `crates/hypr-capture` (window capture added, see its README).
 - In the nest, run `grim` with the nest's `WAYLAND_DISPLAY` set:
   with the host's display, `grim -o HEADLESS-1` captures the user's real screen.
-- **Never touch the user's real Jami data or desktop in tests.** Joma shares
-  `~/.local/share/jami` with the Jami app. Tests run with `JOMA_PROFILE=<dir>` (its own
+- **Never touch the user's real Jami data or desktop in tests.** Copper shares
+  `~/.local/share/jami` with the Jami app. Tests run with `COPPER_PROFILE=<dir>` (its own
   data, config and socket) and `HOME=<dir>/home` after `scripts/test-profile.sh <dir>`
   (silent ALSA audio), inside the hidden nested Hyprland of `scripts/nest.sh`. A test
   profile skips notifications and the desktop portal, and never opens the real camera
-  (`JOMA_CAMERA=file:///…/clip.mp4` gives it one). Known limit: the ALSA `null`
+  (`COPPER_CAMERA=file:///…/clip.mp4` gives it one). Known limit: the ALSA `null`
   capture is unpaced, so libjami's `AudioInput::readFromDevice` spins during a test call
   and hanging up blocks in `SIPCall::stopAllMedia` (joins that loop). End test calls by
   stopping the profiles; real audio devices are paced and not affected.
@@ -62,14 +62,14 @@
   <profile>/config/jami/dring.yml` says `alsa`, plugin `nulldev`): on 2026-10-31 carol and
   dave were on pulseaudio (real microphone and speakers) through a test call. With the
   null device, libjami's local recorder spins like the calls do and stopping it never
-  returns: voice messages cannot be recorded in the nest (Joma stops it off the UI
-  thread; send a prepared `.ogg` with `joma send-file` to test the rest).
+  returns: voice messages cannot be recorded in the nest (Copper stops it off the UI
+  thread; send a prepared `.ogg` with `copper send-file` to test the rest).
 - **Test profiles never use the real Superwhisper** (its history keeps what it hears):
-  Joma returns no transcriber under `JOMA_PROFILE` unless `JOMA_TEST_SUPERWHISPER=1`
+  Copper returns no transcriber under `COPPER_PROFILE` unless `COPPER_TEST_SUPERWHISPER=1`
   with a stand-in `superwhisper` first on the PATH. On 2026-11-28 a test voice message
   went through the user's Superwhisper after whisper.cpp was removed.
 - **Test profiles never register usernames**: the public name server cannot take a name
-  back (`register_name` refuses under `JOMA_PROFILE`). On 2026-10-29 a retried onboarding
+  back (`register_name` refuses under `COPPER_PROFILE`). On 2026-10-29 a retried onboarding
   typed into the username step and registered `arol` for a throwaway account. Check the
   state before retyping into a flow.
 - In the nest, `grim -o $NEST_HEADLESS` takes screenshots (plain `grim` waits forever);
@@ -77,25 +77,25 @@
   types into.
 - **Never run codec experiments on the GPU that drives the screen** without asking the
   user first. A hung encoder resets its GPU, and a failed reset takes the desktop down:
-  this happened on 2026-10-25 (VA-API encode on the Radeon 550, see `crates/joma-desk/src/va.rs`).
-  `joma probe --bench` skips that GPU unless given `--display-gpu`.
+  this happened on 2026-10-25 (VA-API encode on the Radeon 550, see `crates/copper-desk/src/va.rs`).
+  `copper probe --bench` skips that GPU unless given `--display-gpu`.
 - Build: `.cargo/config.toml` (local, ignored) builds into
-  `/home/dzanaga/builds/joma-target` (since 2026-11-17: the internal disk has room;
+  `/home/dzanaga/builds/copper-target` (since 2026-11-17: the internal disk has room;
   before, an external T5 volume shared with Vetro). Never build inside the repository.
 - Optional: `scripts/remote-build.sh android` builds on another Linux machine
-  (`JOMA_BUILD_HOST=user@host`) and brings the APK back. A contributor's own build
+  (`COPPER_BUILD_HOST=user@host`) and brings the APK back. A contributor's own build
   machine and rules go in `CLAUDE.local.md` (ignored), not here.
-- **Stop test instances with `scripts/stop-tests.sh`** (it matches `JOMA_PROFILE` in the
+- **Stop test instances with `scripts/stop-tests.sh`** (it matches `COPPER_PROFILE` in the
   process environment), never by binary path or name: on 2026-11-17 the user's launcher
-  pointed at the dev build (`~/.local/bin/joma` → the target folder) and a cleanup by
-  path stopped their own Joma. For the same reason a `cargo build` changes what the
+  pointed at the dev build (`~/.local/bin/copper` → the target folder) and a cleanup by
+  path stopped their own Copper. For the same reason a `cargo build` changes what the
   user's launcher starts next.
-- Clicks and drags in the nest: `cargo run -p joma-desk --example pointer -- <w> <h>
+- Clicks and drags in the nest: `cargo run -p copper-desk --example pointer -- <w> <h>
   move:x,y down up right sleep:ms` (a virtual pointer over the whole layout; `wtype`
-  only types). `joma ui <part>` opens overlays; `scripts/shots.sh` screenshots every tab.
+  only types). `copper ui <part>` opens overlays; `scripts/shots.sh` screenshots every tab.
 - Commit after every change once tests pass (`cargo test --workspace`).
 - **After every new version** (user, 2026-12-01): install it (`scripts/install.sh`), quit
-  the user's Joma (`~/.local/bin/joma quit`, never by killing it by path or name), start it
-  again (`setsid uwsm-app -- ~/.local/bin/joma`), and push (`git push origin main`).
+  the user's Copper (`~/.local/bin/copper quit`, never by killing it by path or name), start it
+  again (`setsid uwsm-app -- ~/.local/bin/copper`), and push (`git push origin main`).
 - Docs and code in English.
 - **TODO.md** (local hotfix list, not committed): before starting any task, check it for unticked `- [ ]` items and ask the user whether to fix those first (if the user asked for the TODOs, start there directly). Only checkbox items are tasks; other lines are the user's notes, leave them alone. When an item is fixed and committed, tick it (`- [x]`) and append the commit hash. The user removes an item once verified.

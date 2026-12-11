@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cards on the phone (cx.ring.joma.JomaCards): @joma's posts and stories, its drafts and
+"""Cards on the phone (cx.ring.copper.CopperCards): @copper's posts and stories, its drafts and
 recipe changes, the cards people post in chats. Like X posts, the comments open under
 the card (user, 2026-12-03).
 
@@ -27,34 +27,34 @@ def main():
     java = work / "app/src/main/java/cx/ring"
     adapter = java / "adapters/ConversationAdapter.kt"
     edit(adapter,
-         "        if (cx.ring.joma.JomaTranscripts.hideRow(conversationViewHolder.itemView, interaction)) return\n",
-         "        if (cx.ring.joma.JomaTranscripts.hideRow(conversationViewHolder.itemView, interaction)) return\n"
-         "        // joma: a card's comments sit under it; the card draws itself in the event row.\n"
-         "        if (cx.ring.joma.JomaCards.hideRow(conversationViewHolder.itemView, interaction, mInteractions)) return\n"
-         "        if (cx.ring.joma.JomaCards.bind(conversationViewHolder.itemView, interaction, mInteractions, presenter, conversationViewHolder.compositeDisposable) {\n"
+         "        if (cx.ring.copper.CopperTranscripts.hideRow(conversationViewHolder.itemView, interaction)) return\n",
+         "        if (cx.ring.copper.CopperTranscripts.hideRow(conversationViewHolder.itemView, interaction)) return\n"
+         "        // copper: a card's comments sit under it; the card draws itself in the event row.\n"
+         "        if (cx.ring.copper.CopperCards.hideRow(conversationViewHolder.itemView, interaction, mInteractions)) return\n"
+         "        if (cx.ring.copper.CopperCards.bind(conversationViewHolder.itemView, interaction, mInteractions, presenter, conversationViewHolder.compositeDisposable) {\n"
          "                val at = conversationViewHolder.bindingAdapterPosition\n"
          "                if (at >= 0) notifyItemChanged(at)\n"
          "            }) return\n")
     edit(adapter,
-         "                if (cx.ring.joma.JomaNotices.isNotice(interaction)) MessageType.CONTACT_EVENT.ordinal\n",
-         "                if (cx.ring.joma.JomaNotices.isNotice(interaction) || cx.ring.joma.JomaCards.isCard(interaction)) MessageType.CONTACT_EVENT.ordinal\n")
+         "                if (cx.ring.copper.CopperNotices.isNotice(interaction)) MessageType.CONTACT_EVENT.ordinal\n",
+         "                if (cx.ring.copper.CopperNotices.isNotice(interaction) || cx.ring.copper.CopperCards.isCard(interaction)) MessageType.CONTACT_EVENT.ordinal\n")
     edit(adapter,
          "    fun add(e: Interaction): Boolean {\n",
          "    fun add(e: Interaction): Boolean {\n"
-         "        // joma: a comment arriving redraws its card.\n"
-         "        cx.ring.joma.JomaCards.parentOf(e)?.let { parent ->\n"
+         "        // copper: a comment arriving redraws its card.\n"
+         "        cx.ring.copper.CopperCards.parentOf(e)?.let { parent ->\n"
          "            android.os.Handler(android.os.Looper.getMainLooper()).post {\n"
          "                val at = mInteractions.indexOfFirst { it.messageId == parent }\n"
-         "                if (at >= 0 && cx.ring.joma.JomaCards.isCard(mInteractions[at])) notifyItemChanged(at)\n"
+         "                if (at >= 0 && cx.ring.copper.CopperCards.isCard(mInteractions[at])) notifyItemChanged(at)\n"
          "            }\n"
          "        }\n")
     edit(java / "viewholders/SmartListViewHolder.kt",
-         "cx.ring.joma.JomaTranscripts.summary(lastEvent) ?: cx.ring.joma.JomaNotices.summary(lastEvent) ?: getLastEventSummary(lastEvent, itemView.context)",
-         "cx.ring.joma.JomaTranscripts.summary(lastEvent) ?: cx.ring.joma.JomaNotices.summary(lastEvent) ?: cx.ring.joma.JomaCards.summary(lastEvent) ?: getLastEventSummary(lastEvent, itemView.context)")
+         "cx.ring.copper.CopperTranscripts.summary(lastEvent) ?: cx.ring.copper.CopperNotices.summary(lastEvent) ?: getLastEventSummary(lastEvent, itemView.context)",
+         "cx.ring.copper.CopperTranscripts.summary(lastEvent) ?: cx.ring.copper.CopperNotices.summary(lastEvent) ?: cx.ring.copper.CopperCards.summary(lastEvent) ?: getLastEventSummary(lastEvent, itemView.context)")
     notif = java / "services/NotificationServiceImpl.kt"
-    edit(notif, "            .setContentText(last?.body)\n", "            .setContentText(cx.ring.joma.JomaCards.notification(last?.body))\n")
+    edit(notif, "            .setContentText(last?.body)\n", "            .setContentText(cx.ring.copper.CopperCards.notification(last?.body))\n")
     edit(notif, "            history.addMessage(NotificationCompat.MessagingStyle.Message(\n                textMessage.body,\n",
-         "            history.addMessage(NotificationCompat.MessagingStyle.Message(\n                cx.ring.joma.JomaCards.notification(textMessage.body),\n")
+         "            history.addMessage(NotificationCompat.MessagingStyle.Message(\n                cx.ring.copper.CopperCards.notification(textMessage.body),\n")
     print("cards: posts, stories and their comments")
 
 

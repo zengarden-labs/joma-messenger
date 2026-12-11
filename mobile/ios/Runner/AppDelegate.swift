@@ -21,16 +21,16 @@ import UserNotifications
   }
 }
 
-/// Notifications for the Dart side (lib/notify.dart), on the channel `joma/notify`, as
+/// Notifications for the Dart side (lib/notify.dart), on the channel `copper/notify`, as
 /// Android's Notify.kt: `ask`, `show`, `request`, `cancel`, `ready`; to Dart `open`,
 /// `reply` and `wake`.
 ///
-/// Joma has no push on iOS (that needs a paid developer account), so it notifies while
+/// Copper has no push on iOS (that needs a paid developer account), so it notifies while
 /// it runs: open, the half minute iOS gives after you leave it, and when iOS wakes it for
 /// a background refresh (now and then, iOS decides when), where libjami reconnects and
 /// fetches what came meanwhile.
 final class Notify: NSObject, UNUserNotificationCenterDelegate {
-  static let refresh = "joma.refresh"
+  static let refresh = "copper.refresh"
   private var channel: FlutterMethodChannel?
   private var ready = false
   private var pending: String?
@@ -58,7 +58,7 @@ final class Notify: NSObject, UNUserNotificationCenterDelegate {
   }
 
   func attach(_ messenger: FlutterBinaryMessenger) {
-    let ch = FlutterMethodChannel(name: "joma/notify", binaryMessenger: messenger)
+    let ch = FlutterMethodChannel(name: "copper/notify", binaryMessenger: messenger)
     ch.setMethodCallHandler { [weak self] call, result in
       guard let self else { return result(nil) }
       let a = call.arguments as? [String: Any] ?? [:]
@@ -136,7 +136,7 @@ final class Notify: NSObject, UNUserNotificationCenterDelegate {
     let chat = response.notification.request.content.userInfo["chat"] as? String ?? ""
     if let text = response as? UNTextInputNotificationResponse {
       // Sent from the background: keep running a little while libjami sends it.
-      let t = UIApplication.shared.beginBackgroundTask(withName: "joma.reply")
+      let t = UIApplication.shared.beginBackgroundTask(withName: "copper.reply")
       channel?.invokeMethod("wake", arguments: nil)
       channel?.invokeMethod("reply", arguments: ["chat": chat, "text": text.userText])
       DispatchQueue.main.asyncAfter(deadline: .now() + 20) { UIApplication.shared.endBackgroundTask(t) }
@@ -146,7 +146,7 @@ final class Notify: NSObject, UNUserNotificationCenterDelegate {
     done()
   }
 
-  /// Ask iOS to wake Joma in a while (15 minutes at the earliest; iOS picks the time).
+  /// Ask iOS to wake Copper in a while (15 minutes at the earliest; iOS picks the time).
   private func schedule() {
     let r = BGAppRefreshTaskRequest(identifier: Notify.refresh)
     r.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
@@ -174,7 +174,7 @@ final class Notify: NSObject, UNUserNotificationCenterDelegate {
   private func left() {
     schedule()
     endGrace()
-    grace = UIApplication.shared.beginBackgroundTask(withName: "joma.grace") { [weak self] in self?.endGrace() }
+    grace = UIApplication.shared.beginBackgroundTask(withName: "copper.grace") { [weak self] in self?.endGrace() }
   }
 
   private func endGrace() {

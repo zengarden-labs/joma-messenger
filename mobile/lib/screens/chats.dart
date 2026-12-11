@@ -3,13 +3,13 @@
 import 'package:flutter/material.dart';
 
 import '../model.dart';
-import '../src/rust/api/joma.dart' as joma;
+import '../src/rust/api/copper.dart' as copper;
 import 'conversation.dart';
 import 'settings.dart';
 
 class ChatsScreen extends StatelessWidget {
   const ChatsScreen({super.key, required this.model});
-  final JomaModel model;
+  final CopperModel model;
 
   @override
   Widget build(BuildContext context) {
@@ -67,8 +67,8 @@ class ChatsScreen extends StatelessWidget {
 /// Someone asking to talk: their name (or the group's title), Accept and Decline.
 class _RequestRow extends StatelessWidget {
   const _RequestRow({required this.model, required this.request});
-  final JomaModel model;
-  final joma.Request request;
+  final CopperModel model;
+  final copper.Request request;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +103,7 @@ class _RequestRow extends StatelessWidget {
 class Initial extends StatelessWidget {
   const Initial(this.name, {super.key, required this.model, this.size = 40});
   final String name;
-  final JomaModel model;
+  final CopperModel model;
   final double size;
 
   @override

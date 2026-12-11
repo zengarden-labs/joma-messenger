@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Square Jami Android's drawables like the desktop: every drawable of the client that
-writes its corner radius in place (`android:radius="12dp"`) is copied into joma's
-overlay with that radius at 0dp. Radii that name a dimen follow joma_dimens.xml.
+writes its corner radius in place (`android:radius="12dp"`) is copied into copper's
+overlay with that radius at 0dp. Radii that name a dimen follow copper_dimens.xml.
 Dots, handles and the TV screens keep theirs.
 
 Usage: square.py <client res dir> <overlay res dir>
@@ -23,7 +23,7 @@ def main():
             continue
         squared = LITERAL.sub(r"\g<1>0dp\2", text)
         target = out / f.parent.name / f.name
-        if squared == text or target.exists():  # joma's own drawable wins
+        if squared == text or target.exists():  # copper's own drawable wins
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(squared)
