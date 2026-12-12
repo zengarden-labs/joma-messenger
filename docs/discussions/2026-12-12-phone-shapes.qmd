@@ -73,7 +73,8 @@ hard black shadow under buttons, avatars and my bubbles.
 
 Torn edges, each piece torn its own way (the app would draw the tear from the message's or
 contact's id, so it stays the same each time you look), and a verdigris patina with grime
-on buttons and my bubbles.
+on buttons and my bubbles. Three strengths to compare: light, medium, strong (strong
+is the third round's; the user found it too marked).
 
 - [ ] A:
 
@@ -90,5 +91,14 @@ choices in Settings.
 Contacts show their own picture (from their Jami profile) in the shape of the app, torn
 like the rest; a contact without one gets their initial on a colour of the palette.
 Pictures fill the slanted shape edge to edge.
+
+- [ ] A:
+
+# 8. The avatar rim
+
+A 1 px rim around every avatar, following its tear, in the colours of the copper edge:
+copper at rest, verdigris for new messages, blue in a call, red and blinking while calling
+you. It separates a white picture from a light ground, where the shadow hardly shows, and
+shows a contact's state at a glance. A setting, on or off.
 
 - [ ] A:
