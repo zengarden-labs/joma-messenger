@@ -13,7 +13,9 @@ it unticked and write to change the proposal.
 colours; a copper and verdigris border along the display's edge, as visual feedback and
 as one more touch of colour; several styles for the shapes (round, square with sharp
 corners, pill, and a more dynamic one: slightly slanted parallelograms with dynamic
-lettering), shown as mock-ups.
+lettering), shown as mock-ups. After the first version: the edge 2 px, flat buttons with a copper-wire
+rim, a more saturated orange, the slanted style with sharp corners in a steampunk and anime
+line and colour, and wear to try (corrosion, tears).
 
 **Before this**: the Phone Look mock-up (2026-12-04) had five proposals, answered by Diego
 on 2026-12-09 (none ticked): 1, the font: "Google Sans e Rubik carini" (the user picked
@@ -36,7 +38,7 @@ phone's setting.
 
 # 2. The copper edge
 
-A 3 px copper wire runs around the screen's rounded edge, with bright reflections. It is
+A 2 px copper wire runs around the screen's rounded edge, with bright reflections. It is
 the feedback for what you cannot see: verdigris sweeps once when a message arrives in
 another chat, copper runs once round when yours is sent, it pulses while recording a voice
 message, blue circles during a call running in the background. Settings: always, only for
@@ -46,7 +48,8 @@ feedback, off.
 
 # 3. The shape
 
-One shape for the whole app (avatars, bubbles, buttons, chips, the bar): round, square,
+Buttons are flat (no embossing), in a saturated orange, with a 1.5 px copper-wire rim like
+the screen's edge. One shape for the whole app (avatars, bubbles, buttons, chips, the bar): round, square,
 pill, slanted or cut corners, picked in the mock-up. Shapes could also be a setting, with
 one as the default, as the desktop's rounded option is.
 
@@ -55,7 +58,17 @@ one as the default, as the desktop's rounded option is.
 # 4. If slanted: how far
 
 Avatars, chips, buttons, the active tab and the composer lean by 12°, bubbles and cards by
-6°, text stays upright; titles are bold italic capitals. Lists and the text you read stay
-straight.
+6°, with sharp corners, text stays upright; titles are bold italic capitals with an ink
+shadow and speed lines. Steampunk crossed with anime (user, 2026-12-12): flat cel colours,
+a hard black shadow under buttons, rivets on the big ones. Lists and the text you read
+stay straight.
+
+- [ ] A:
+
+# 5. Wear, to try
+
+Copper that has lived (user, 2026-12-12: "sporcare un po'", corrosion, tears): a verdigris
+patina with dark grime on the buttons and my bubbles, or torn edges, or both. On every
+button, or only on a few (the new chat button, the microphone), so it stays a touch.
 
 - [ ] A:
