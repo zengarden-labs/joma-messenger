@@ -15,7 +15,12 @@ as one more touch of colour; several styles for the shapes (round, square with s
 corners, pill, and a more dynamic one: slightly slanted parallelograms with dynamic
 lettering), shown as mock-ups. After the first version: the edge 2 px, flat buttons with a copper-wire
 rim, a more saturated orange, the slanted style with sharp corners in a steampunk and anime
-line and colour, and wear to try (corrosion, tears).
+line and colour, and wear to try (corrosion, tears). Third round: dark grounds of low saturation to
+compare (black, graphite, the palette's verdigris and cupric blue almost black; the brown
+oxide of the first version did not convince), contacts with pictures (anime characters and
+ordinary portraits, for the effect), every tear different, bold white torn titles, the new
+chat button and microphone flat in the palette's copper without rim or rivets and always
+torn, the round style with round buttons too.
 
 **Before this**: the Phone Look mock-up (2026-12-04) had five proposals, answered by Diego
 on 2026-12-09 (none ticked): 1, the font: "Google Sans e Rubik carini" (the user picked
@@ -48,27 +53,42 @@ feedback, off.
 
 # 3. The shape
 
-Buttons are flat (no embossing), in a saturated orange, with a 1.5 px copper-wire rim like
-the screen's edge. One shape for the whole app (avatars, bubbles, buttons, chips, the bar): round, square,
-pill, slanted or cut corners, picked in the mock-up. Shapes could also be a setting, with
-one as the default, as the desktop's rounded option is.
+Buttons are flat, in the palette's copper (`#d8743a`). The new chat button and the
+microphone have no rim and are always torn; chips and the active tab keep a thin
+copper-wire rim. One shape for the whole app (round, square, pill, slanted or cut corners),
+picked in the mock-up; it could also be a setting, as the desktop's rounded option is.
 
 - [ ] A:
 
 # 4. If slanted: how far
 
 Avatars, chips, buttons, the active tab and the composer lean by 12°, bubbles and cards by
-6°, with sharp corners, text stays upright; titles are bold italic capitals with an ink
-shadow and speed lines. Steampunk crossed with anime (user, 2026-12-12): flat cel colours,
-a hard black shadow under buttons, rivets on the big ones. Lists and the text you read
-stay straight.
+6°, with sharp corners; text stays upright. Titles are bold white capitals, torn across,
+with an ink shadow and speed lines. Steampunk crossed with anime: flat cel colours and a
+hard black shadow under buttons, avatars and my bubbles.
 
 - [ ] A:
 
-# 5. Wear, to try
+# 5. Wear
 
-Copper that has lived (user, 2026-12-12: "sporcare un po'", corrosion, tears): a verdigris
-patina with dark grime on the buttons and my bubbles, or torn edges, or both. On every
-button, or only on a few (the new chat button, the microphone), so it stays a touch.
+Torn edges, each piece torn its own way (the app would draw the tear from the message's or
+contact's id, so it stays the same each time you look), and a verdigris patina with grime
+on buttons and my bubbles.
+
+- [ ] A:
+
+# 6. The ground
+
+The dark theme's background: black `#0b0b0c`, graphite `#1b1d20`, verdigris `#0f1a18`,
+cupric `#10151f` or oxide `#15110f`, picked in the mock-up. The others could stay as
+choices in Settings.
+
+- [ ] A:
+
+# 7. Contacts' pictures
+
+Contacts show their own picture (from their Jami profile) in the shape of the app, torn
+like the rest; a contact without one gets their initial on a colour of the palette.
+Pictures fill the slanted shape edge to edge.
 
 - [ ] A:
