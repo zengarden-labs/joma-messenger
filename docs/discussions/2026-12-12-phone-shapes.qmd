@@ -1,0 +1,61 @@
+---
+title: "The phone app's look: Copper theme, copper edge, shapes"
+date: 2026-12-12
+lang: en
+---
+
+# How to read
+
+Under each question there is a `- [ ] A:` line: tick it to agree, add a detail, or leave
+it unticked and write to change the proposal.
+
+**The request** (user, 2026-12-12, in chat): Google Sans as the font; the app in Copper's
+colours; a copper and verdigris border along the display's edge, as visual feedback and
+as one more touch of colour; several styles for the shapes (round, square with sharp
+corners, pill, and a more dynamic one: slightly slanted parallelograms with dynamic
+lettering), shown as mock-ups.
+
+**Before this**: the Phone Look mock-up (2026-12-04) had five proposals, answered by Diego
+on 2026-12-09 (none ticked): 1, the font: "Google Sans e Rubik carini" (the user picked
+Google Sans, 2026-12-12); 2, one look on both phones: "bene"; 3, the chat list: "può
+andare come prima implementazione. Da testare nel day to day"; 4, the conversation: "come
+sopra"; 5, feed and comments: "boh si". The Flutter app still has the desktop's look
+(JetBrains Mono, square corners, Omarchy's themes).
+
+Mock-up: [Copper Phone Shapes](https://claude.ai/artifact/VDJszWBZxnWzteJULbKQu2).
+
+# 1. A Copper theme, the default
+
+The app gets a Copper theme, dark and light (copper `#d0773f` for accents, my messages and
+the edge; verdigris `#3aa892` for unread, online, arrived, done; cupric blue `#2b67d1` for
+calls and links; warm oxide neutrals), and starts in it. Omarchy's themes and "Same as my
+desktop" stay in Settings. Google Sans everywhere, bundled in the app, size following the
+phone's setting.
+
+- [ ] A:
+
+# 2. The copper edge
+
+A 3 px copper wire runs around the screen's rounded edge, with bright reflections. It is
+the feedback for what you cannot see: verdigris sweeps once when a message arrives in
+another chat, copper runs once round when yours is sent, it pulses while recording a voice
+message, blue circles during a call running in the background. Settings: always, only for
+feedback, off.
+
+- [ ] A:
+
+# 3. The shape
+
+One shape for the whole app (avatars, bubbles, buttons, chips, the bar): round, square,
+pill, slanted or cut corners, picked in the mock-up. Shapes could also be a setting, with
+one as the default, as the desktop's rounded option is.
+
+- [ ] A:
+
+# 4. If slanted: how far
+
+Avatars, chips, buttons, the active tab and the composer lean by 12°, bubbles and cards by
+6°, text stays upright; titles are bold italic capitals. Lists and the text you read stay
+straight.
+
+- [ ] A:
